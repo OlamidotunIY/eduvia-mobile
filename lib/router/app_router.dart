@@ -3,6 +3,11 @@ import 'package:eduvia_mobile/features/auth/presentation/pages/device_verificati
 import 'package:eduvia_mobile/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/sign_up_page.dart';
+import 'package:eduvia_mobile/features/classrooms/presentation/pages/classroom_detail_page.dart';
+import 'package:eduvia_mobile/features/classrooms/presentation/pages/classrooms_page.dart';
+import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -11,6 +16,7 @@ import 'package:eduvia_mobile/router/paths/assessments_paths.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
+import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
 import 'package:eduvia_mobile/router/paths/progress_paths.dart';
 import 'package:eduvia_mobile/router/paths/splash_paths.dart';
@@ -61,8 +67,7 @@ class AppRouter {
                 GoRoute(
                   path: HomePaths.home,
                   name: 'home',
-                  builder: (_, _) =>
-                      const AppRoutePlaceholderPage(title: 'Home'),
+                  builder: (_, _) => const HomePage(),
                 ),
               ],
             ),
@@ -72,14 +77,13 @@ class AppRouter {
                 GoRoute(
                   path: ClassroomsPaths.classrooms,
                   name: 'classrooms',
-                  builder: (_, _) =>
-                      const AppRoutePlaceholderPage(title: 'Classrooms'),
+                  builder: (_, _) => const ClassroomsPage(),
                   routes: [
                     GoRoute(
                       path: ClassroomsRouteSegments.classroomDetail,
                       name: 'classroomDetail',
-                      builder: (_, state) => AppRoutePlaceholderPage(
-                        title: 'Classroom ${state.pathParameters['classroomId']}',
+                      builder: (_, state) => ClassroomDetailPage(
+                        classroomId: state.pathParameters['classroomId'] ?? '',
                       ),
                     ),
                   ],
@@ -92,8 +96,10 @@ class AppRouter {
                 GoRoute(
                   path: AssessmentsPaths.assessments,
                   name: 'assessments',
-                  builder: (_, _) =>
-                      const AppRoutePlaceholderPage(title: 'Assessments'),
+                  builder: (_, _) => const AppRoutePlaceholderPage(
+                    title: 'Assessments',
+                    kind: AppShellPlaceholderKind.assessments,
+                  ),
                 ),
               ],
             ),
@@ -103,8 +109,10 @@ class AppRouter {
                 GoRoute(
                   path: ProgressPaths.progress,
                   name: 'progress',
-                  builder: (_, _) =>
-                      const AppRoutePlaceholderPage(title: 'Progress'),
+                  builder: (_, _) => const AppRoutePlaceholderPage(
+                    title: 'Progress',
+                    kind: AppShellPlaceholderKind.progress,
+                  ),
                 ),
               ],
             ),
@@ -114,10 +122,28 @@ class AppRouter {
                 GoRoute(
                   path: MorePaths.more,
                   name: 'more',
-                  builder: (_, _) =>
-                      const AppRoutePlaceholderPage(title: 'More'),
+                  builder: (_, _) => const AppRoutePlaceholderPage(
+                    title: 'More',
+                    kind: AppShellPlaceholderKind.more,
+                  ),
                 ),
               ],
+            ),
+          ],
+        ),
+        GoRoute(
+          path: LessonsPaths.lessonDetail,
+          name: 'lessonDetail',
+          builder: (_, state) => LessonDetailPage(
+            lessonId: state.pathParameters['lessonId'] ?? '',
+          ),
+          routes: [
+            GoRoute(
+              path: LessonsRouteSegments.lessonBoard,
+              name: 'lessonBoard',
+              builder: (_, state) => LessonBoardPage(
+                lessonId: state.pathParameters['lessonId'] ?? '',
+              ),
             ),
           ],
         ),
