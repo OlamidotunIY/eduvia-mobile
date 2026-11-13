@@ -1,0 +1,17 @@
+import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
+import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/network/api_client.dart';
+import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uuid/uuid.dart';
+
+void setupCoreDependencies() {
+  sl
+    ..registerLazySingleton(() => const FlutterSecureStorage())
+    ..registerLazySingleton(() => SecureStorageService(sl()))
+    ..registerLazySingleton(() => const Uuid())
+    ..registerLazySingleton(() => DeviceFingerprintService(sl(), sl()))
+    ..registerLazySingleton(() => ApiClient(sl()))
+    ..registerLazySingleton(AppUserCubit.new);
+}
