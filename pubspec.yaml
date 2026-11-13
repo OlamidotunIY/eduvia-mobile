@@ -59,7 +59,7 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/branding/eduvia_icon.png
-  adaptive_icon_background: '#FFFFFF'
+  adaptive_icon_background: '#007A55'
   adaptive_icon_foreground: assets/branding/eduvia_icon_foreground.png
   image_path_ios: assets/branding/eduvia_icon_ios.png
   remove_alpha_ios: true
