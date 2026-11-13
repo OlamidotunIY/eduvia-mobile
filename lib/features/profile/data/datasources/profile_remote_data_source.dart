@@ -1,0 +1,26 @@
+import 'package:dio/dio.dart';
+import 'package:eduvia_mobile/core/error/exceptions.dart';
+import 'package:eduvia_mobile/core/network/api_client.dart';
+import 'package:eduvia_mobile/core/network/api_exception_mapper.dart';
+import 'package:eduvia_mobile/features/profile/data/models/user_profile_model.dart';
+
+class ProfileRemoteDataSource {
+  const ProfileRemoteDataSource(this._client);
+
+  final ApiClient _client;
+
+  Future<UserProfileModel> getCurrentUser() async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>('/me');
+      final data = response.data;
+      if (data == null) {
+        throw const ServerException('Empty response received from server.');
+      }
+      return UserProfileModel.fromJson(data);
+    } on ServerException {
+      rethrow;
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+}
