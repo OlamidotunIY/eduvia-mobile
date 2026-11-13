@@ -1,0 +1,29 @@
+import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/auth_session.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
+import 'package:fpdart/fpdart.dart';
+
+abstract interface class AuthRepository {
+  Future<Either<Failure, LoginResult>> login({
+    required String email,
+    required String password,
+  });
+
+  Future<Either<Failure, Unit>> verifyOtp({
+    required String email,
+    required String otp,
+  });
+
+  Future<Either<Failure, Unit>> resendOtp({
+    required String email,
+  });
+
+  Future<Either<Failure, AuthSession?>> restoreSession();
+
+  Future<Either<Failure, Unit>> logout();
+
+  Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
+    required String intent,
+  });
+}
