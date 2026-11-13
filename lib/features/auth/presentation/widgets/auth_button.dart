@@ -1,7 +1,7 @@
+import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:flutter/material.dart';
 
-/// Primary-action button for auth forms. Wraps the themed button variants and
-/// adds the loading state used while a request is in flight.
+/// Primary-action button for auth forms, backed by the shared [EduviaButton].
 enum AuthButtonVariant { primary, outline }
 
 class AuthButton extends StatelessWidget {
@@ -24,42 +24,14 @@ class AuthButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final action = isLoading ? null : onPressed;
-    final child = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (isLoading) ...[
-          SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              // The button supplies its foreground color through IconTheme.
-              color: IconTheme.of(context).color,
-            ),
-          ),
-          const SizedBox(width: 10),
-        ],
-        Flexible(
-          child: Text(
-            isLoading ? (loadingLabel ?? label) : label,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-    );
-
-    return SizedBox(
-      width: double.infinity,
-      child: switch (variant) {
-        AuthButtonVariant.primary => FilledButton(
-          onPressed: action,
-          child: child,
-        ),
-        AuthButtonVariant.outline => OutlinedButton(
-          onPressed: action,
-          child: child,
-        ),
+    return EduviaButton(
+      label: label,
+      onPressed: onPressed,
+      isLoading: isLoading,
+      loadingLabel: loadingLabel,
+      variant: switch (variant) {
+        AuthButtonVariant.primary => EduviaButtonVariant.primary,
+        AuthButtonVariant.outline => EduviaButtonVariant.outline,
       },
     );
   }

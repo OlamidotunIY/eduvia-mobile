@@ -4,6 +4,9 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/auth/di/auth_injection.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:eduvia_mobile/features/classrooms/di/classrooms_injection.dart';
+import 'package:eduvia_mobile/features/home/di/home_injection.dart';
+import 'package:eduvia_mobile/features/lessons/di/lessons_injection.dart';
 import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +17,9 @@ void main() {
   setupCoreDependencies();
   setupProfileDependencies();
   setupAuthDependencies();
+  setupLessonsDependencies();
+  setupClassroomsDependencies();
+  setupHomeDependencies();
   runApp(const EduviaApp());
 }
 

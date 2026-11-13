@@ -64,7 +64,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SignInWithGoogle _signInWithGoogle;
   final ProfileRepository _profileRepository;
   final AppUserCubit _appUserCubit;
-  String? _pendingPassword;
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
     emit(const AuthLoading());
@@ -94,10 +93,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (loginResult) async {
         switch (loginResult) {
           case LoginSucceeded():
-            _pendingPassword = null;
             await _loadCurrentUser(emit);
           case DeviceVerificationRequired():
-            _pendingPassword = event.password;
             emit(
               DeviceVerificationPending(
                 email: loginResult.email,
@@ -122,7 +119,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         DeviceVerificationPending(email: event.email, message: failure.message),
       ),
       (_) async {
-        _pendingPassword = null;
         await _loadCurrentUser(emit);
       },
     );
@@ -170,7 +166,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (googleResult) async {
         switch (googleResult) {
           case GoogleLoginSucceeded():
-            _pendingPassword = null;
             await _loadCurrentUser(emit);
           case GoogleLoginCancelled():
             emit(const Unauthenticated());

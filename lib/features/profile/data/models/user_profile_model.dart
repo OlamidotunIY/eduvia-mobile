@@ -14,6 +14,7 @@ class UserProfileModel extends User {
     super.activeOrganizationId,
     super.activeOrganizationName,
     super.activeOrganizationRole,
+    super.activeOrganizationPermissions,
   });
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +24,10 @@ class UserProfileModel extends User {
     final orgMap = json['activeOrganization'] is Map<String, dynamic>
         ? json['activeOrganization'] as Map<String, dynamic>
         : null;
+    final rawPermissions = orgMap?['permissions'];
+    final permissions = rawPermissions is List
+        ? rawPermissions.whereType<String>().toList(growable: false)
+        : const <String>[];
 
     return UserProfileModel(
       id: userMap['id']?.toString() ?? '',
@@ -37,6 +42,7 @@ class UserProfileModel extends User {
       activeOrganizationId: orgMap?['id']?.toString(),
       activeOrganizationName: orgMap?['name'] as String?,
       activeOrganizationRole: orgMap?['role'] as String?,
+      activeOrganizationPermissions: permissions,
     );
   }
 }

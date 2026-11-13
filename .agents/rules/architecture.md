@@ -183,11 +183,16 @@ Eduvia mobile **copies Atlas Hub's folder structure but NOT its styling**. Styli
 **Auth component kit** (`features/auth/presentation/widgets`) — every auth screen is built from these:
 `AuthLayout` (logo header + scrollable constrained column), `AuthFormHeader` (eyebrow/title/description), `AuthField` (label + icon + obscure toggle), `AuthButton` (primary/outline + loading state), `AuthGoogleButton` (standard Google Identity branded button), `AuthDivider`, `AuthErrorBanner`, `AuthFooterLink`, `OtpCodeField`. Shared brand marks live in `core/common/widgets` (`AppLogo`, `GoogleLogo`). Validators live in `presentation/validators/auth_validators.dart`. New auth screens must reuse these and add new shared pieces here.
 
-### 7.4 Other UI rules
+### 7.4 Other UI & Rendering Stability Rules
 - Unauthenticated screens **must** be built on `AuthLayout`.
-- Blocking loading states use `LoadingScreen` (full screen, branded) or `Loader` (inline); in-button loading uses `AuthButton.isLoading`. Don't hand-roll `CircularProgressIndicator` screens.
+- Blocking loading states use `LoadingScreen` (full screen, branded) or `Loader` (inline, wrapped in `RepaintBoundary` so ticker animations stay isolated from parent semantics boundaries); in-button loading uses `AuthButton.isLoading`. Don't hand-roll `CircularProgressIndicator` screens.
 - User feedback uses `showSnackBar` from `core/common/utils`; inline form errors use `AuthErrorBanner` + field validators.
 - Logo: always `AppLogo` (web logo asset), never a raw `Image.asset`.
+- **Semantics & Layout Pipeline Safety (`!semantics.parentDataDirty` prevention — MANDATORY):**
+  1. Never set `Size.fromHeight(h)` (`width: double.infinity`) inside shared `ButtonStyle.minimumSize` — always use `Size(0, h)` (`heightOnly`) so inline `Row`/`Wrap` buttons never receive infinite minimum width constraints.
+  2. Never place multi-badge clusters or text alongside `Spacer()` inside an unconstrained horizontal `Row` — wrap variable-width content in `Expanded` + `Wrap` (with `TextOverflow.ellipsis` where single-line is desired) so narrow viewports (`360dp`) or enlarged text scales never throw `RenderFlex overflowed`.
+  3. Wrap indeterminate loading indicators in `RepaintBoundary`, use `MergeSemantics` rather than bare `Semantics(liveRegion: true)` inside dynamically rebuilt banners, and always isolate `CustomPaint` interactive surfaces with `RepaintBoundary`.
+  4. Never call `setState` synchronously during `build`, `layout`, or `paint`, and cover new screens/components with widget tests that enable `tester.ensureSemantics()` at phone dimensions (`360x780`).
 
 ---
 ## 8. Networking & Errors

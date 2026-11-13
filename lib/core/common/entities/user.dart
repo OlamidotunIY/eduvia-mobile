@@ -1,3 +1,21 @@
+enum UserRole {
+  teacher,
+  student,
+  parent,
+  admin,
+  pending;
+
+  static UserRole fromString(String value) {
+    return switch (value.toLowerCase()) {
+      'teacher' => UserRole.teacher,
+      'student' => UserRole.student,
+      'parent' => UserRole.parent,
+      'admin' => UserRole.admin,
+      _ => UserRole.pending,
+    };
+  }
+}
+
 class User {
   const User({
     required this.id,
@@ -12,6 +30,7 @@ class User {
     this.activeOrganizationId,
     this.activeOrganizationName,
     this.activeOrganizationRole,
+    this.activeOrganizationPermissions = const [],
   });
 
   final String id;
@@ -26,8 +45,22 @@ class User {
   final String? activeOrganizationId;
   final String? activeOrganizationName;
   final String? activeOrganizationRole;
+  final List<String> activeOrganizationPermissions;
 
   String get displayName => '$firstName $lastName'.trim();
 
   bool get isOnboardingCompleted => onboardingStatus == 'completed';
+
+  UserRole get role => UserRole.fromString(userType);
+
+  bool get isTeacher => role == UserRole.teacher;
+
+  bool get isStudent => role == UserRole.student;
+
+  bool get isParent => role == UserRole.parent;
+
+  bool get isAdmin => role == UserRole.admin;
+
+  bool hasPermission(String permission) =>
+      activeOrganizationPermissions.contains(permission);
 }

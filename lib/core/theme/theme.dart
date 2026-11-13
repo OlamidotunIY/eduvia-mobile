@@ -2,6 +2,7 @@ import 'package:eduvia_mobile/core/theme/app_button_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_input_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -108,6 +109,15 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: pallet.border, space: 1),
       textTheme: textTheme,
       extensions: [pallet, inputStyles, buttonStyles],
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        },
+      ),
       inputDecorationTheme: inputStyles.outlined,
       appBarTheme: AppBarTheme(
         backgroundColor: pallet.background,

@@ -34,7 +34,7 @@ class AppButtonStyles extends ThemeExtension<AppButtonStyles> {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.lg),
     );
-    const height = Size.fromHeight(48);
+    const height = Size(0, 48);
     // The web fades disabled buttons to 50% opacity.
     Color faded(Color color) => color.withValues(alpha: 0.5);
     Color pressed(Color color) => color.withValues(alpha: 0.12);

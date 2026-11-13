@@ -78,8 +78,7 @@ class ApiClient {
       'Message: ${error.message}\n'
       'Response: ${_redact(response?.data)}',
     );
-    final stackTrace = error.stackTrace;
-    if (stackTrace != null) debugPrintStack(stackTrace: stackTrace);
+    debugPrintStack(stackTrace: error.stackTrace);
   }
 
   static Object? _redact(Object? value) {
