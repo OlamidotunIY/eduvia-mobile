@@ -46,3 +46,16 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local environment & Firebase testing credentials (never commit)
+.env
+.env.*
+!.env.firebase.example
+.firebaserc
+infrastructure/firebase/*.json
+infrastructure/firebase/*.txt
+!infrastructure/firebase/.gitkeep
+android/app/google-services.json
+android/key.properties
+**/*.jks
+**/*.keystore
