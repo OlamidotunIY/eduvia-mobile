@@ -1,9 +1,11 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
+import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:flutter/material.dart';
 
-/// Role-aware action controls for [LessonDetailPage].
+/// Borderless, paddingless role-aware lifecycle controls for [LessonDetailPage].
 class LessonActionBar extends StatelessWidget {
   const LessonActionBar({
     super.key,
@@ -35,6 +37,9 @@ class LessonActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final textTheme = Theme.of(context).textTheme;
+
     if (user.isParent) {
       return EduviaButton(
         label: 'View Lesson Recap',
@@ -69,85 +74,146 @@ class LessonActionBar extends StatelessWidget {
       );
     }
 
-    // Teacher with lesson management permission.
     if (lesson.status.isScheduled) {
-      return Column(
-        children: [
-          EduviaButton(
-            label: 'Start Lesson',
-            loadingLabel: 'Starting lesson...',
-            icon: Icons.play_arrow_rounded,
-            isLoading: isSubmitting,
-            onPressed: onStartLesson,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: EduviaButton(
-                  label: 'Reschedule',
-                  icon: Icons.event_repeat_outlined,
-                  variant: EduviaButtonVariant.outline,
-                  size: EduviaButtonSize.sm,
-                  onPressed: isSubmitting ? null : onRescheduleLesson,
+      return EduviaCard(
+        borderless: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Session controls', style: textTheme.titleMedium),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: EduviaButton(
-                  label: 'Prep Board',
-                  icon: Icons.draw_outlined,
-                  variant: EduviaButtonVariant.outline,
-                  size: EduviaButtonSize.sm,
-                  onPressed: isSubmitting ? null : onOpenBoard,
+                PopupMenuButton<String>(
+                  enabled: !isSubmitting,
+                  tooltip: 'More session actions',
+                  onSelected: (value) {
+                    if (value == 'no-show') onMarkStudentNoShow();
+                    if (value == 'cancel') onCancelLesson();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'no-show',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.person_off_outlined,
+                            size: 18,
+                            color: pallet.foreground,
+                          ),
+                          const SizedBox(width: 10),
+                          Text('Report No-Show', style: textTheme.bodyMedium),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'cancel',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cancel_outlined,
+                            size: 18,
+                            color: pallet.destructive,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Cancel lesson',
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: pallet.destructive,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: pallet.muted,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.more_horiz_rounded,
+                      size: 18,
+                      color: pallet.foreground,
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              EduviaButton(
-                label: 'Student no-show',
-                variant: EduviaButtonVariant.ghost,
-                size: EduviaButtonSize.sm,
-                fullWidth: false,
-                onPressed: isSubmitting ? null : onMarkStudentNoShow,
-              ),
-              EduviaButton(
-                label: 'Cancel lesson',
-                variant: EduviaButtonVariant.ghost,
-                size: EduviaButtonSize.sm,
-                fullWidth: false,
-                onPressed: isSubmitting ? null : onCancelLesson,
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            EduviaButton(
+              label: 'Start Lesson',
+              loadingLabel: 'Starting lesson...',
+              icon: Icons.play_arrow_rounded,
+              isLoading: isSubmitting,
+              onPressed: onStartLesson,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: EduviaButton(
+                    label: 'Reschedule',
+                    icon: Icons.event_repeat_outlined,
+                    variant: EduviaButtonVariant.outline,
+                    size: EduviaButtonSize.sm,
+                    onPressed: isSubmitting ? null : onRescheduleLesson,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: EduviaButton(
+                    label: 'Prep Board',
+                    icon: Icons.draw_outlined,
+                    variant: EduviaButtonVariant.outline,
+                    size: EduviaButtonSize.sm,
+                    onPressed: isSubmitting ? null : onOpenBoard,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
     }
 
     if (lesson.status.isLive) {
-      return Column(
-        children: [
-          EduviaButton(
-            label: 'Open Live Board',
-            icon: Icons.draw_outlined,
-            onPressed: onOpenBoard,
-          ),
-          const SizedBox(height: 10),
-          EduviaButton(
-            label: 'End Lesson',
-            loadingLabel: 'Completing lesson...',
-            icon: Icons.stop_circle_outlined,
-            variant: EduviaButtonVariant.outline,
-            isLoading: isSubmitting,
-            onPressed: onCompleteLesson,
-          ),
-        ],
+      return EduviaCard(
+        borderless: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Live session active', style: textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: EduviaButton(
+                    label: 'Open Live Board',
+                    icon: Icons.draw_outlined,
+                    onPressed: onOpenBoard,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: EduviaButton(
+                    label: 'End Lesson',
+                    loadingLabel: 'Completing…',
+                    icon: Icons.stop_circle_outlined,
+                    variant: EduviaButtonVariant.outline,
+                    isLoading: isSubmitting,
+                    onPressed: onCompleteLesson,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
     }
 
