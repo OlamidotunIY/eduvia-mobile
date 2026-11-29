@@ -16,6 +16,24 @@ enum UserRole {
   }
 }
 
+class OrganizationMembership {
+  const OrganizationMembership({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.role,
+    this.status = 'active',
+    this.memberCount = 0,
+  });
+
+  final String id;
+  final String name;
+  final String slug;
+  final String role;
+  final String status;
+  final int memberCount;
+}
+
 class User {
   const User({
     required this.id,
@@ -29,8 +47,11 @@ class User {
     this.timezone = 'UTC',
     this.activeOrganizationId,
     this.activeOrganizationName,
+    this.activeOrganizationSlug,
     this.activeOrganizationRole,
+    this.activeOrganizationRoleName,
     this.activeOrganizationPermissions = const [],
+    this.organizations = const [],
   });
 
   final String id;
@@ -44,8 +65,11 @@ class User {
   final String timezone;
   final String? activeOrganizationId;
   final String? activeOrganizationName;
+  final String? activeOrganizationSlug;
   final String? activeOrganizationRole;
+  final String? activeOrganizationRoleName;
   final List<String> activeOrganizationPermissions;
+  final List<OrganizationMembership> organizations;
 
   String get displayName => '$firstName $lastName'.trim();
 

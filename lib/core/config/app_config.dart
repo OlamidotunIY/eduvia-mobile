@@ -1,5 +1,13 @@
 abstract final class AppConfig {
-  static const apiBaseUrl = 'https://api.eduvia.name.ng';
+  static const appEnv = String.fromEnvironment(
+    'APP_ENV',
+    defaultValue: 'production',
+  );
+
+  static const apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api.eduvia.name.ng',
+  );
 
   /// Web OAuth 2.0 Client ID from Google Cloud Console (matches backend
   /// `GOOGLE_OAUTH_CLIENT_ID`). Required by `google_sign_in` on Android as
