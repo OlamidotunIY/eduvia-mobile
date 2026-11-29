@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 
 class LessonBoardModel extends LessonBoard {
@@ -10,6 +12,7 @@ class LessonBoardModel extends LessonBoard {
     required super.plan,
     required super.sections,
     required super.questions,
+    super.canvasState,
   });
 
   factory LessonBoardModel.fromJson(Map<String, dynamic> json) {
@@ -20,6 +23,92 @@ class LessonBoardModel extends LessonBoard {
     List<String> readStrings(Object? raw) {
       if (raw is! List) return const [];
       return raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+    }
+
+    BoardCanvasState? parseCanvasState(Object? raw) {
+      Map<String, dynamic>? map;
+      if (raw is Map<String, dynamic>) {
+        map = raw;
+      } else if (raw is String && raw.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            map = decoded;
+          }
+        } catch (_) {
+          return null;
+        }
+      }
+      if (map == null) return null;
+
+      final rawStrokes = map['strokes'] as List<dynamic>? ?? const [];
+      final strokes = rawStrokes
+          .whereType<Map<String, dynamic>>()
+          .map((s) {
+            final rawPoints = s['points'] as List<dynamic>? ?? const [];
+            final points = rawPoints
+                .whereType<Map<String, dynamic>>()
+                .map(
+                  (pt) => BoardCanvasPoint(
+                    x: (pt['x'] as num?)?.toDouble() ?? 0,
+                    y: (pt['y'] as num?)?.toDouble() ?? 0,
+                    p: (pt['p'] as num?)?.toDouble(),
+                  ),
+                )
+                .toList(growable: false);
+            return BoardCanvasStroke(
+              id: s['id']?.toString() ?? '',
+              points: points,
+              colorIndex: (s['colorIndex'] as num?)?.toInt() ?? 0,
+              colorHex: s['color']?.toString(),
+              strokeWidth: (s['strokeWidth'] as num?)?.toDouble() ?? 3,
+              isHighlighter: s['isHighlighter'] == true,
+              kind: BoardStrokeKind.fromString(s['kind']?.toString()),
+              penStyle: BoardPenStyle.fromString(s['penStyle']?.toString()),
+              text: s['text'] as String?,
+              fill: s['fill'] == true,
+            );
+          })
+          .where((s) => s.points.isNotEmpty)
+          .toList(growable: false);
+
+      return BoardCanvasState(
+        strokes: strokes,
+        surfaceStyle: BoardSurfaceStyle.fromString(
+          map['surfaceStyle']?.toString(),
+        ),
+        boardBgColor: map['boardBgColor'] as String?,
+        notebookWidthMode: NotebookWidthMode.fromString(
+          map['notebookWidthMode']?.toString(),
+        ),
+        notebookPages: (map['notebookPages'] as num?)?.toInt() ?? 2,
+      );
+    }
+
+    BoardQuestionDetail? parseQuestionDetail(Object? raw) {
+      if (raw is! Map<String, dynamic>) return null;
+      final rawOptions = raw['options'] as List<dynamic>? ?? const [];
+      final options = rawOptions
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (opt) => BoardQuestionOption(
+              id: opt['id']?.toString() ?? '',
+              label: opt['label']?.toString() ?? '',
+              text: opt['text']?.toString() ?? '',
+              isCorrect: opt['isCorrect'] == true,
+            ),
+          )
+          .toList(growable: false);
+
+      return BoardQuestionDetail(
+        id: raw['id']?.toString() ?? '',
+        type: raw['type']?.toString() ?? 'open',
+        stem: raw['stem']?.toString() ?? '',
+        subject: raw['subject'] as String?,
+        topic: raw['topic'] as String?,
+        options: options,
+        explanation: raw['explanation'] as String?,
+      );
     }
 
     return LessonBoardModel(
@@ -66,9 +155,11 @@ class LessonBoardModel extends LessonBoard {
                   : null,
               showOptions: q['showOptions'] == true,
               maxMarks: (q['maxMarks'] as num?) ?? 10,
+              question: parseQuestionDetail(q['question']),
             ),
           )
           .toList(),
+      canvasState: parseCanvasState(json['canvasState']),
     );
   }
 }
