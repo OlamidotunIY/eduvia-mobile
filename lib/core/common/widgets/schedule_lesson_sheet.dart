@@ -118,13 +118,16 @@ class _ScheduleLessonSheetState extends State<ScheduleLessonSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.title, style: textTheme.headlineSmall),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            'Pick a date, start time, and duration for this session.',
+            'Choose a start date, time, and session length.',
             style: textTheme.bodyMedium,
           ),
-          const SizedBox(height: 20),
-          Text('Date & time'.toUpperCase(), style: textTheme.labelMedium),
+          const SizedBox(height: 18),
+          Text(
+            'Date and start time',
+            style: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -149,8 +152,11 @@ class _ScheduleLessonSheetState extends State<ScheduleLessonSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text('Duration'.toUpperCase(), style: textTheme.labelMedium),
+          const SizedBox(height: 18),
+          Text(
+            'Duration',
+            style: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 8),
           EduviaChipGroup<int>(
             scrollable: false,

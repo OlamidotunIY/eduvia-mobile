@@ -13,11 +13,11 @@ class LessonStatusBadge extends StatelessWidget {
     final (variant, icon) = switch (status) {
       LessonStatus.live => (
         EduviaBadgeVariant.primary,
-        Icons.podcasts,
+        Icons.podcasts_rounded,
       ),
       LessonStatus.scheduled => (
         EduviaBadgeVariant.primarySoft,
-        Icons.schedule,
+        Icons.schedule_rounded,
       ),
       LessonStatus.cancelled ||
       LessonStatus.studentNoShow ||
@@ -30,11 +30,11 @@ class LessonStatusBadge extends StatelessWidget {
       LessonStatus.reported ||
       LessonStatus.archived => (
         EduviaBadgeVariant.secondary,
-        Icons.check_circle_outline,
+        Icons.check_circle_outline_rounded,
       ),
       LessonStatus.pending => (
         EduviaBadgeVariant.outline,
-        Icons.hourglass_empty,
+        Icons.hourglass_empty_rounded,
       ),
     };
 
