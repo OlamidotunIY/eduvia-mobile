@@ -1,37 +1,68 @@
+import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
-import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 
-/// Bordered surface card matching `eduvia-web/src/shared/ui/card.tsx`.
+/// Surface card with clean border separation by default, or [borderless] mode
+/// that blends into the page background with zero border, zero outer padding
+/// (unless [padding] is specified), and zero shadow/glow.
 class EduviaCard extends StatelessWidget {
   const EduviaCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding,
     this.onTap,
     this.backgroundColor,
     this.borderColor,
     this.highlighted = false,
+    this.tonal = false,
+    this.borderless = false,
     this.header,
     this.footer,
+    this.radius = 16,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final Color? backgroundColor;
   final Color? borderColor;
   final bool highlighted;
+  final bool tonal;
+  final bool borderless;
   final Widget? header;
   final Widget? footer;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
-    final radius = BorderRadius.circular(AppRadius.xl);
-    final effectiveBorderColor =
-        borderColor ??
-        (highlighted ? pallet.primary.withValues(alpha: 0.45) : pallet.border);
+    final borderRadius = BorderRadius.circular(radius);
+
+    final effectivePadding =
+        padding ?? (borderless ? EdgeInsets.zero : const EdgeInsets.all(16));
+
+    final resolvedColor =
+        backgroundColor ??
+        (borderless
+            ? AppPallet.transparent
+            : tonal
+            ? (highlighted ? pallet.accent : pallet.muted)
+            : pallet.card);
+
+    final BorderSide side;
+    if (borderless || tonal) {
+      side = borderColor != null
+          ? BorderSide(color: borderColor!)
+          : BorderSide.none;
+    } else {
+      side = BorderSide(
+        color:
+            borderColor ??
+            (highlighted
+                ? pallet.primary.withValues(alpha: 0.45)
+                : pallet.border),
+      );
+    }
 
     final body = Column(
       mainAxisSize: MainAxisSize.min,
@@ -49,20 +80,67 @@ class EduviaCard extends StatelessWidget {
       ],
     );
 
-    return Material(
-      color: backgroundColor ?? pallet.card,
+    final card = Material(
+      color: resolvedColor,
       shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: effectiveBorderColor),
+        borderRadius: borderRadius,
+        side: side,
       ),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: borderless ? Clip.none : Clip.antiAlias,
       child: onTap == null
-          ? Padding(padding: padding, child: body)
+          ? Padding(padding: effectivePadding, child: body)
           : InkWell(
               onTap: onTap,
-              borderRadius: radius,
-              child: Padding(padding: padding, child: body),
+              borderRadius: borderRadius,
+              child: Padding(padding: effectivePadding, child: body),
             ),
+    );
+
+    return EduviaPressable(onTap: onTap, child: card);
+  }
+}
+
+/// Grouped container uniting related items with soft hairlines.
+/// When [borderless] is true, items sit directly on the page background with
+/// zero outer border and edge-to-edge dividers.
+class EduviaGroupedCard extends StatelessWidget {
+  const EduviaGroupedCard({
+    super.key,
+    required this.children,
+    this.padding = EdgeInsets.zero,
+    this.borderless = false,
+    this.radius = 16,
+  });
+
+  final List<Widget> children;
+  final EdgeInsetsGeometry padding;
+  final bool borderless;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+
+    return EduviaCard(
+      borderless: borderless,
+      radius: radius,
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 0.7,
+                indent: borderless ? 0 : 16,
+                endIndent: borderless ? 0 : 16,
+                color: pallet.border.withValues(alpha: 0.6),
+              ),
+            children[i],
+          ],
+        ],
+      ),
     );
   }
 }

@@ -48,13 +48,19 @@ class EduviaKeyValueRow extends StatelessWidget {
 
 /// Reusable [EduviaCard] presenting key-value metadata rows with dividers.
 class EduviaKeyValueCard extends StatelessWidget {
-  const EduviaKeyValueCard({super.key, required this.items});
+  const EduviaKeyValueCard({
+    super.key,
+    required this.items,
+    this.borderless = false,
+  });
 
   final List<EduviaKeyValueItem> items;
+  final bool borderless;
 
   @override
   Widget build(BuildContext context) {
     return EduviaCard(
+      borderless: borderless,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
