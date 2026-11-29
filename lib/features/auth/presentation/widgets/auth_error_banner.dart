@@ -1,9 +1,8 @@
 ﻿import 'package:eduvia_mobile/core/theme/app_pallet.dart';
-import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 
-/// Destructive alert for auth failures (web `AuthErrorBanner`). Renders
-/// nothing when [message] is null or empty.
+/// Soft borderless destructive alert for auth failures. Renders nothing when
+/// [message] is null or empty.
 class AuthErrorBanner extends StatelessWidget {
   const AuthErrorBanner({super.key, required this.message});
 
@@ -18,26 +17,52 @@ class AuthErrorBanner extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Semantics(
       liveRegion: true,
+      container: true,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: pallet.card,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: pallet.border),
+          color: pallet.destructiveSoft.withValues(
+            alpha: pallet.isDark ? 0.65 : 0.72,
+          ),
+          borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Something went wrong',
-              style: textTheme.labelLarge?.copyWith(color: pallet.destructive),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: pallet.card,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.error_outline_rounded,
+                size: 17,
+                color: pallet.destructiveForeground,
+              ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              text,
-              style: textTheme.bodyMedium?.copyWith(
-                color: pallet.destructive.withValues(alpha: 0.9),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Sign-in issue',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: pallet.destructiveForeground,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    text,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: pallet.foreground,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
