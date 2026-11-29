@@ -4,4 +4,6 @@ import 'package:fpdart/fpdart.dart';
 
 abstract interface class ProfileRepository {
   Future<Either<Failure, User>> getCurrentUser();
+
+  Future<Either<Failure, User>> selectActiveOrganization(String organizationId);
 }
