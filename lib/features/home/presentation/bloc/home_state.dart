@@ -20,9 +20,17 @@ final class HomeFailure extends HomeState {
 }
 
 final class HomeLoaded extends HomeState {
-  const HomeLoaded({required this.lessons});
+  const HomeLoaded({
+    required this.lessons,
+    this.classrooms = const [],
+    this.notifications = const [],
+    this.unreadNotificationsCount = 0,
+  });
 
   final List<Lesson> lessons;
+  final List<Classroom> classrooms;
+  final List<AppNotification> notifications;
+  final int unreadNotificationsCount;
 
   List<Lesson> get liveLessons =>
       lessons.where((l) => l.status.isLive).toList();
@@ -36,4 +44,19 @@ final class HomeLoaded extends HomeState {
       .reversed
       .take(5)
       .toList();
+
+  HomeLoaded copyWith({
+    List<Lesson>? lessons,
+    List<Classroom>? classrooms,
+    List<AppNotification>? notifications,
+    int? unreadNotificationsCount,
+  }) {
+    return HomeLoaded(
+      lessons: lessons ?? this.lessons,
+      classrooms: classrooms ?? this.classrooms,
+      notifications: notifications ?? this.notifications,
+      unreadNotificationsCount:
+          unreadNotificationsCount ?? this.unreadNotificationsCount,
+    );
+  }
 }

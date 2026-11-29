@@ -10,3 +10,9 @@ final class HomeLoadRequested extends HomeEvent {
 
   final String organizationId;
 }
+
+final class HomeMarkNotificationsRead extends HomeEvent {
+  const HomeMarkNotificationsRead({this.notificationId});
+
+  final String? notificationId;
+}
