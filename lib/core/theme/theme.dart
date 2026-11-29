@@ -105,8 +105,12 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: pallet.background,
       canvasColor: pallet.background,
-      dividerColor: pallet.border,
-      dividerTheme: DividerThemeData(color: pallet.border, space: 1),
+      dividerColor: pallet.border.withValues(alpha: 0.45),
+      dividerTheme: DividerThemeData(
+        color: pallet.border.withValues(alpha: 0.45),
+        space: 1,
+        thickness: 0.7,
+      ),
       textTheme: textTheme,
       extensions: [pallet, inputStyles, buttonStyles],
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -156,6 +160,25 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: pallet.card,
+        surfaceTintColor: AppPallet.transparent,
+        modalBackgroundColor: pallet.card,
+        showDragHandle: true,
+        dragHandleColor: pallet.border,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: pallet.card,
+        surfaceTintColor: AppPallet.transparent,
+        elevation: 16,
+        shadowColor: pallet.foreground.withValues(alpha: 0.12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: pallet.primary),

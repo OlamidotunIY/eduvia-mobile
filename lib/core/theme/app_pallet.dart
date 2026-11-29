@@ -24,6 +24,14 @@ class AppPallet extends ThemeExtension<AppPallet> {
     required this.accent,
     required this.accentForeground,
     required this.destructive,
+    required this.destructiveSoft,
+    required this.destructiveForeground,
+    required this.warning,
+    required this.warningSoft,
+    required this.warningForeground,
+    required this.success,
+    required this.successSoft,
+    required this.surfaceSubtle,
     required this.border,
     required this.input,
     required this.ring,
@@ -43,6 +51,14 @@ class AppPallet extends ThemeExtension<AppPallet> {
   final Color accent;
   final Color accentForeground;
   final Color destructive;
+  final Color destructiveSoft;
+  final Color destructiveForeground;
+  final Color warning;
+  final Color warningSoft;
+  final Color warningForeground;
+  final Color success;
+  final Color successSoft;
+  final Color surfaceSubtle;
   final Color border;
   final Color input;
   final Color ring;
@@ -50,43 +66,60 @@ class AppPallet extends ThemeExtension<AppPallet> {
 
   static const Color transparent = Colors.transparent;
 
-  /// Web `:root` tokens.
+  /// Light tokens grounded in web `:root`, tuned with a warm stone canvas so
+  /// pure-white borderless cards lift off the background naturally.
   static const light = AppPallet(
-    background: Color(0xFFFFFFFF),
-    foreground: Color(0xFF090B0C),
+    background: Color(0xFFF1F3F2),
+    foreground: Color(0xFF0A0D0E),
     card: Color(0xFFFFFFFF),
-    cardForeground: Color(0xFF090B0C),
+    cardForeground: Color(0xFF0A0D0E),
     primary: Color(0xFF007A55),
     primaryForeground: Color(0xFFECFDF5),
-    secondary: Color(0xFFF4F4F5),
+    secondary: Color(0xFFE8ECEB),
     secondaryForeground: Color(0xFF18181B),
-    muted: Color(0xFFF1F3F3),
-    mutedForeground: Color(0xFF67787C),
-    accent: Color(0xFFF1F3F3),
-    accentForeground: Color(0xFF161B1D),
-    destructive: Color(0xFFE7000B),
-    border: Color(0xFFE3E7E8),
-    input: Color(0xFFE3E7E8),
+    muted: Color(0xFFE7ECEA),
+    mutedForeground: Color(0xFF536368),
+    accent: Color(0xFFE6F2EE),
+    accentForeground: Color(0xFF0B2B21),
+    destructive: Color(0xFFDC2626),
+    destructiveSoft: Color(0xFFFEE2E2),
+    destructiveForeground: Color(0xFF991B1B),
+    warning: Color(0xFFD97706),
+    warningSoft: Color(0xFFFEF3C7),
+    warningForeground: Color(0xFF92400E),
+    success: Color(0xFF047857),
+    successSoft: Color(0xFFD1FAE5),
+    surfaceSubtle: Color(0xFFE2E8E6),
+    border: Color(0xFFD8E0DE),
+    input: Color(0xFFD8E0DE),
     ring: Color(0xFF9CA8AB),
     brightness: Brightness.light,
   );
 
-  /// Web `.dark` tokens (`border` is white at 10%, `input` white at 15%).
+  /// Dark tokens derived from web `.dark`.
   static const dark = AppPallet(
-    background: Color(0xFF090B0C),
+    background: Color(0xFF090C0D),
     foreground: Color(0xFFF9FBFB),
-    card: Color(0xFF161B1D),
+    card: Color(0xFF14191B),
     cardForeground: Color(0xFFF9FBFB),
-    primary: Color(0xFF006045),
-    primaryForeground: Color(0xFFECFDF5),
-    secondary: Color(0xFF27272A),
+    primary: Color(0xFF10B981),
+    primaryForeground: Color(0xFF042F22),
+    secondary: Color(0xFF1E2427),
     secondaryForeground: Color(0xFFFAFAFA),
-    muted: Color(0xFF22292B),
-    mutedForeground: Color(0xFF9CA8AB),
-    accent: Color(0xFF22292B),
+    muted: Color(0xFF1B2124),
+    mutedForeground: Color(0xFFA6B3B6),
+    accent: Color(0xFF132821),
     accentForeground: Color(0xFFF9FBFB),
-    destructive: Color(0xFFFF6467),
-    border: Color(0x1AFFFFFF),
+    destructive: Color(0xFFF87171),
+    destructiveSoft: Color(0xFF3F1518),
+    destructiveForeground: Color(0xFFFCA5A5),
+    warning: Color(0xFFFBBF24),
+    warningSoft: Color(0xFF3B2806),
+    warningForeground: Color(0xFFFDE68A),
+    success: Color(0xFF34D399),
+    successSoft: Color(0xFF0A3324),
+    surfaceSubtle: Color(0xFF192023),
+    border: Color(0x18FFFFFF),
     input: Color(0x26FFFFFF),
     ring: Color(0xFF67787C),
     brightness: Brightness.dark,
@@ -109,6 +142,14 @@ class AppPallet extends ThemeExtension<AppPallet> {
     Color? accent,
     Color? accentForeground,
     Color? destructive,
+    Color? destructiveSoft,
+    Color? destructiveForeground,
+    Color? warning,
+    Color? warningSoft,
+    Color? warningForeground,
+    Color? success,
+    Color? successSoft,
+    Color? surfaceSubtle,
     Color? border,
     Color? input,
     Color? ring,
@@ -127,6 +168,15 @@ class AppPallet extends ThemeExtension<AppPallet> {
     accent: accent ?? this.accent,
     accentForeground: accentForeground ?? this.accentForeground,
     destructive: destructive ?? this.destructive,
+    destructiveSoft: destructiveSoft ?? this.destructiveSoft,
+    destructiveForeground:
+        destructiveForeground ?? this.destructiveForeground,
+    warning: warning ?? this.warning,
+    warningSoft: warningSoft ?? this.warningSoft,
+    warningForeground: warningForeground ?? this.warningForeground,
+    success: success ?? this.success,
+    successSoft: successSoft ?? this.successSoft,
+    surfaceSubtle: surfaceSubtle ?? this.surfaceSubtle,
     border: border ?? this.border,
     input: input ?? this.input,
     ring: ring ?? this.ring,
@@ -151,6 +201,17 @@ class AppPallet extends ThemeExtension<AppPallet> {
       accent: mix(accent, other.accent),
       accentForeground: mix(accentForeground, other.accentForeground),
       destructive: mix(destructive, other.destructive),
+      destructiveSoft: mix(destructiveSoft, other.destructiveSoft),
+      destructiveForeground: mix(
+        destructiveForeground,
+        other.destructiveForeground,
+      ),
+      warning: mix(warning, other.warning),
+      warningSoft: mix(warningSoft, other.warningSoft),
+      warningForeground: mix(warningForeground, other.warningForeground),
+      success: mix(success, other.success),
+      successSoft: mix(successSoft, other.successSoft),
+      surfaceSubtle: mix(surfaceSubtle, other.surfaceSubtle),
       border: mix(border, other.border),
       input: mix(input, other.input),
       ring: mix(ring, other.ring),
