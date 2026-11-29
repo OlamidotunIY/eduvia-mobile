@@ -1,0 +1,3 @@
+# Place your Firebase Service Account JSON key here for non-interactive deploys
+# (recommended role: Firebase App Distribution Admin).
+# Example: eduvia-firebase-appdistribution.json

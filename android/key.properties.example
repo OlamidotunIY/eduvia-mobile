@@ -1,0 +1,6 @@
+# Copy this file to `android/key.properties` (gitignored) to sign release/testing APKs
+# with a shared testing keystore instead of each developer's local debug.keystore.
+storePassword=change-me
+keyPassword=change-me
+keyAlias=eduvia-testing
+storeFile=eduvia-testing.jks
