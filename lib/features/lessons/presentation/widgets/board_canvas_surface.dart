@@ -1,334 +1,1052 @@
-import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
-import 'package:flutter/gestures.dart';
+import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
-/// Visual surface preset for [BoardCanvasSurface].
-enum BoardSurfaceStyle { whiteboard, blackboard, notebook }
-
-/// Active drawing instrument on [BoardCanvasSurface].
-enum BoardDrawingTool { pen, highlighter, eraser }
-
-/// Immutable ink stroke stored with normalized [0..1] canvas coordinates so
-/// sketches scale cleanly across device widths without overflow or clipping.
-class BoardCanvasStroke {
-  const BoardCanvasStroke({
-    required this.points,
+/// Mutable configuration for a single drawing tool family (ink, width, fill).
+class BoardToolSettings {
+  const BoardToolSettings({
     required this.colorIndex,
-    required this.strokeWidth,
-    this.isHighlighter = false,
+    this.customColorHex,
+    required this.widthLevel,
+    this.filled = false,
   });
 
-  final List<Offset> points;
   final int colorIndex;
-  final double strokeWidth;
-  final bool isHighlighter;
+  final String? customColorHex;
+  final int widthLevel;
+  final bool filled;
 
-  BoardCanvasStroke copyWithPoint(Offset normalizedPoint) => BoardCanvasStroke(
-    points: [...points, normalizedPoint],
-    colorIndex: colorIndex,
-    strokeWidth: strokeWidth,
-    isHighlighter: isHighlighter,
-  );
+  BoardToolSettings copyWith({
+    int? colorIndex,
+    String? customColorHex,
+    bool clearCustomHex = false,
+    int? widthLevel,
+    bool? filled,
+  }) {
+    return BoardToolSettings(
+      colorIndex: colorIndex ?? this.colorIndex,
+      customColorHex: clearCustomHex
+          ? null
+          : (customColorHex ?? this.customColorHex),
+      widthLevel: (widthLevel ?? this.widthLevel).clamp(1, 10),
+      filled: filled ?? this.filled,
+    );
+  }
 }
 
-/// Interactive whiteboard, blackboard, and ruled-notebook drawing studio.
-///
-/// Isolates stroke repaints inside a [RepaintBoundary] and bounds pointer hit
-/// targets cleanly so gestures never conflict with ancestor scrollables or
-/// semantics updates.
+/// Controller holding live drawing strokes, tool settings, undo/redo stacks,
+/// surface mode (`Blank` vs `Notebook`), zoom, and debounced server persistence.
+class BoardCanvasController extends ChangeNotifier {
+  BoardCanvasController({
+    required BoardCanvasState initialState,
+    required bool initialIsDarkTheme,
+    this.onPersist,
+  }) : _surfaceStyle = _normalizeSurfaceStyle(initialState.surfaceStyle),
+       _boardBgHex = initialState.boardBgColor,
+       _notebookWidthMode = initialState.notebookWidthMode,
+       _notebookPages = math.max(
+         BoardCanvasTokens.initialNotebookPages,
+         initialState.notebookPages,
+       ),
+       _strokes = List<BoardCanvasStroke>.from(initialState.strokes),
+       _isDarkTheme = initialIsDarkTheme {
+    _applyLegacySurfacePresetIfNeeded(initialState.surfaceStyle);
+  }
+
+  static const _uuid = Uuid();
+
+  final void Function(BoardCanvasState state)? onPersist;
+
+  final Map<String, BoardToolSettings> _toolConfigs = {
+    'pen': const BoardToolSettings(colorIndex: 0, widthLevel: 3),
+    'pencil': const BoardToolSettings(colorIndex: 8, widthLevel: 2),
+    'fountain': const BoardToolSettings(colorIndex: 1, widthLevel: 4),
+    'highlighter': const BoardToolSettings(colorIndex: 2, widthLevel: 7),
+    'shape': const BoardToolSettings(colorIndex: 0, widthLevel: 3),
+  };
+
+  BoardDockToolId _activeTool = BoardDockToolId.pen;
+  BoardEraserMode _eraserMode = BoardEraserMode.partial;
+  int _eraserSize = 4;
+  double _zoom = 1.0;
+
+  BoardSurfaceStyle _surfaceStyle;
+  String? _boardBgHex;
+  NotebookWidthMode _notebookWidthMode;
+  int _notebookPages;
+  double _blankWorldW = BoardCanvasTokens.initialWorldW;
+  double _blankWorldH = BoardCanvasTokens.initialWorldH;
+
+  List<BoardCanvasStroke> _strokes;
+  final List<List<BoardCanvasStroke>> _undoStack = [];
+  final List<List<BoardCanvasStroke>> _redoStack = [];
+  String? _selectedStrokeId;
+  bool _isDarkTheme;
+  bool _hasPendingSave = false;
+  Timer? _saveDebounce;
+
+  BoardDockToolId get activeTool => _activeTool;
+  BoardEraserMode get eraserMode => _eraserMode;
+  int get eraserSize => _eraserSize;
+  double get zoom => _zoom;
+  BoardSurfaceStyle get surfaceStyle => _surfaceStyle;
+  String? get boardBgHex => _boardBgHex;
+  NotebookWidthMode get notebookWidthMode => _notebookWidthMode;
+  int get notebookPages => _notebookPages;
+  double get blankWorldW => _blankWorldW;
+  double get blankWorldH => _blankWorldH;
+  List<BoardCanvasStroke> get strokes => List.unmodifiable(_strokes);
+  String? get selectedStrokeId => _selectedStrokeId;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  bool get isDarkSurface => BoardCanvasTokens.isDarkHex(
+    effectiveBgHex,
+    fallbackDark: _isDarkTheme,
+  );
+
+  String get effectiveBgHex =>
+      _boardBgHex ??
+      (_isDarkTheme
+          ? BoardCanvasTokens.defaultDarkBgHex
+          : BoardCanvasTokens.defaultLightBgHex);
+
+  Color get effectiveBgColor => BoardCanvasTokens.colorFromHex(
+    effectiveBgHex,
+    fallback: _isDarkTheme
+        ? BoardCanvasTokens.blackboardSurface
+        : BoardCanvasTokens.whiteboardSurface,
+  );
+
+  static BoardSurfaceStyle _normalizeSurfaceStyle(BoardSurfaceStyle raw) {
+    return raw == BoardSurfaceStyle.notebook
+        ? BoardSurfaceStyle.notebook
+        : BoardSurfaceStyle.blank;
+  }
+
+  void _applyLegacySurfacePresetIfNeeded(BoardSurfaceStyle raw) {
+    if (_boardBgHex != null) return;
+    if (raw == BoardSurfaceStyle.blackboard) {
+      _boardBgHex = BoardCanvasTokens.defaultDarkBgHex;
+    } else if (raw == BoardSurfaceStyle.whiteboard) {
+      _boardBgHex = BoardCanvasTokens.defaultLightBgHex;
+    }
+  }
+
+  void updateThemeDark(bool isDark) {
+    if (_isDarkTheme == isDark) return;
+    _isDarkTheme = isDark;
+    notifyListeners();
+  }
+
+  String strokeToolKeyFor(BoardDockToolId tool) {
+    switch (tool) {
+      case BoardDockToolId.pencil:
+        return 'pencil';
+      case BoardDockToolId.fountain:
+        return 'fountain';
+      case BoardDockToolId.highlighter:
+        return 'highlighter';
+      case BoardDockToolId.line:
+      case BoardDockToolId.arrow:
+      case BoardDockToolId.rect:
+      case BoardDockToolId.ellipse:
+        return 'shape';
+      case BoardDockToolId.pen:
+      case BoardDockToolId.text:
+      case BoardDockToolId.select:
+      case BoardDockToolId.pan:
+      case BoardDockToolId.laser:
+      case BoardDockToolId.eraser:
+        return 'pen';
+    }
+  }
+
+  BoardToolSettings settingsFor(String toolKey) {
+    return _toolConfigs[toolKey] ?? _toolConfigs['pen']!;
+  }
+
+  Color resolveInkColor({
+    required int colorIndex,
+    String? customHex,
+  }) {
+    if (customHex != null && customHex.isNotEmpty) {
+      return BoardCanvasTokens.colorFromHex(customHex);
+    }
+    final palette = isDarkSurface
+        ? BoardCanvasTokens.darkInks
+        : BoardCanvasTokens.lightInks;
+    return palette[colorIndex.clamp(0, palette.length - 1)];
+  }
+
+  String resolveInkHex({
+    required int colorIndex,
+    String? customHex,
+  }) {
+    if (customHex != null && customHex.isNotEmpty) return customHex;
+    final palette = isDarkSurface
+        ? BoardCanvasTokens.darkInkHexes
+        : BoardCanvasTokens.lightInkHexes;
+    return palette[colorIndex.clamp(0, palette.length - 1)];
+  }
+
+  BoardCanvasState toCanvasState() {
+    return BoardCanvasState(
+      strokes: List<BoardCanvasStroke>.from(_strokes),
+      surfaceStyle: _surfaceStyle,
+      boardBgColor: _boardBgHex,
+      notebookWidthMode: _notebookWidthMode,
+      notebookPages: _notebookPages,
+    );
+  }
+
+  void syncFromServer(BoardCanvasState? next) {
+    if (next == null) return;
+    if (_hasPendingSave) return;
+    _surfaceStyle = _normalizeSurfaceStyle(next.surfaceStyle);
+    _boardBgHex = next.boardBgColor;
+    _notebookWidthMode = next.notebookWidthMode;
+    _notebookPages = math.max(
+      BoardCanvasTokens.initialNotebookPages,
+      next.notebookPages,
+    );
+    _strokes = List<BoardCanvasStroke>.from(next.strokes);
+    notifyListeners();
+  }
+
+  void selectTool(BoardDockToolId tool) {
+    if (_activeTool == tool) return;
+    _activeTool = tool;
+    if (tool != BoardDockToolId.select) {
+      _selectedStrokeId = null;
+    }
+    notifyListeners();
+  }
+
+  void setToolSettings(String key, BoardToolSettings next) {
+    _toolConfigs[key] = next;
+    notifyListeners();
+  }
+
+  void setEraserMode(BoardEraserMode mode) {
+    if (_eraserMode == mode) return;
+    _eraserMode = mode;
+    notifyListeners();
+  }
+
+  void setEraserSize(int size) {
+    final clamped = size.clamp(1, 10);
+    if (_eraserSize == clamped) return;
+    _eraserSize = clamped;
+    notifyListeners();
+  }
+
+  void setZoom(double nextZoom) {
+    final clamped = nextZoom.clamp(0.5, 2.5);
+    if ((_zoom - clamped).abs() < 0.001) return;
+    _zoom = clamped;
+    notifyListeners();
+  }
+
+  void setSurfaceStyle(BoardSurfaceStyle style) {
+    final normalized = _normalizeSurfaceStyle(style);
+    if (_surfaceStyle == normalized) return;
+    _surfaceStyle = normalized;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void setBoardBgHex(String? hex) {
+    if (_boardBgHex == hex) return;
+    _boardBgHex = hex;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void toggleNotebookWidthMode() {
+    _notebookWidthMode = _notebookWidthMode == NotebookWidthMode.centered
+        ? NotebookWidthMode.full
+        : NotebookWidthMode.centered;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void addSpaceOrPage() {
+    if (_surfaceStyle.isNotebook) {
+      _notebookPages = (_notebookPages + 1).clamp(1, 30);
+    } else {
+      _blankWorldH = math.min(
+        BoardCanvasTokens.maxWorldH,
+        _blankWorldH + 1400,
+      );
+      _blankWorldW = math.min(
+        BoardCanvasTokens.maxWorldW,
+        _blankWorldW + 600,
+      );
+    }
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void resetToolPreferences() {
+    _toolConfigs['pen'] = const BoardToolSettings(colorIndex: 0, widthLevel: 3);
+    _toolConfigs['pencil'] =
+        const BoardToolSettings(colorIndex: 8, widthLevel: 2);
+    _toolConfigs['fountain'] =
+        const BoardToolSettings(colorIndex: 1, widthLevel: 4);
+    _toolConfigs['highlighter'] =
+        const BoardToolSettings(colorIndex: 2, widthLevel: 7);
+    _toolConfigs['shape'] =
+        const BoardToolSettings(colorIndex: 0, widthLevel: 3);
+    _eraserMode = BoardEraserMode.partial;
+    _eraserSize = 4;
+    _zoom = 1.0;
+    notifyListeners();
+  }
+
+  void _pushUndoSnapshot() {
+    _undoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    if (_undoStack.length > 60) {
+      _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+  }
+
+  void commitStroke(BoardCanvasStroke stroke) {
+    _pushUndoSnapshot();
+    _strokes = [..._strokes, stroke];
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void replaceStrokesWithHistory(List<BoardCanvasStroke> next) {
+    _pushUndoSnapshot();
+    _strokes = List<BoardCanvasStroke>.from(next);
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void updateStrokeInPlace(
+    String strokeId,
+    BoardCanvasStroke Function(BoardCanvasStroke current) updater,
+  ) {
+    final idx = _strokes.indexWhere((s) => s.id == strokeId);
+    if (idx < 0) return;
+    final next = List<BoardCanvasStroke>.from(_strokes);
+    next[idx] = updater(next[idx]);
+    _strokes = next;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void selectStroke(String? id) {
+    if (_selectedStrokeId == id) return;
+    _selectedStrokeId = id;
+    notifyListeners();
+  }
+
+  void deleteSelectedStroke() {
+    if (_selectedStrokeId == null) return;
+    _pushUndoSnapshot();
+    _strokes = _strokes.where((s) => s.id != _selectedStrokeId).toList();
+    _selectedStrokeId = null;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void undo() {
+    if (_undoStack.isEmpty) return;
+    _redoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    _strokes = _undoStack.removeLast();
+    _selectedStrokeId = null;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void redo() {
+    if (_redoStack.isEmpty) return;
+    _undoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    _strokes = _redoStack.removeLast();
+    _selectedStrokeId = null;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void clearDrawing() {
+    if (_strokes.isEmpty) return;
+    _pushUndoSnapshot();
+    _strokes = const [];
+    _selectedStrokeId = null;
+    notifyListeners();
+    persistNow();
+  }
+
+  String newStrokeId() => _uuid.v4();
+
+  void _scheduleSave() {
+    _hasPendingSave = true;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 750), persistNow);
+  }
+
+  void persistNow() {
+    _saveDebounce?.cancel();
+    _hasPendingSave = false;
+    onPersist?.call(toCanvasState());
+  }
+
+  @override
+  void dispose() {
+    if (_hasPendingSave) {
+      persistNow();
+    }
+    _saveDebounce?.cancel();
+    super.dispose();
+  }
+}
+
+/// Ephemeral fading laser trail segment.
+class _LaserPoint {
+  const _LaserPoint(this.refOffset, this.timestamp);
+
+  final Offset refOffset;
+  final DateTime timestamp;
+}
+
+/// Interactive classroom drawing canvas supporting Blank 2D space, Multi-Page
+/// Notebook sheets, zoom/pan, all web tools, eraser modes, inline text,
+/// and spatial card overlays.
 class BoardCanvasSurface extends StatefulWidget {
   const BoardCanvasSurface({
     super.key,
+    required this.controller,
     required this.isReadOnly,
-    required this.surfaceStyle,
-    required this.onSurfaceStyleChanged,
-    this.initialNote = '',
-    this.onAddBoardNote,
-    this.onOpenClasswork,
+    required this.scrollController,
+    this.objectsOverlay,
+    this.emptyHint,
   });
 
+  final BoardCanvasController controller;
   final bool isReadOnly;
-  final BoardSurfaceStyle surfaceStyle;
-  final ValueChanged<BoardSurfaceStyle> onSurfaceStyleChanged;
-  final String initialNote;
-  final ValueChanged<String>? onAddBoardNote;
-  final VoidCallback? onOpenClasswork;
+  final ScrollController scrollController;
+  final Widget? objectsOverlay;
+  final Widget? emptyHint;
 
   @override
   State<BoardCanvasSurface> createState() => _BoardCanvasSurfaceState();
 }
 
 class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
-  final List<BoardCanvasStroke> _strokes = [];
   BoardCanvasStroke? _activeStroke;
-  BoardDrawingTool _tool = BoardDrawingTool.pen;
-  int _selectedColorIndex = 0;
-  double _strokeWeight = 3.0;
+  Offset? _eraserCursorRef;
+  Offset? _lastPanGlobal;
+  Offset? _lastSelectDragRef;
+  bool _selectDragPushedHistory = false;
+  final List<_LaserPoint> _laserTrail = [];
+  Timer? _laserTicker;
+  final Set<int> _activePointers = <int>{};
+  double? _pinchStartZoom;
+  double? _pinchStartDistance;
+  final Map<int, Offset> _pointerPositions = {};
 
-  List<Color> _inkPalette(AppPallet pallet) {
-    final isDarkSurface = widget.surfaceStyle == BoardSurfaceStyle.blackboard;
-    final defaultInk = isDarkSurface
-        ? AppPallet.dark.foreground
-        : AppPallet.light.foreground;
-    return [
-      defaultInk,
-      AppPallet.light.primary,
-      pallet.ring,
-      pallet.destructive,
-    ];
+  final HorizontalScrollFallback _horizontalScroll = HorizontalScrollFallback();
+
+  // Inline text placement state (reference coordinates).
+  Offset? _pendingTextRef;
+  final TextEditingController _textController = TextEditingController();
+  final FocusNode _textFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _laserTicker?.cancel();
+    _horizontalScroll.dispose();
+    _textController.dispose();
+    _textFocus.dispose();
+    super.dispose();
   }
 
-  Color _surfaceBackground(AppPallet pallet) => switch (widget.surfaceStyle) {
-    BoardSurfaceStyle.whiteboard => AppPallet.light.card,
-    BoardSurfaceStyle.blackboard => AppPallet.dark.card,
-    BoardSurfaceStyle.notebook => AppPallet.light.background,
-  };
-
-  Color _surfaceForeground(AppPallet pallet) => switch (widget.surfaceStyle) {
-    BoardSurfaceStyle.blackboard => AppPallet.dark.foreground,
-    BoardSurfaceStyle.whiteboard ||
-    BoardSurfaceStyle.notebook => AppPallet.light.foreground,
-  };
-
-  Offset _normalize(Offset localPosition, Size size) {
-    if (size.width <= 0 || size.height <= 0) return Offset.zero;
-    return Offset(
-      (localPosition.dx / size.width).clamp(0.0, 1.0),
-      (localPosition.dy / size.height).clamp(0.0, 1.0),
-    );
-  }
-
-  void _eraseNear(Offset normalized) {
-    const threshold = 0.045;
-    setState(() {
-      _strokes.removeWhere((stroke) {
-        return stroke.points.any((pt) => (pt - normalized).distance <= threshold);
-      });
-    });
-  }
-
-  void _handlePanStart(DragStartDetails details, Size size) {
-    if (widget.isReadOnly) return;
-    final norm = _normalize(details.localPosition, size);
-    if (_tool == BoardDrawingTool.eraser) {
-      _eraseNear(norm);
-      return;
+  double _refScaleForViewport(double viewportWidth) {
+    final surface = widget.controller.surfaceStyle;
+    if (surface.isNotebook) {
+      final pageCssW =
+          widget.controller.notebookWidthMode == NotebookWidthMode.centered
+          ? math.min(viewportWidth, BoardCanvasTokens.notebookMaxLogicalW)
+          : viewportWidth;
+      return (pageCssW / BoardCanvasTokens.coordRefW) * widget.controller.zoom;
     }
-    setState(() {
-      _activeStroke = BoardCanvasStroke(
-        points: [norm],
-        colorIndex: _selectedColorIndex,
-        strokeWidth: _tool == BoardDrawingTool.highlighter
-            ? _strokeWeight * 3.4
-            : _strokeWeight,
-        isHighlighter: _tool == BoardDrawingTool.highlighter,
-      );
+    return (viewportWidth / BoardCanvasTokens.coordRefW) *
+        widget.controller.zoom;
+  }
+
+  Offset _toRef(Offset local, double scale) {
+    return Offset(local.dx / scale, local.dy / scale);
+  }
+
+  void _startLaserDecay() {
+    _laserTicker ??= Timer.periodic(const Duration(milliseconds: 36), (timer) {
+      final cutoff = DateTime.now().subtract(const Duration(milliseconds: 1400));
+      _laserTrail.removeWhere((p) => p.timestamp.isBefore(cutoff));
+      if (_laserTrail.isEmpty) {
+        timer.cancel();
+        _laserTicker = null;
+      }
+      if (mounted) setState(() {});
     });
   }
 
-  void _handlePanUpdate(DragUpdateDetails details, Size size) {
-    if (widget.isReadOnly) return;
-    final norm = _normalize(details.localPosition, size);
-    if (_tool == BoardDrawingTool.eraser) {
-      _eraseNear(norm);
-      return;
-    }
-    if (_activeStroke == null) return;
-    setState(() {
-      _activeStroke = _activeStroke!.copyWithPoint(norm);
-    });
-  }
+  void _handlePointerDown(PointerDownEvent event, double scale) {
+    _activePointers.add(event.pointer);
+    _pointerPositions[event.pointer] = event.position;
 
-  void _handlePanEnd() {
-    if (_activeStroke == null) return;
-    final finished = _activeStroke!;
-    setState(() {
-      _strokes.add(finished);
+    if (_activePointers.length == 2) {
       _activeStroke = null;
-    });
+      _eraserCursorRef = null;
+      final pts = _pointerPositions.values.toList(growable: false);
+      _pinchStartDistance = (pts[0] - pts[1]).distance;
+      _pinchStartZoom = widget.controller.zoom;
+      _lastPanGlobal = Offset(
+        (pts[0].dx + pts[1].dx) / 2,
+        (pts[0].dy + pts[1].dy) / 2,
+      );
+      setState(() {});
+      return;
+    }
+
+    if (_activePointers.length > 2) return;
+
+    final ctrl = widget.controller;
+    final ref = _toRef(event.localPosition, scale);
+
+    if (widget.isReadOnly || ctrl.activeTool == BoardDockToolId.pan) {
+      _lastPanGlobal = event.position;
+      return;
+    }
+
+    if (_pendingTextRef != null) {
+      _commitPendingText();
+      return;
+    }
+
+    switch (ctrl.activeTool) {
+      case BoardDockToolId.text:
+        setState(() {
+          _pendingTextRef = ref;
+          _textController.clear();
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _textFocus.requestFocus();
+        });
+        return;
+
+      case BoardDockToolId.select:
+        final hit = _hitTestStroke(ref);
+        ctrl.selectStroke(hit?.id);
+        _lastSelectDragRef = hit != null ? ref : null;
+        _selectDragPushedHistory = false;
+        return;
+
+      case BoardDockToolId.laser:
+        _laserTrail.add(_LaserPoint(ref, DateTime.now()));
+        _startLaserDecay();
+        setState(() {});
+        return;
+
+      case BoardDockToolId.eraser:
+        setState(() => _eraserCursorRef = ref);
+        _eraseAt(ref);
+        return;
+
+      case BoardDockToolId.pen:
+      case BoardDockToolId.pencil:
+      case BoardDockToolId.fountain:
+      case BoardDockToolId.highlighter:
+      case BoardDockToolId.line:
+      case BoardDockToolId.arrow:
+      case BoardDockToolId.rect:
+      case BoardDockToolId.ellipse:
+        ctrl.selectStroke(null);
+        final key = ctrl.strokeToolKeyFor(ctrl.activeTool);
+        final settings = ctrl.settingsFor(key);
+        final kind = switch (ctrl.activeTool) {
+          BoardDockToolId.line => BoardStrokeKind.line,
+          BoardDockToolId.arrow => BoardStrokeKind.arrow,
+          BoardDockToolId.rect => BoardStrokeKind.rect,
+          BoardDockToolId.ellipse => BoardStrokeKind.ellipse,
+          _ => BoardStrokeKind.freehand,
+        };
+        final penStyle = switch (ctrl.activeTool) {
+          BoardDockToolId.pencil => BoardPenStyle.pencil,
+          BoardDockToolId.fountain => BoardPenStyle.fountain,
+          BoardDockToolId.highlighter => BoardPenStyle.marker,
+          _ => BoardPenStyle.ballpoint,
+        };
+        final pressure = event.pressure > 0 ? event.pressure : 0.5;
+        final width = ctrl.activeTool == BoardDockToolId.highlighter
+            ? BoardCanvasTokens.widthLevelToCanvasPx(settings.widthLevel) * 2.4
+            : BoardCanvasTokens.widthLevelToCanvasPx(settings.widthLevel);
+
+        setState(() {
+          _activeStroke = BoardCanvasStroke(
+            id: ctrl.newStrokeId(),
+            points: [BoardCanvasPoint(x: ref.dx, y: ref.dy, p: pressure)],
+            colorIndex: settings.colorIndex,
+            colorHex: settings.customColorHex,
+            strokeWidth: width,
+            isHighlighter: ctrl.activeTool == BoardDockToolId.highlighter,
+            kind: kind,
+            penStyle: penStyle,
+            fill:
+                (kind == BoardStrokeKind.rect ||
+                    kind == BoardStrokeKind.ellipse) &&
+                settings.filled,
+          );
+        });
+      case BoardDockToolId.pan:
+        break;
+    }
   }
 
-  Future<void> _promptBoardNote() async {
-    if (widget.onAddBoardNote == null || widget.isReadOnly) return;
-    final note = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _PinBoardNoteSheet(),
-    );
-    if (note != null && mounted) {
-      widget.onAddBoardNote!(note);
+  void _handlePointerMove(PointerMoveEvent event, double scale) {
+    _pointerPositions[event.pointer] = event.position;
+
+    if (_activePointers.length >= 2 &&
+        _pinchStartDistance != null &&
+        _pinchStartZoom != null) {
+      final pts = _pointerPositions.values.toList(growable: false);
+      if (pts.length >= 2) {
+        final dist = (pts[0] - pts[1]).distance;
+        if (_pinchStartDistance! > 12) {
+          widget.controller.setZoom(_pinchStartZoom! * (dist / _pinchStartDistance!));
+        }
+        final mid = Offset((pts[0].dx + pts[1].dx) / 2, (pts[0].dy + pts[1].dy) / 2);
+        if (_lastPanGlobal != null) {
+          _scrollBy(_lastPanGlobal! - mid);
+        }
+        _lastPanGlobal = mid;
+      }
+      return;
     }
+
+    if (_activePointers.length != 1) return;
+
+    final ctrl = widget.controller;
+    if (widget.isReadOnly || ctrl.activeTool == BoardDockToolId.pan) {
+      if (_lastPanGlobal != null) {
+        _scrollBy(_lastPanGlobal! - event.position);
+      }
+      _lastPanGlobal = event.position;
+      return;
+    }
+
+    final ref = _toRef(event.localPosition, scale);
+
+    if (ctrl.activeTool == BoardDockToolId.select) {
+      final selectedId = ctrl.selectedStrokeId;
+      final lastRef = _lastSelectDragRef;
+      if (selectedId != null && lastRef != null) {
+        final delta = ref - lastRef;
+        if (delta.distance > 0.5) {
+          if (!_selectDragPushedHistory) {
+            ctrl.replaceStrokesWithHistory(ctrl.strokes);
+            _selectDragPushedHistory = true;
+          }
+          ctrl.updateStrokeInPlace(
+            selectedId,
+            (s) => s.copyWith(
+              points: s.points
+                  .map(
+                    (pt) => BoardCanvasPoint(
+                      x: pt.x + delta.dx,
+                      y: pt.y + delta.dy,
+                      p: pt.p,
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          );
+          _lastSelectDragRef = ref;
+        }
+      }
+      return;
+    }
+
+    if (ctrl.activeTool == BoardDockToolId.laser) {
+      _laserTrail.add(_LaserPoint(ref, DateTime.now()));
+      _startLaserDecay();
+      setState(() {});
+      return;
+    }
+
+    if (ctrl.activeTool == BoardDockToolId.eraser) {
+      setState(() => _eraserCursorRef = ref);
+      _eraseAt(ref);
+      return;
+    }
+
+    final active = _activeStroke;
+    if (active == null) return;
+
+    final pressure = event.pressure > 0 ? event.pressure : 0.5;
+    if (active.kind == BoardStrokeKind.freehand) {
+      final last = active.points.last;
+      if ((ref.dx - last.x).abs() < 0.7 && (ref.dy - last.y).abs() < 0.7) {
+        return;
+      }
+      setState(() {
+        _activeStroke = active.copyWith(
+          points: [
+            ...active.points,
+            BoardCanvasPoint(x: ref.dx, y: ref.dy, p: pressure),
+          ],
+        );
+      });
+    } else {
+      setState(() {
+        _activeStroke = active.copyWith(
+          points: [
+            active.points.first,
+            BoardCanvasPoint(x: ref.dx, y: ref.dy, p: pressure),
+          ],
+        );
+      });
+    }
+  }
+
+  void _handlePointerUpOrCancel(int pointerId) {
+    _activePointers.remove(pointerId);
+    _pointerPositions.remove(pointerId);
+    if (_activePointers.isEmpty) {
+      _lastPanGlobal = null;
+      _lastSelectDragRef = null;
+      _selectDragPushedHistory = false;
+      _pinchStartDistance = null;
+      _pinchStartZoom = null;
+      _eraserCursorRef = null;
+    }
+
+    final active = _activeStroke;
+    if (active != null && _activePointers.isEmpty) {
+      _activeStroke = null;
+      final points = active.points.length == 1
+          ? [
+              active.points.first,
+              BoardCanvasPoint(
+                x: active.points.first.x + 0.5,
+                y: active.points.first.y + 0.5,
+                p: active.points.first.p,
+              ),
+            ]
+          : active.points;
+      widget.controller.commitStroke(active.copyWith(points: points));
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _scrollBy(Offset delta) {
+    if (widget.scrollController.hasClients) {
+      final pos = widget.scrollController.position;
+      final nextY = (pos.pixels + delta.dy).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      widget.scrollController.jumpTo(nextY);
+    }
+    final hCtrl = _horizontalScroll.controller;
+    if (hCtrl.hasClients) {
+      final pos = hCtrl.position;
+      final nextX = (pos.pixels + delta.dx).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      hCtrl.jumpTo(nextX);
+    }
+  }
+
+  BoardCanvasStroke? _hitTestStroke(Offset ref) {
+    const threshold = 24.0;
+    for (final stroke in widget.controller.strokes.reversed) {
+      if (stroke.points.isEmpty) continue;
+      if (stroke.kind == BoardStrokeKind.text) {
+        final anchor = stroke.points.first;
+        final rect = Rect.fromLTWH(
+          anchor.x - 10,
+          anchor.y - 26,
+          math.max(90, (stroke.text?.length ?? 4) * 14.0),
+          42,
+        );
+        if (rect.contains(ref)) return stroke;
+      }
+      for (final pt in stroke.points) {
+        if ((Offset(pt.x, pt.y) - ref).distance <=
+            threshold + stroke.strokeWidth) {
+          return stroke;
+        }
+      }
+    }
+    return null;
+  }
+
+  void _eraseAt(Offset ref) {
+    final ctrl = widget.controller;
+    final radius = BoardCanvasTokens.eraserLevelToRadiusRef(ctrl.eraserSize);
+    final strokes = ctrl.strokes;
+    if (strokes.isEmpty) return;
+
+    if (ctrl.eraserMode == BoardEraserMode.stroke) {
+      final filtered = strokes.where((stroke) {
+        return !stroke.points.any(
+          (pt) => (Offset(pt.x, pt.y) - ref).distance <= radius + stroke.strokeWidth * 0.5,
+        );
+      }).toList(growable: false);
+      if (filtered.length != strokes.length) {
+        ctrl.replaceStrokesWithHistory(filtered);
+      }
+      return;
+    }
+
+    // Partial eraser: splits freehand strokes into clean remaining runs.
+    var changed = false;
+    final nextStrokes = <BoardCanvasStroke>[];
+    for (final stroke in strokes) {
+      if (stroke.kind != BoardStrokeKind.freehand) {
+        final touched = stroke.points.any(
+          (pt) => (Offset(pt.x, pt.y) - ref).distance <= radius,
+        );
+        if (touched) {
+          changed = true;
+        } else {
+          nextStrokes.add(stroke);
+        }
+        continue;
+      }
+
+      final segments = <List<BoardCanvasPoint>>[];
+      var currentRun = <BoardCanvasPoint>[];
+      var strokeHit = false;
+
+      for (final pt in stroke.points) {
+        final dist = (Offset(pt.x, pt.y) - ref).distance;
+        if (dist <= radius + stroke.strokeWidth * 0.4) {
+          strokeHit = true;
+          if (currentRun.length >= 2) {
+            segments.add(currentRun);
+          }
+          currentRun = <BoardCanvasPoint>[];
+        } else {
+          currentRun.add(pt);
+        }
+      }
+      if (currentRun.length >= 2) {
+        segments.add(currentRun);
+      }
+
+      if (!strokeHit) {
+        nextStrokes.add(stroke);
+      } else {
+        changed = true;
+        for (var i = 0; i < segments.length; i++) {
+          nextStrokes.add(
+            stroke.copyWith(
+              id: i == 0 ? stroke.id : ctrl.newStrokeId(),
+              points: segments[i],
+            ),
+          );
+        }
+      }
+    }
+
+    if (changed) {
+      ctrl.replaceStrokesWithHistory(nextStrokes);
+    }
+  }
+
+  void _commitPendingText() {
+    final pos = _pendingTextRef;
+    final text = _textController.text.trim();
+    setState(() => _pendingTextRef = null);
+    if (pos == null || text.isEmpty) return;
+
+    final ctrl = widget.controller;
+    final settings = ctrl.settingsFor('pen');
+    ctrl.commitStroke(
+      BoardCanvasStroke(
+        id: ctrl.newStrokeId(),
+        points: [BoardCanvasPoint(x: pos.dx, y: pos.dy)],
+        colorIndex: settings.colorIndex,
+        colorHex: settings.customColorHex,
+        strokeWidth: BoardCanvasTokens.widthLevelToCanvasPx(settings.widthLevel),
+        kind: BoardStrokeKind.text,
+        text: text,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    final textTheme = Theme.of(context).textTheme;
-    final inkColors = _inkPalette(pallet);
-    final surfaceBg = _surfaceBackground(pallet);
-    final surfaceFg = _surfaceForeground(pallet);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    widget.controller.updateThemeDark(isDark);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Surface style & status strip
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _SurfaceChip(
-                  label: 'Whiteboard',
-                  icon: Icons.crop_landscape_rounded,
-                  selected: widget.surfaceStyle == BoardSurfaceStyle.whiteboard,
-                  onTap: () => widget.onSurfaceStyleChanged(
-                    BoardSurfaceStyle.whiteboard,
-                  ),
-                ),
-                _SurfaceChip(
-                  label: 'Blackboard',
-                  icon: Icons.cast_for_education_outlined,
-                  selected: widget.surfaceStyle == BoardSurfaceStyle.blackboard,
-                  onTap: () => widget.onSurfaceStyleChanged(
-                    BoardSurfaceStyle.blackboard,
-                  ),
-                ),
-                _SurfaceChip(
-                  label: 'Notebook',
-                  icon: Icons.menu_book_outlined,
-                  selected: widget.surfaceStyle == BoardSurfaceStyle.notebook,
-                  onTap: () =>
-                      widget.onSurfaceStyleChanged(BoardSurfaceStyle.notebook),
-                ),
-              ],
-            ),
-            if (widget.isReadOnly)
-              const EduviaBadge(
-                label: 'Locked · View only',
-                variant: EduviaBadgeVariant.destructive,
-                icon: Icons.lock_outline,
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        // Interactive Canvas Frame
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: surfaceBg,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(
-              color: widget.surfaceStyle == BoardSurfaceStyle.blackboard
-                  ? AppPallet.dark.border
-                  : pallet.border,
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: pallet.foreground.withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            child: SizedBox(
-              height: 310,
-              width: double.infinity,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final canvasSize = Size(
-                    constraints.maxWidth,
-                    constraints.maxHeight,
-                  );
-                  return Stack(
-                    children: [
-                      RawGestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        gestures: widget.isReadOnly
-                            ? const <Type, GestureRecognizerFactory>{}
-                            : <Type, GestureRecognizerFactory>{
-                                _EagerPanGestureRecognizer:
-                                    GestureRecognizerFactoryWithHandlers<
-                                      _EagerPanGestureRecognizer
-                                    >(_EagerPanGestureRecognizer.new, (
-                                      instance,
-                                    ) {
-                                      instance.onStart = (d) {
-                                        _handlePanStart(d, canvasSize);
-                                      };
-                                      instance.onUpdate = (d) {
-                                        _handlePanUpdate(d, canvasSize);
-                                      };
-                                      instance.onEnd = (_) {
-                                        _handlePanEnd();
-                                      };
-                                      instance.onCancel = _handlePanEnd;
-                                    }),
-                              },
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            size: canvasSize,
-                            painter: _BoardCanvasPainter(
-                              surfaceStyle: widget.surfaceStyle,
-                              strokes: [
-                                ..._strokes,
-                                ?_activeStroke,
-                              ],
-                              inkColors: inkColors,
-                              backgroundColor: surfaceBg,
-                              gridColor:
-                                  widget.surfaceStyle ==
-                                      BoardSurfaceStyle.blackboard
-                                  ? AppPallet.dark.mutedForeground.withValues(
-                                      alpha: 0.16,
-                                    )
-                                  : AppPallet.light.border.withValues(
-                                      alpha: 0.75,
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final ctrl = widget.controller;
+        final pallet = context.pallet;
+        final bgColor = ctrl.effectiveBgColor;
+        final isDarkSurf = ctrl.isDarkSurface;
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final vw = math.max(320.0, constraints.maxWidth);
+            final vh = math.max(320.0, constraints.maxHeight);
+            final scale = _refScaleForViewport(vw);
+            final isNotebook = ctrl.surfaceStyle.isNotebook;
+
+            final double canvasW;
+            final double canvasH;
+            if (isNotebook) {
+              canvasW = BoardCanvasTokens.coordRefW * scale;
+              final pagesTotalRef =
+                  ctrl.notebookPages * BoardCanvasTokens.notebookPageHRef +
+                  (ctrl.notebookPages - 1) *
+                      BoardCanvasTokens.notebookPageGapRef +
+                  180;
+              canvasH = math.max(vh, pagesTotalRef * scale);
+            } else {
+              canvasW = math.max(vw, ctrl.blankWorldW * scale);
+              canvasH = math.max(vh, ctrl.blankWorldH * scale);
+            }
+
+            final canvasWidget = Container(
+              width: canvasW,
+              height: canvasH,
+              decoration: isNotebook
+                  ? BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(
+                        color: pallet.border.withValues(alpha: 0.7),
+                      ),
+                    )
+                  : BoxDecoration(color: bgColor),
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) => _handlePointerDown(e, scale),
+                onPointerMove: (e) => _handlePointerMove(e, scale),
+                onPointerUp: (e) => _handlePointerUpOrCancel(e.pointer),
+                onPointerCancel: (e) => _handlePointerUpOrCancel(e.pointer),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _BoardCanvasPainter(
+                            controller: ctrl,
+                            activeStroke: _activeStroke,
+                            eraserCursorRef: _eraserCursorRef,
+                            laserTrail: _laserTrail,
+                            scale: scale,
+                            isDarkSurface: isDarkSurf,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (ctrl.strokes.isEmpty &&
+                        _activeStroke == null &&
+                        widget.emptyHint != null)
+                      Positioned.fill(
+                        child: IgnorePointer(child: widget.emptyHint!),
+                      ),
+                    if (_pendingTextRef != null)
+                      Positioned(
+                        left: (_pendingTextRef!.dx * scale).clamp(
+                          12.0,
+                          math.max(12.0, canvasW - 230),
+                        ),
+                        top: (_pendingTextRef!.dy * scale).clamp(
+                          12.0,
+                          math.max(12.0, canvasH - 72),
+                        ),
+                        child: Material(
+                          color: pallet.card,
+                          elevation: 4,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          child: Container(
+                            width: 220,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(color: pallet.primary),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _textController,
+                                    focusNode: _textFocus,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Type annotation…',
+                                      border: InputBorder.none,
+                                      isDense: true,
                                     ),
-                              marginRuleColor: pallet.destructive.withValues(
-                                alpha: 0.25,
-                              ),
+                                    style: theme.textTheme.bodyMedium,
+                                    onSubmitted: (_) => _commitPendingText(),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: _commitPendingText,
+                                  tooltip: 'Place text',
+                                  icon: const Icon(Icons.check_rounded, size: 18),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                      if (_strokes.isEmpty && _activeStroke == null)
-                        IgnorePointer(
-                          child: Center(
+                    if (ctrl.selectedStrokeId != null)
+                      Positioned(
+                        top: 90,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: Material(
+                            color: pallet.card.withValues(alpha: 0.95),
+                            elevation: 3,
+                            borderRadius: BorderRadius.circular(999),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 28,
+                                horizontal: 12,
+                                vertical: 6,
                               ),
-                              child: Column(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    widget.surfaceStyle ==
-                                            BoardSurfaceStyle.notebook
-                                        ? Icons.edit_note_rounded
-                                        : Icons.gesture_rounded,
-                                    size: 32,
-                                    color: surfaceFg.withValues(alpha: 0.3),
-                                  ),
-                                  const SizedBox(height: 8),
                                   Text(
-                                    widget.isReadOnly
-                                        ? 'Board is locked'
-                                        : 'Draw freely with pen or highlighter',
-                                    textAlign: TextAlign.center,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: surfaceFg.withValues(alpha: 0.5),
-                                      fontWeight: FontWeight.w500,
+                                    'Selected stroke',
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton.icon(
+                                    onPressed: ctrl.deleteSelectedStroke,
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 16,
+                                      color: pallet.destructive,
+                                    ),
+                                    label: Text(
+                                      'Delete',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(color: pallet.destructive),
                                     ),
                                   ),
                                 ],
@@ -336,497 +1054,357 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
                             ),
                           ),
                         ),
-                    ],
-                  );
-                },
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        // Floating-style docked tool bar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: pallet.card,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: pallet.border),
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // Tool buttons
-              Wrap(
-                spacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+            );
+
+            final outerBg = isNotebook
+                ? (isDark ? pallet.background : pallet.muted)
+                : bgColor;
+
+            return Container(
+              width: vw,
+              height: vh,
+              color: outerBg,
+              child: Stack(
                 children: [
-                  _ToolButton(
-                    icon: Icons.edit_rounded,
-                    label: 'Pen',
-                    selected: _tool == BoardDrawingTool.pen,
-                    disabled: widget.isReadOnly,
-                    onTap: () => setState(() => _tool = BoardDrawingTool.pen),
-                  ),
-                  _ToolButton(
-                    icon: Icons.brush_rounded,
-                    label: 'Highlight',
-                    selected: _tool == BoardDrawingTool.highlighter,
-                    disabled: widget.isReadOnly,
-                    onTap: () => setState(
-                      () => _tool = BoardDrawingTool.highlighter,
-                    ),
-                  ),
-                  _ToolButton(
-                    icon: Icons.auto_fix_normal_rounded,
-                    label: 'Eraser',
-                    selected: _tool == BoardDrawingTool.eraser,
-                    disabled: widget.isReadOnly,
-                    onTap: () =>
-                        setState(() => _tool = BoardDrawingTool.eraser),
-                  ),
-                ],
-              ),
-              // Ink swatches + stroke weights + Undo/Clear
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (var i = 0; i < inkColors.length; i++)
-                    Semantics(
-                      button: true,
-                      selected: _selectedColorIndex == i,
-                      label: 'Ink color ${i + 1}',
-                      child: InkWell(
-                        onTap: widget.isReadOnly
-                            ? null
-                            : () => setState(() {
-                                _selectedColorIndex = i;
-                                if (_tool == BoardDrawingTool.eraser) {
-                                  _tool = BoardDrawingTool.pen;
-                                }
-                              }),
-                        customBorder: const CircleBorder(),
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: inkColors[i],
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _selectedColorIndex == i
-                                  ? pallet.primary
-                                  : pallet.border,
-                              width: _selectedColorIndex == i ? 2.5 : 1,
-                            ),
-                          ),
-                        ),
+                  SingleChildScrollView(
+                    controller: widget.scrollController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: SingleChildScrollView(
+                      controller: _horizontalScroll.controller,
+                      scrollDirection: Axis.horizontal,
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Padding(
+                        padding: isNotebook
+                            ? EdgeInsets.only(
+                                top: BoardCanvasTokens.notebookTopPad,
+                                bottom: BoardCanvasTokens.notebookBottomPad,
+                                left: canvasW < vw ? (vw - canvasW) / 2 : 0,
+                                right: canvasW < vw ? (vw - canvasW) / 2 : 0,
+                              )
+                            : EdgeInsets.zero,
+                        child: canvasWidget,
                       ),
                     ),
-                  const SizedBox(width: 2),
-                  _StrokeWeightChip(
-                    size: 4,
-                    selected: _strokeWeight == 3.0,
-                    onTap: widget.isReadOnly
-                        ? null
-                        : () => setState(() => _strokeWeight = 3.0),
                   ),
-                  _StrokeWeightChip(
-                    size: 7,
-                    selected: _strokeWeight == 5.5,
-                    onTap: widget.isReadOnly
-                        ? null
-                        : () => setState(() => _strokeWeight = 5.5),
-                  ),
-                  IconButton(
-                    tooltip: 'Undo stroke',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.isReadOnly || _strokes.isEmpty
-                        ? null
-                        : () => setState(() => _strokes.removeLast()),
-                    icon: const Icon(Icons.undo_rounded, size: 19),
-                  ),
-                  IconButton(
-                    tooltip: 'Clear canvas',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: widget.isReadOnly || _strokes.isEmpty
-                        ? null
-                        : () => setState(() => _strokes.clear()),
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 19),
-                  ),
+                  if (widget.objectsOverlay != null)
+                    Positioned.fill(child: widget.objectsOverlay!),
                 ],
               ),
-            ],
-          ),
-        ),
-        if (!widget.isReadOnly &&
-            (widget.onAddBoardNote != null || widget.onOpenClasswork != null)) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (widget.onAddBoardNote != null)
-                ActionChip(
-                  avatar: Icon(
-                    Icons.note_add_outlined,
-                    size: 16,
-                    color: pallet.primary,
-                  ),
-                  label: const Text('Pin notebook entry'),
-                  onPressed: _promptBoardNote,
-                ),
-              if (widget.onOpenClasswork != null)
-                ActionChip(
-                  avatar: Icon(
-                    Icons.assignment_add,
-                    size: 16,
-                    color: pallet.primary,
-                  ),
-                  label: const Text('Classwork & Questions'),
-                  onPressed: widget.onOpenClasswork,
-                ),
-            ],
-          ),
-        ],
-      ],
+            );
+          },
+        );
+      },
     );
   }
 }
 
-class _SurfaceChip extends StatelessWidget {
-  const _SurfaceChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
+class HorizontalScrollFallback {
+  final ScrollController controller = ScrollController();
 
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected
-                ? pallet.primary.withValues(alpha: 0.12)
-                : pallet.card,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? pallet.primary : pallet.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: selected ? pallet.primary : pallet.mutedForeground,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: textTheme.bodySmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? pallet.primary : pallet.foreground,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ToolButton extends StatelessWidget {
-  const _ToolButton({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.disabled,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final bool disabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        onTap: disabled ? null : onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? pallet.primary.withValues(alpha: 0.14)
-                : AppPallet.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: disabled
-                ? pallet.mutedForeground.withValues(alpha: 0.45)
-                : (selected ? pallet.primary : pallet.foreground),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StrokeWeightChip extends StatelessWidget {
-  const _StrokeWeightChip({
-    required this.size,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final double size;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    return InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      child: Container(
-        width: 24,
-        height: 24,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? pallet.primary.withValues(alpha: 0.14) : null,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected ? pallet.primary : pallet.border,
-          ),
-        ),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: pallet.foreground,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
-    );
-  }
+  void dispose() => controller.dispose();
 }
 
 class _BoardCanvasPainter extends CustomPainter {
-  const _BoardCanvasPainter({
-    required this.surfaceStyle,
-    required this.strokes,
-    required this.inkColors,
-    required this.backgroundColor,
-    required this.gridColor,
-    required this.marginRuleColor,
+  _BoardCanvasPainter({
+    required this.controller,
+    required this.activeStroke,
+    required this.eraserCursorRef,
+    required this.laserTrail,
+    required this.scale,
+    required this.isDarkSurface,
   });
 
-  final BoardSurfaceStyle surfaceStyle;
-  final List<BoardCanvasStroke> strokes;
-  final List<Color> inkColors;
-  final Color backgroundColor;
-  final Color gridColor;
-  final Color marginRuleColor;
+  final BoardCanvasController controller;
+  final BoardCanvasStroke? activeStroke;
+  final Offset? eraserCursorRef;
+  final List<_LaserPoint> laserTrail;
+  final double scale;
+  final bool isDarkSurface;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = backgroundColor);
-
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 1;
-
-    switch (surfaceStyle) {
-      case BoardSurfaceStyle.whiteboard:
-      case BoardSurfaceStyle.blackboard:
-        const step = 28.0;
-        for (var x = step; x < size.width; x += step) {
-          for (var y = step; y < size.height; y += step) {
-            canvas.drawCircle(Offset(x, y), 1.1, gridPaint);
-          }
-        }
-      case BoardSurfaceStyle.notebook:
-        const lineSpacing = 28.0;
-        for (var y = lineSpacing; y < size.height; y += lineSpacing) {
-          canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-        }
-        final marginPaint = Paint()
-          ..color = marginRuleColor
-          ..strokeWidth = 1.4;
-        canvas.drawLine(
-          const Offset(36, 0),
-          Offset(36, size.height),
-          marginPaint,
-        );
+    if (controller.surfaceStyle.isNotebook) {
+      _paintNotebookRulings(canvas, size);
     }
 
-    for (final stroke in strokes) {
-      if (stroke.points.isEmpty) continue;
-      final baseColor = inkColors[stroke.colorIndex.clamp(0, inkColors.length - 1)];
-      final paint = Paint()
-        ..color = stroke.isHighlighter
-            ? baseColor.withValues(alpha: 0.34)
-            : baseColor
-        ..strokeWidth = stroke.strokeWidth
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke;
+    for (final stroke in controller.strokes) {
+      _paintStroke(
+        canvas,
+        stroke,
+        isSelected: stroke.id == controller.selectedStrokeId,
+      );
+    }
+    if (activeStroke != null) {
+      _paintStroke(canvas, activeStroke!, isSelected: false);
+    }
 
-      if (stroke.points.length == 1) {
-        final pt = Offset(
-          stroke.points.first.dx * size.width,
-          stroke.points.first.dy * size.height,
+    _paintLaser(canvas);
+    _paintDusterCursor(canvas);
+  }
+
+  void _paintNotebookRulings(Canvas canvas, Size size) {
+    final rulePaint = Paint()
+      ..color = isDarkSurface
+          ? BoardCanvasTokens.notebookRuleDark
+          : BoardCanvasTokens.notebookRuleLight
+      ..strokeWidth = math.max(1.0, 1.1 * scale);
+    final marginPaint = Paint()
+      ..color = isDarkSurface
+          ? BoardCanvasTokens.notebookMarginDark
+          : BoardCanvasTokens.notebookMarginLight
+      ..strokeWidth = math.max(1.2, 1.5 * scale);
+    final gapPaint = Paint()
+      ..color = isDarkSurface
+          ? BoardCanvasTokens.charcoalSurface.withValues(alpha: 0.9)
+          : BoardCanvasTokens.coolSlateSurface
+      ..style = PaintingStyle.fill;
+
+    final pageH = BoardCanvasTokens.notebookPageHRef * scale;
+    final pageGap = BoardCanvasTokens.notebookPageGapRef * scale;
+    final step = 44.0 * scale;
+    final marginX = 96.0 * scale;
+
+    for (var page = 0; page < controller.notebookPages; page++) {
+      final pageTop = page * (pageH + pageGap);
+      final pageBottom = pageTop + pageH;
+
+      // Vertical margin rule on each sheet.
+      canvas.drawLine(
+        Offset(marginX, pageTop + 28 * scale),
+        Offset(marginX, pageBottom - 20 * scale),
+        marginPaint,
+      );
+
+      for (var y = pageTop + 88 * scale; y < pageBottom - 24 * scale; y += step) {
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), rulePaint);
+      }
+
+      // Page divider band between pages.
+      if (page < controller.notebookPages - 1) {
+        canvas.drawRect(
+          Rect.fromLTWH(0, pageBottom, size.width, pageGap),
+          gapPaint,
         );
-        canvas.drawCircle(
-          pt,
-          stroke.strokeWidth / 2,
+      }
+    }
+  }
+
+  void _paintStroke(
+    Canvas canvas,
+    BoardCanvasStroke stroke, {
+    required bool isSelected,
+  }) {
+    if (stroke.points.isEmpty) return;
+
+    final color = controller.resolveInkColor(
+      colorIndex: stroke.colorIndex,
+      customHex: stroke.colorHex,
+    );
+    final scaledWidth = math.max(1.0, stroke.strokeWidth * scale);
+
+    if (stroke.kind == BoardStrokeKind.text &&
+        stroke.text != null &&
+        stroke.text!.isNotEmpty) {
+      final fontSize = math.max(14.0, (16.0 + stroke.strokeWidth * 1.4) * scale);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: stroke.text,
+          style: TextStyle(
+            color: color,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final pos = Offset(
+        stroke.points.first.x * scale,
+        stroke.points.first.y * scale - fontSize * 0.8,
+      );
+      tp.paint(canvas, pos);
+      if (isSelected) {
+        _paintSelectionBox(
+          canvas,
+          Rect.fromLTWH(pos.dx - 6, pos.dy - 4, tp.width + 12, tp.height + 8),
+        );
+      }
+      return;
+    }
+
+    final pts = stroke.points
+        .map((p) => Offset(p.x * scale, p.y * scale))
+        .toList(growable: false);
+
+    final paint = Paint()
+      ..color = stroke.isHighlighter
+          ? color.withValues(alpha: 0.36)
+          : stroke.penStyle == BoardPenStyle.pencil
+          ? color.withValues(alpha: 0.84)
+          : color
+      ..strokeWidth = scaledWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = stroke.fill ? PaintingStyle.fill : PaintingStyle.stroke;
+
+    if (stroke.kind == BoardStrokeKind.line && pts.length >= 2) {
+      canvas.drawLine(pts.first, pts.last, paint);
+    } else if (stroke.kind == BoardStrokeKind.arrow && pts.length >= 2) {
+      final start = pts.first;
+      final end = pts.last;
+      canvas.drawLine(start, end, paint);
+      final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
+      final headLen = math.max(12.0, scaledWidth * 3.6);
+      const spread = 0.45;
+      final p1 = Offset(
+        end.dx - headLen * math.cos(angle - spread),
+        end.dy - headLen * math.sin(angle - spread),
+      );
+      final p2 = Offset(
+        end.dx - headLen * math.cos(angle + spread),
+        end.dy - headLen * math.sin(angle + spread),
+      );
+      canvas.drawLine(end, p1, paint);
+      canvas.drawLine(end, p2, paint);
+    } else if (stroke.kind == BoardStrokeKind.rect && pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      if (stroke.fill) {
+        canvas.drawRect(
+          rect,
           Paint()
-            ..color = paint.color
+            ..color = color.withValues(alpha: 0.22)
             ..style = PaintingStyle.fill,
         );
-        continue;
       }
-
-      final path = Path();
-      final first = Offset(
-        stroke.points.first.dx * size.width,
-        stroke.points.first.dy * size.height,
-      );
-      path.moveTo(first.dx, first.dy);
-
-      for (var i = 1; i < stroke.points.length; i++) {
-        final prev = Offset(
-          stroke.points[i - 1].dx * size.width,
-          stroke.points[i - 1].dy * size.height,
+      canvas.drawRect(rect, paint..style = PaintingStyle.stroke);
+    } else if (stroke.kind == BoardStrokeKind.ellipse && pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      if (stroke.fill) {
+        canvas.drawOval(
+          rect,
+          Paint()
+            ..color = color.withValues(alpha: 0.22)
+            ..style = PaintingStyle.fill,
         );
-        final curr = Offset(
-          stroke.points[i].dx * size.width,
-          stroke.points[i].dy * size.height,
-        );
-        final mid = Offset((prev.dx + curr.dx) / 2, (prev.dy + curr.dy) / 2);
-        path.quadraticBezierTo(prev.dx, prev.dy, mid.dx, mid.dy);
       }
+      canvas.drawOval(rect, paint..style = PaintingStyle.stroke);
+    } else if (stroke.penStyle == BoardPenStyle.fountain && pts.length >= 2) {
+      // Variable velocity calligraphy width matching web fountain pen.
+      for (var i = 1; i < pts.length; i++) {
+        final a = pts[i - 1];
+        final b = pts[i];
+        final dist = (b - a).distance;
+        final t = (1.0 - (dist / (32 * scale)).clamp(0.0, 0.72));
+        final w = math.max(1.2, scaledWidth * (0.45 + 0.85 * t));
+        canvas.drawLine(a, b, paint..strokeWidth = w);
+      }
+    } else {
+      if (pts.length == 1) {
+        canvas.drawCircle(
+          pts.first,
+          scaledWidth * 0.5,
+          paint..style = PaintingStyle.fill,
+        );
+      } else {
+        final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+        for (var i = 1; i < pts.length - 1; i++) {
+          final mid = Offset(
+            (pts[i].dx + pts[i + 1].dx) / 2,
+            (pts[i].dy + pts[i + 1].dy) / 2,
+          );
+          path.quadraticBezierTo(pts[i].dx, pts[i].dy, mid.dx, mid.dy);
+        }
+        path.lineTo(pts.last.dx, pts.last.dy);
+        canvas.drawPath(path, paint);
+      }
+    }
 
-      final last = Offset(
-        stroke.points.last.dx * size.width,
-        stroke.points.last.dy * size.height,
+    if (isSelected && pts.isNotEmpty) {
+      var minX = pts.first.dx;
+      var maxX = pts.first.dx;
+      var minY = pts.first.dy;
+      var maxY = pts.first.dy;
+      for (final p in pts) {
+        minX = math.min(minX, p.dx);
+        maxX = math.max(maxX, p.dx);
+        minY = math.min(minY, p.dy);
+        maxY = math.max(maxY, p.dy);
+      }
+      _paintSelectionBox(
+        canvas,
+        Rect.fromLTRB(minX - 10, minY - 10, maxX + 10, maxY + 10),
       );
-      path.lineTo(last.dx, last.dy);
-      canvas.drawPath(path, paint);
     }
   }
 
-  @override
-  bool shouldRepaint(covariant _BoardCanvasPainter oldDelegate) {
-    return oldDelegate.surfaceStyle != surfaceStyle ||
-        oldDelegate.backgroundColor != backgroundColor ||
-        oldDelegate.strokes != strokes;
-  }
-}
-
-class _EagerPanGestureRecognizer extends PanGestureRecognizer {
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
-}
-
-class _PinBoardNoteSheet extends StatefulWidget {
-  const _PinBoardNoteSheet();
-
-  @override
-  State<_PinBoardNoteSheet> createState() => _PinBoardNoteSheetState();
-}
-
-class _PinBoardNoteSheetState extends State<_PinBoardNoteSheet> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Pin notebook entry', style: textTheme.headlineSmall),
-          const SizedBox(height: 6),
-          Text(
-            'Add worked steps, formulas, or key takeaways below the board canvas.',
-            style: textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _controller,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Write a board note or example...',
-            ),
-          ),
-          const SizedBox(height: 16),
-          EduviaButton(
-            label: 'Pin to board',
-            onPressed: () {
-              final text = _controller.text.trim();
-              if (text.isNotEmpty) {
-                Navigator.of(context).pop(text);
-              }
-            },
-          ),
-        ],
-      ),
+  void _paintSelectionBox(Canvas canvas, Rect rect) {
+    final boxPaint = Paint()
+      ..color = BoardCanvasTokens.selectionAccent
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      boxPaint,
     );
   }
+
+  void _paintLaser(Canvas canvas) {
+    if (laserTrail.length < 2) return;
+    final now = DateTime.now();
+    for (var i = 1; i < laserTrail.length; i++) {
+      final a = laserTrail[i - 1];
+      final b = laserTrail[i];
+      final ageMs = now.difference(b.timestamp).inMilliseconds;
+      final opacity = (1.0 - ageMs / 1400.0).clamp(0.0, 1.0);
+      if (opacity <= 0) continue;
+
+      final pA = Offset(a.refOffset.dx * scale, a.refOffset.dy * scale);
+      final pB = Offset(b.refOffset.dx * scale, b.refOffset.dy * scale);
+      canvas.drawLine(
+        pA,
+        pB,
+        Paint()
+          ..color = BoardCanvasTokens.laserGlow.withValues(alpha: opacity * 0.45)
+          ..strokeWidth = 11 * scale
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        pA,
+        pB,
+        Paint()
+          ..color = BoardCanvasTokens.laserCore.withValues(alpha: opacity)
+          ..strokeWidth = 3.5 * scale
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  void _paintDusterCursor(Canvas canvas) {
+    final cursor = eraserCursorRef;
+    if (cursor == null) return;
+    final radius =
+        BoardCanvasTokens.eraserLevelToRadiusRef(controller.eraserSize) * scale;
+    final center = Offset(cursor.dx * scale, cursor.dy * scale);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = BoardCanvasTokens.dusterFill
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = BoardCanvasTokens.dusterBorder
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoardCanvasPainter oldDelegate) => true;
 }
