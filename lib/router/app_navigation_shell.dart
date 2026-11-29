@@ -1,5 +1,7 @@
 ﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/common/widgets/app_logo.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -79,33 +81,66 @@ class AppNavigationShell extends StatelessWidget {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final selectedIndex = navigationShell.currentIndex;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    if (isWide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) => navigationShell.goBranch(
+                index,
+                initialLocation: index == selectedIndex,
+              ),
+              backgroundColor: pallet.card,
+              indicatorColor: pallet.primary.withValues(alpha: 0.14),
+              labelType: NavigationRailLabelType.all,
+              leading: const Padding(
+                padding: EdgeInsets.fromLTRB(0, 12, 0, 18),
+                child: AppLogo(size: 32),
+              ),
+              selectedIconTheme: IconThemeData(color: pallet.primary),
+              unselectedIconTheme: IconThemeData(color: pallet.mutedForeground),
+              selectedLabelTextStyle: textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: pallet.primary,
+              ),
+              unselectedLabelTextStyle: textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: pallet.mutedForeground,
+              ),
+              destinations: [
+                for (final item in items)
+                  NavigationRailDestination(
+                    icon: Icon(item.icon),
+                    selectedIcon: Icon(item.selectedIcon),
+                    label: Text(item.label),
+                  ),
+              ],
+            ),
+            Container(width: 1, color: pallet.surfaceSubtle),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: pallet.card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: pallet.border.withValues(alpha: 0.85)),
-              boxShadow: [
-                BoxShadow(
-                  color: pallet.foreground.withValues(alpha: 0.06),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
+      bottomNavigationBar: ColoredBox(
+        color: pallet.card,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 64,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(
                 children: [
                   for (var index = 0; index < items.length; index++)
                     Expanded(
-                      child: _FloatingNavTab(
+                      child: _DockNavTab(
                         item: items[index],
                         selected: selectedIndex == index,
                         pallet: pallet,
@@ -128,8 +163,8 @@ class AppNavigationShell extends StatelessWidget {
   }
 }
 
-class _FloatingNavTab extends StatelessWidget {
-  const _FloatingNavTab({
+class _DockNavTab extends StatelessWidget {
+  const _DockNavTab({
     required this.item,
     required this.selected,
     required this.pallet,
@@ -146,50 +181,51 @@ class _FloatingNavTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? pallet.primary : pallet.mutedForeground;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
     return Semantics(
       button: true,
       selected: selected,
       label: item.label,
-      child: Material(
-        color: AppPallet.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected
-                  ? pallet.primary.withValues(alpha: 0.12)
-                  : AppPallet.transparent,
-              borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: duration,
+              curve: EduviaMotion.easeOut,
+              width: selected ? 26 : 0,
+              height: 3,
+              margin: const EdgeInsets.only(bottom: 7),
+              decoration: BoxDecoration(
+                color: selected ? pallet.primary : AppPallet.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  selected ? item.selectedIcon : item.icon,
-                  size: 21,
-                  color: color,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    height: 1.1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: color,
-                  ),
-                ),
-              ],
+            Icon(
+              selected ? item.selectedIcon : item.icon,
+              size: 22,
+              color: color,
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                height: 1.05,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
         ),
       ),
     );
