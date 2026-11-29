@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/network/api_exception_mapper.dart';
 import 'package:eduvia_mobile/features/lessons/data/models/lesson_board_model.dart';
 import 'package:eduvia_mobile/features/lessons/data/models/lesson_model.dart';
+import 'package:eduvia_mobile/features/lessons/data/models/question_bank_item_model.dart';
 import 'package:eduvia_mobile/features/lessons/data/models/student_board_response_model.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 
@@ -369,6 +370,151 @@ class LessonsRemoteDataSource {
           'maxMarks': maxMarks,
           if (feedback != null && feedback.isNotEmpty) 'feedback': feedback,
         },
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<List<QuestionBankItemModel>> searchQuestionBank({
+    required String organizationId,
+    String? search,
+    int take = 30,
+  }) async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/questions',
+        queryParameters: {
+          'orgId': organizationId,
+          'take': take,
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+        },
+        options: Options(headers: {'x-organization-id': organizationId}),
+      );
+      final items = response.data?['items'] as List<dynamic>? ?? const [];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(QuestionBankItemModel.fromJson)
+          .toList();
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> attachBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String questionId,
+    required num maxMarks,
+    String mode = 'classwork',
+    bool showOptions = true,
+  }) async {
+    try {
+      await _client.dio.post<void>(
+        '/organizations/$organizationId/boards/$boardId/questions',
+        data: {
+          'questionId': questionId,
+          'maxMarks': maxMarks,
+          'mode': mode,
+          'showOptions': showOptions,
+        },
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> removeBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String boardQuestionId,
+  }) async {
+    try {
+      await _client.dio.delete<void>(
+        '/organizations/$organizationId/boards/$boardId/questions/$boardQuestionId',
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> saveCanvasState({
+    required String boardId,
+    required BoardCanvasState canvasState,
+  }) async {
+    try {
+      await _client.dio.patch<void>(
+        '/boards/$boardId/canvas',
+        data: canvasState.toJson(),
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> addBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String type,
+    required String content,
+    int? position,
+    bool isTeacherOnly = false,
+  }) async {
+    try {
+      await _client.dio.post<void>(
+        '/organizations/$organizationId/boards/$boardId/sections',
+        data: {
+          'type': type,
+          'content': content,
+          'position': ?position,
+          'isTeacherOnly': isTeacherOnly,
+        },
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> updateBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+    required String content,
+  }) async {
+    try {
+      await _client.dio.patch<void>(
+        '/organizations/$organizationId/boards/$boardId/sections/$sectionId',
+        data: {'content': content},
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> removeBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+  }) async {
+    try {
+      await _client.dio.delete<void>(
+        '/organizations/$organizationId/boards/$boardId/sections/$sectionId',
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> importBoardContent({
+    required String organizationId,
+    required String targetBoardId,
+    required String sourceBoardId,
+  }) async {
+    try {
+      await _client.dio.post<void>(
+        '/organizations/$organizationId/boards/$targetBoardId/import',
+        data: {'sourceBoardId': sourceBoardId},
       );
     } on DioException catch (error) {
       throw mapDioException(error);

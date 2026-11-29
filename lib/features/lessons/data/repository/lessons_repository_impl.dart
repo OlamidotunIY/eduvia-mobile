@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/error/exceptions.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/lessons_remote_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
 import 'package:eduvia_mobile/features/lessons/domain/repository/lessons_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -286,6 +287,129 @@ class LessonsRepositoryImpl implements LessonsRepository {
       marksAwarded: marksAwarded,
       maxMarks: maxMarks,
       feedback: feedback,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, List<QuestionBankItem>>> searchQuestionBank({
+    required String organizationId,
+    String? search,
+    int take = 30,
+  }) => _guard(
+    () => _remoteDataSource.searchQuestionBank(
+      organizationId: organizationId,
+      search: search,
+      take: take,
+    ),
+  );
+
+  @override
+  Future<Either<Failure, Unit>> attachBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String questionId,
+    required num maxMarks,
+    String mode = 'classwork',
+    bool showOptions = true,
+  }) => _guard(() async {
+    await _remoteDataSource.attachBoardQuestion(
+      organizationId: organizationId,
+      boardId: boardId,
+      questionId: questionId,
+      maxMarks: maxMarks,
+      mode: mode,
+      showOptions: showOptions,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> removeBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String boardQuestionId,
+  }) => _guard(() async {
+    await _remoteDataSource.removeBoardQuestion(
+      organizationId: organizationId,
+      boardId: boardId,
+      boardQuestionId: boardQuestionId,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> saveCanvasState({
+    required String boardId,
+    required BoardCanvasState canvasState,
+  }) => _guard(() async {
+    await _remoteDataSource.saveCanvasState(
+      boardId: boardId,
+      canvasState: canvasState,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> addBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String type,
+    required String content,
+    int? position,
+    bool isTeacherOnly = false,
+  }) => _guard(() async {
+    await _remoteDataSource.addBoardSection(
+      organizationId: organizationId,
+      boardId: boardId,
+      type: type,
+      content: content,
+      position: position,
+      isTeacherOnly: isTeacherOnly,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> updateBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+    required String content,
+  }) => _guard(() async {
+    await _remoteDataSource.updateBoardSection(
+      organizationId: organizationId,
+      boardId: boardId,
+      sectionId: sectionId,
+      content: content,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> removeBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+  }) => _guard(() async {
+    await _remoteDataSource.removeBoardSection(
+      organizationId: organizationId,
+      boardId: boardId,
+      sectionId: sectionId,
+    );
+    return unit;
+  });
+
+  @override
+  Future<Either<Failure, Unit>> importBoardContent({
+    required String organizationId,
+    required String targetBoardId,
+    required String sourceBoardId,
+  }) => _guard(() async {
+    await _remoteDataSource.importBoardContent(
+      organizationId: organizationId,
+      targetBoardId: targetBoardId,
+      sourceBoardId: sourceBoardId,
     );
     return unit;
   });
