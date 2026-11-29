@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -124,5 +125,59 @@ abstract interface class LessonsRepository {
     required num marksAwarded,
     required num maxMarks,
     String? feedback,
+  });
+
+  Future<Either<Failure, List<QuestionBankItem>>> searchQuestionBank({
+    required String organizationId,
+    String? search,
+    int take = 30,
+  });
+
+  Future<Either<Failure, Unit>> attachBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String questionId,
+    required num maxMarks,
+    String mode = 'classwork',
+    bool showOptions = true,
+  });
+
+  Future<Either<Failure, Unit>> removeBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String boardQuestionId,
+  });
+
+  Future<Either<Failure, Unit>> saveCanvasState({
+    required String boardId,
+    required BoardCanvasState canvasState,
+  });
+
+  Future<Either<Failure, Unit>> addBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String type,
+    required String content,
+    int? position,
+    bool isTeacherOnly = false,
+  });
+
+  Future<Either<Failure, Unit>> updateBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+    required String content,
+  });
+
+  Future<Either<Failure, Unit>> removeBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+  });
+
+  Future<Either<Failure, Unit>> importBoardContent({
+    required String organizationId,
+    required String targetBoardId,
+    required String sourceBoardId,
   });
 }
