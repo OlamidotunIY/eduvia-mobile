@@ -1,7 +1,9 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/cancel_lesson.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/complete_lesson.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/get_board_by_lesson.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/get_lesson.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/mark_lesson_no_show.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/reschedule_lesson.dart';
@@ -15,14 +17,21 @@ part 'lesson_detail_state.dart';
 
 class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
   LessonDetailBloc({
-    required this._getLesson,
-    required this._startLesson,
-    required this._completeLesson,
-    required this._rescheduleLesson,
-    required this._cancelLesson,
-    required this._markLessonNoShow,
-  }) : super(const LessonDetailInitial()) {
-    on<LessonDetailLoadRequested>(_onLoadRequested);
+    required GetLesson getLesson,
+    required StartLesson startLesson,
+    required CompleteLesson completeLesson,
+    required RescheduleLesson rescheduleLesson,
+    required CancelLesson cancelLesson,
+    required MarkLessonNoShow markLessonNoShow,
+    this.getBoardByLesson,
+  }) : _getLesson = getLesson,
+       _startLesson = startLesson,
+       _completeLesson = completeLesson,
+       _rescheduleLesson = rescheduleLesson,
+       _cancelLesson = cancelLesson,
+       _markLessonNoShow = markLessonNoShow,
+       super(const LessonDetailInitial()) {
+    on<LessonDetailLoadRequested>(_onLoad);
     on<LessonStarted>(_onStarted);
     on<LessonCompleted>(_onCompleted);
     on<LessonRescheduled>(_onRescheduled);
@@ -36,8 +45,9 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
   final RescheduleLesson _rescheduleLesson;
   final CancelLesson _cancelLesson;
   final MarkLessonNoShow _markLessonNoShow;
+  final GetBoardByLesson? getBoardByLesson;
 
-  Future<void> _onLoadRequested(
+  Future<void> _onLoad(
     LessonDetailLoadRequested event,
     Emitter<LessonDetailState> emit,
   ) async {
@@ -48,9 +58,19 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
         lessonId: event.lessonId,
       ),
     );
-    res.fold(
-      (failure) => emit(LessonDetailFailure(failure.message)),
-      (lesson) => emit(LessonDetailLoaded(lesson: lesson)),
+    await res.fold(
+      (failure) async => emit(LessonDetailFailure(failure.message)),
+      (lesson) async {
+        LessonBoard? board;
+        final boardFetcher = getBoardByLesson;
+        if (boardFetcher != null) {
+          final boardRes = await boardFetcher(
+            GetBoardByLessonParams(lessonId: event.lessonId),
+          );
+          boardRes.fold((_) {}, (value) => board = value);
+        }
+        emit(LessonDetailLoaded(lesson: lesson, board: board));
+      },
     );
   }
 
@@ -67,7 +87,7 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
         lessonId: event.lessonId,
       ),
     ),
-    successMessage: 'Lesson started — learners can now join.',
+    successMessage: 'Lesson is now live.',
   );
 
   Future<void> _onCompleted(
@@ -83,7 +103,7 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
         lessonId: event.lessonId,
       ),
     ),
-    successMessage: 'Lesson ended and marked completed.',
+    successMessage: 'Lesson marked completed.',
   );
 
   Future<void> _onRescheduled(
@@ -178,6 +198,7 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
           (lesson) => emit(
             LessonDetailLoaded(
               lesson: lesson,
+              board: current.board,
               isSubmitting: false,
               feedbackMessage: successMessage,
             ),
