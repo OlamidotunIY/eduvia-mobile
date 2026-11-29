@@ -1,10 +1,9 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
-import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 
-/// Reusable empty-state panel matching `eduvia-web/src/shared/ui/empty.tsx`.
+/// Borderless, calm empty-state panel with generous spacing and next-step CTA.
 class EduviaEmptyState extends StatelessWidget {
   const EduviaEmptyState({
     super.key,
@@ -13,6 +12,7 @@ class EduviaEmptyState extends StatelessWidget {
     required this.description,
     this.actionLabel,
     this.onAction,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -20,49 +20,70 @@ class EduviaEmptyState extends StatelessWidget {
   final String description;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
 
-    return EduviaCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: pallet.muted,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: EduviaCard(
+          radius: compact ? 20 : 24,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 22 : 28,
+            vertical: compact ? 24 : 32,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: compact ? 48 : 58,
+                  height: compact ? 48 : 58,
+                  decoration: BoxDecoration(
+                    color: pallet.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: compact ? 22 : 26,
+                    color: pallet.primary,
+                  ),
+                ),
+                SizedBox(height: compact ? 14 : 18),
+                Text(
+                  title,
+                  style: compact
+                      ? textTheme.titleMedium
+                      : textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: pallet.mutedForeground,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (actionLabel != null && onAction != null) ...[
+                  SizedBox(height: compact ? 16 : 22),
+                  EduviaButton(
+                    label: actionLabel!,
+                    variant: EduviaButtonVariant.secondary,
+                    size: EduviaButtonSize.sm,
+                    fullWidth: false,
+                    onPressed: onAction,
+                  ),
+                ],
+              ],
             ),
-            child: Icon(icon, size: 24, color: pallet.mutedForeground),
           ),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            description,
-            style: textTheme.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 20),
-            EduviaButton(
-              label: actionLabel!,
-              variant: EduviaButtonVariant.outline,
-              size: EduviaButtonSize.sm,
-              fullWidth: false,
-              onPressed: onAction,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

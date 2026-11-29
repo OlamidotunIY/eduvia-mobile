@@ -2,8 +2,8 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
 
-/// Muted or primary-tinted informational notice banner for read-only hints,
-/// role boundaries (e.g. "Managed on web"), and live board locks.
+/// Soft borderless informational notice strip for read-only hints,
+/// role boundaries, and live board locks.
 class EduviaInfoBanner extends StatelessWidget {
   const EduviaInfoBanner({
     super.key,
@@ -23,27 +23,29 @@ class EduviaInfoBanner extends StatelessWidget {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
 
-    final bg = highlighted
-        ? pallet.primary.withValues(alpha: 0.08)
-        : pallet.muted;
-    final border = highlighted
-        ? pallet.primary.withValues(alpha: 0.25)
-        : pallet.border;
+    final bg = highlighted ? pallet.accent : pallet.muted;
     final iconColor = highlighted ? pallet.primary : pallet.mutedForeground;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: iconColor),
-          const SizedBox(width: 10),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: pallet.card,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 16, color: iconColor),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,6 +58,7 @@ class EduviaInfoBanner extends StatelessWidget {
                   message,
                   style: textTheme.bodySmall?.copyWith(
                     color: highlighted ? pallet.foreground : pallet.mutedForeground,
+                    height: 1.45,
                   ),
                 ),
               ],
