@@ -23,4 +23,15 @@ class ProfileRemoteDataSource {
       throw mapDioException(error);
     }
   }
+
+  Future<UserProfileModel> selectActiveOrganization(String organizationId) async {
+    try {
+      await _client.dio.post<void>('/organizations/active/$organizationId');
+      return await getCurrentUser();
+    } on ServerException {
+      rethrow;
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
 }

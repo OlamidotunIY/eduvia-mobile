@@ -13,8 +13,11 @@ class UserProfileModel extends User {
     super.timezone,
     super.activeOrganizationId,
     super.activeOrganizationName,
+    super.activeOrganizationSlug,
     super.activeOrganizationRole,
+    super.activeOrganizationRoleName,
     super.activeOrganizationPermissions,
+    super.organizations,
   });
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
@@ -28,6 +31,23 @@ class UserProfileModel extends User {
     final permissions = rawPermissions is List
         ? rawPermissions.whereType<String>().toList(growable: false)
         : const <String>[];
+    final rawOrganizations = json['organizations'];
+    final organizations = rawOrganizations is List
+        ? rawOrganizations
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (org) => OrganizationMembership(
+                  id: org['id']?.toString() ?? '',
+                  name: org['name'] as String? ?? 'Workspace',
+                  slug: org['slug'] as String? ?? '',
+                  role: org['role'] as String? ?? '',
+                  status: org['status'] as String? ?? 'active',
+                  memberCount: (org['memberCount'] as num?)?.toInt() ?? 0,
+                ),
+              )
+              .where((org) => org.id.isNotEmpty)
+              .toList(growable: false)
+        : const <OrganizationMembership>[];
 
     return UserProfileModel(
       id: userMap['id']?.toString() ?? '',
@@ -41,8 +61,11 @@ class UserProfileModel extends User {
       timezone: userMap['timezone'] as String? ?? 'UTC',
       activeOrganizationId: orgMap?['id']?.toString(),
       activeOrganizationName: orgMap?['name'] as String?,
+      activeOrganizationSlug: orgMap?['slug'] as String?,
       activeOrganizationRole: orgMap?['role'] as String?,
+      activeOrganizationRoleName: orgMap?['roleName'] as String?,
       activeOrganizationPermissions: permissions,
+      organizations: organizations,
     );
   }
 }
