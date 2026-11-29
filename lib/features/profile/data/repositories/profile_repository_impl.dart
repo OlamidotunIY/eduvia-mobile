@@ -17,4 +17,15 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return left(Failure(error.message));
     }
   }
+
+  @override
+  Future<Either<Failure, User>> selectActiveOrganization(
+    String organizationId,
+  ) async {
+    try {
+      return right(await _remote.selectActiveOrganization(organizationId));
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
 }
