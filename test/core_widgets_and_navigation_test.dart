@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_key_value_row.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_tabs.dart';
@@ -308,8 +309,9 @@ void main() {
 
       expect(find.text('Ada Lovelace'), findsOneWidget);
       expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+      expect(find.text('Next scheduled lesson'), findsOneWidget);
 
-      await tester.tap(find.text('Tap to open lesson details & board'));
+      await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
 
       expect(find.text('Lesson Details'), findsOneWidget);
@@ -318,4 +320,31 @@ void main() {
       handle.dispose();
     },
   );
+
+  testWidgets('EduviaErrorState classifies errors and exposes technical drawer cleanly', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var retried = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightThemeMode,
+        home: Scaffold(
+          body: EduviaErrorState(
+            message: 'SocketException: Connection timed out',
+            onRetry: () => retried = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Connection interrupted'), findsOneWidget);
+    expect(find.text('View technical details'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    expect(retried, isTrue);
+  });
 }

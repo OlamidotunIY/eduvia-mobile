@@ -17,21 +17,31 @@ import 'package:eduvia_mobile/features/home/presentation/bloc/home_bloc.dart';
 import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:eduvia_mobile/features/lessons/data/models/lesson_board_model.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
 import 'package:eduvia_mobile/features/lessons/domain/repository/lessons_repository.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/add_board_section.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/attach_board_question.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/complete_board_plan.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/get_board_by_lesson.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/get_my_board_response.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/import_board_content.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/list_board_responses.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/list_organization_lessons.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/mark_board_response.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/remove_board_question.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/remove_board_section.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/save_board_canvas.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/save_board_plan.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/search_question_bank.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/set_board_lock.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/submit_board_response.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/switch_board_mode.dart';
+import 'package:eduvia_mobile/features/lessons/domain/usecases/update_board_section.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_instrument_dock.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,7 +54,7 @@ class _FakeBoardLessonsRepository implements LessonsRepository {
     'id': 'brd-1',
     'lessonId': 'les-1',
     'orgId': 'org-1',
-    'mode': 'classwork',
+    'mode': 'teach',
     'isLocked': false,
     'plan': {
       'learningObjectives': ['Graph linear equations'],
@@ -166,6 +176,152 @@ class _FakeBoardLessonsRepository implements LessonsRepository {
     required String boardId,
     required String boardQuestionId,
   }) async => const Right([]);
+
+  @override
+  Future<Either<Failure, List<QuestionBankItem>>> searchQuestionBank({
+    required String organizationId,
+    String? search,
+    int take = 30,
+  }) async => const Right([
+    QuestionBankItem(
+      id: 'q-bank-1',
+      type: 'mcq',
+      stem: 'What is the gradient of y = 3x - 2?',
+      subject: 'Mathematics',
+      maxMarks: 5,
+      difficultyLevel: 2,
+      isPublished: true,
+    ),
+  ]);
+
+  @override
+  Future<Either<Failure, Unit>> attachBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String questionId,
+    required num maxMarks,
+    String mode = 'classwork',
+    bool showOptions = true,
+  }) async {
+    board = LessonBoard(
+      id: board.id,
+      lessonId: board.lessonId,
+      orgId: board.orgId,
+      mode: board.mode,
+      isLocked: board.isLocked,
+      plan: board.plan,
+      sections: board.sections,
+      questions: [
+        ...board.questions,
+        BoardQuestion(
+          id: 'bq-${board.questions.length + 1}',
+          boardId: board.id,
+          questionId: questionId,
+          position: board.questions.length,
+          mode: mode,
+          assignedAt: DateTime(2026, 11, 13, 10, 5),
+          showOptions: showOptions,
+          maxMarks: maxMarks,
+        ),
+      ],
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> removeBoardQuestion({
+    required String organizationId,
+    required String boardId,
+    required String boardQuestionId,
+  }) async {
+    board = board.copyWith(
+      questions: board.questions
+          .where((q) => q.id != boardQuestionId)
+          .toList(),
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> saveCanvasState({
+    required String boardId,
+    required BoardCanvasState canvasState,
+  }) async {
+    board = board.copyWith(canvasState: canvasState);
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> addBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String type,
+    required String content,
+    int? position,
+    bool isTeacherOnly = false,
+  }) async {
+    board = board.copyWith(
+      sections: [
+        ...board.sections,
+        BoardSection(
+          id: 'sec-${board.sections.length + 1}',
+          boardId: board.id,
+          type: type,
+          content: content,
+          position: position ?? board.sections.length + 1,
+          createdBy: 'tch-1',
+          isTeacherOnly: isTeacherOnly,
+        ),
+      ],
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updateBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+    required String content,
+  }) async {
+    board = board.copyWith(
+      sections: board.sections
+          .map(
+            (s) => s.id == sectionId
+                ? BoardSection(
+                    id: s.id,
+                    boardId: s.boardId,
+                    type: s.type,
+                    content: content,
+                    position: s.position,
+                    createdBy: s.createdBy,
+                    isTeacherOnly: s.isTeacherOnly,
+                  )
+                : s,
+          )
+          .toList(),
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> removeBoardSection({
+    required String organizationId,
+    required String boardId,
+    required String sectionId,
+  }) async {
+    board = board.copyWith(
+      sections: board.sections.where((s) => s.id != sectionId).toList(),
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> importBoardContent({
+    required String organizationId,
+    required String targetBoardId,
+    required String sourceBoardId,
+  }) async => const Right(unit);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -402,7 +558,7 @@ void main() {
   });
 
   testWidgets(
-    'LessonBoardPage renders interactive whiteboard/blackboard/notebook studio and respects lock',
+    'LessonBoardPage renders web-aligned studio, dock, plan panel & tablet layout',
     (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
@@ -422,6 +578,14 @@ void main() {
           listBoardResponses: ListBoardResponses(lessonsRepo),
           submitBoardResponse: SubmitBoardResponse(lessonsRepo),
           markBoardResponse: MarkBoardResponse(lessonsRepo),
+          searchQuestionBank: SearchQuestionBank(lessonsRepo),
+          attachBoardQuestion: AttachBoardQuestion(lessonsRepo),
+          removeBoardQuestion: RemoveBoardQuestion(lessonsRepo),
+          saveBoardCanvas: SaveBoardCanvas(lessonsRepo),
+          addBoardSection: AddBoardSection(lessonsRepo),
+          updateBoardSection: UpdateBoardSection(lessonsRepo),
+          removeBoardSection: RemoveBoardSection(lessonsRepo),
+          importBoardContent: ImportBoardContent(lessonsRepo),
         ),
       );
 
@@ -450,59 +614,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Learning Board'), findsOneWidget);
       expect(find.byType(BoardCanvasSurface), findsOneWidget);
-      expect(find.text('Whiteboard'), findsOneWidget);
-      expect(find.text('Blackboard'), findsOneWidget);
-      expect(find.text('Notebook'), findsOneWidget);
+      expect(find.byType(BoardInstrumentDock), findsOneWidget);
+      expect(find.byType(BoardBottomLeftHud), findsOneWidget);
+      expect(find.text('Plan'), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsWidgets);
+      expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
 
-      // Draw a stroke on canvas, verify prompt disappears and Undo activates.
+      // Draw a stroke directly on canvas.
       final canvasFinder = find.descendant(
         of: find.byType(BoardCanvasSurface),
         matching: find.byType(RepaintBoundary),
       );
       await tester.drag(canvasFinder.first, const Offset(80, 40));
       await tester.pumpAndSettle();
-      expect(find.text('Draw freely with pen or highlighter'), findsNothing);
 
-      // Switch to Blackboard & Notebook surfaces cleanly.
-      await tester.tap(find.text('Blackboard'));
-      await tester.pumpAndSettle();
+      // Switch canvas surface mode from Blank to Notebook.
       await tester.tap(find.text('Notebook'));
       await tester.pumpAndSettle();
+      expect(find.text('Notebook (2p)'), findsOneWidget);
 
-      // Scroll down to inspect pinned quick notes and synced board sections.
-      final pinButton = find.text('Pin notebook entry');
-      await tester.ensureVisible(pinButton);
+      // Open Plan slide-over drawer.
+      await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
+      expect(find.text('Lesson Plan'), findsOneWidget);
 
-      // Pin a quick notebook entry.
-      await tester.tap(pinButton);
+      // Verify expanded tablet viewport docks the side panel beside the canvas.
+      tester.view.physicalSize = const Size(1024, 768);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Check slope sign first');
-      await tester.tap(find.text('Pin to board'));
-      await tester.pumpAndSettle();
-      expect(find.text('Check slope sign first'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('y = mx + b where m is slope'),
-        180,
-        scrollable: find.descendant(
-          of: find.byType(TabBarView),
-          matching: find.byType(Scrollable),
-        ).first,
-      );
-      expect(find.text('y = mx + b where m is slope'), findsOneWidget);
-
-      // Switch to Classwork tab and confirm question card renders.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(EduviaTabBar),
-          matching: find.text('Classwork'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Q1'), findsWidgets);
+      expect(find.byType(BoardCanvasSurface), findsOneWidget);
+      expect(find.text('Lesson Plan'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
       semanticsHandle.dispose();
@@ -523,7 +664,7 @@ void main() {
         'id': 'brd-locked',
         'lessonId': 'les-locked',
         'orgId': 'org-1',
-        'mode': 'classwork',
+        'mode': 'locked',
         'isLocked': true,
         'plan': const {'isCompleted': false},
         'sections': const [],
@@ -569,7 +710,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Locked · View only'), findsOneWidget);
-    expect(find.text('Pin notebook entry'), findsNothing);
+    expect(find.byType(BoardInstrumentDock), findsNothing);
     expect(tester.takeException(), isNull);
     semanticsHandle.dispose();
   });

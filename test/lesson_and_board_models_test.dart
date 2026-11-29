@@ -98,4 +98,64 @@ void main() {
     expect(learnerVisible, hasLength(1));
     expect(learnerVisible.first.id, 'sec-2');
   });
+
+  test('LessonBoardModel parses canvasState and nested question details', () {
+    final board = LessonBoardModel.fromJson({
+      'id': 'brd-2',
+      'lessonId': 'les-2',
+      'orgId': 'org-1',
+      'mode': 'teach',
+      'isLocked': false,
+      'plan': const {'isCompleted': true},
+      'sections': const [],
+      'canvasState': {
+        'surfaceStyle': 'notebook',
+        'boardBgColor': '#0b0c0e',
+        'notebookWidthMode': 'full',
+        'notebookPages': 3,
+        'strokes': [
+          {
+            'id': 's-1',
+            'colorIndex': 1,
+            'strokeWidth': 4,
+            'kind': 'freehand',
+            'penStyle': 'fountain',
+            'points': [
+              {'x': 10, 'y': 20, 'p': 0.5},
+              {'x': 50, 'y': 60, 'p': 0.7},
+            ],
+          },
+        ],
+      },
+      'questions': [
+        {
+          'id': 'bq-1',
+          'boardId': 'brd-2',
+          'questionId': 'q-1',
+          'position': 0,
+          'mode': 'classwork',
+          'assignedAt': '2026-11-13T10:00:00.000Z',
+          'showOptions': true,
+          'maxMarks': 5,
+          'question': {
+            'id': 'q-1',
+            'type': 'mcq',
+            'stem': 'Solve 2x = 8',
+            'options': [
+              {'id': 'o-1', 'label': 'A', 'text': '4', 'isCorrect': true},
+              {'id': 'o-2', 'label': 'B', 'text': '2', 'isCorrect': false},
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(board.canvasState, isNotNull);
+    expect(board.canvasState!.surfaceStyle, BoardSurfaceStyle.notebook);
+    expect(board.canvasState!.notebookPages, 3);
+    expect(board.canvasState!.strokes, hasLength(1));
+    expect(board.canvasState!.strokes.first.penStyle, BoardPenStyle.fountain);
+    expect(board.questions.single.question?.stem, 'Solve 2x = 8');
+    expect(board.questions.single.question?.options, hasLength(2));
+  });
 }
