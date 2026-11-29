@@ -18,7 +18,14 @@ final class BoardLoaded extends BoardState {
     required this.board,
     this.myResponsesByQuestionId = const {},
     this.responsesByQuestionId = const {},
+    this.questionBankItems = const [],
+    this.questionDetailsById = const {},
+    this.importCandidateLessons = const [],
     this.isSubmitting = false,
+    this.isSavingCanvas = false,
+    this.lastCanvasSavedAt,
+    this.isLoadingQuestionBank = false,
+    this.isLoadingImportLessons = false,
     this.feedbackMessage,
     this.feedbackIsError = false,
   });
@@ -26,7 +33,14 @@ final class BoardLoaded extends BoardState {
   final LessonBoard board;
   final Map<String, StudentBoardResponse> myResponsesByQuestionId;
   final Map<String, List<StudentBoardResponse>> responsesByQuestionId;
+  final List<QuestionBankItem> questionBankItems;
+  final Map<String, QuestionBankItem> questionDetailsById;
+  final List<Lesson> importCandidateLessons;
   final bool isSubmitting;
+  final bool isSavingCanvas;
+  final DateTime? lastCanvasSavedAt;
+  final bool isLoadingQuestionBank;
+  final bool isLoadingImportLessons;
   final String? feedbackMessage;
   final bool feedbackIsError;
 
@@ -34,7 +48,14 @@ final class BoardLoaded extends BoardState {
     LessonBoard? board,
     Map<String, StudentBoardResponse>? myResponsesByQuestionId,
     Map<String, List<StudentBoardResponse>>? responsesByQuestionId,
+    List<QuestionBankItem>? questionBankItems,
+    Map<String, QuestionBankItem>? questionDetailsById,
+    List<Lesson>? importCandidateLessons,
     bool? isSubmitting,
+    bool? isSavingCanvas,
+    DateTime? lastCanvasSavedAt,
+    bool? isLoadingQuestionBank,
+    bool? isLoadingImportLessons,
     String? feedbackMessage,
     bool? feedbackIsError,
     bool clearFeedback = false,
@@ -45,7 +66,17 @@ final class BoardLoaded extends BoardState {
           myResponsesByQuestionId ?? this.myResponsesByQuestionId,
       responsesByQuestionId:
           responsesByQuestionId ?? this.responsesByQuestionId,
+      questionBankItems: questionBankItems ?? this.questionBankItems,
+      questionDetailsById: questionDetailsById ?? this.questionDetailsById,
+      importCandidateLessons:
+          importCandidateLessons ?? this.importCandidateLessons,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      isSavingCanvas: isSavingCanvas ?? this.isSavingCanvas,
+      lastCanvasSavedAt: lastCanvasSavedAt ?? this.lastCanvasSavedAt,
+      isLoadingQuestionBank:
+          isLoadingQuestionBank ?? this.isLoadingQuestionBank,
+      isLoadingImportLessons:
+          isLoadingImportLessons ?? this.isLoadingImportLessons,
       feedbackMessage: clearFeedback
           ? null
           : (feedbackMessage ?? this.feedbackMessage),
