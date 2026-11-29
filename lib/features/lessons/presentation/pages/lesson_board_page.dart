@@ -1,711 +1,1046 @@
+import 'dart:math' as math;
+
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_error_banner.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_tabs.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_objects.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_mode_bar.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_plan_section.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_question_card.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_classwork_panels.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_instrument_dock.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_plan_panel.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/question_bank_sheet.dart';
+import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
-class LessonBoardPage extends StatelessWidget {
-  const LessonBoardPage({super.key, required this.lessonId});
-
-  final String lessonId;
-
-  @override
-  Widget build(BuildContext context) {
-    final userState = context.watch<AppUserCubit>().state;
-    final user = userState is AppUserAuthenticated ? userState.user : null;
-
-    if (user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Learning Board')),
-        body: const Padding(
-          padding: EdgeInsets.all(20),
-          child: EduviaEmptyState(
-            icon: Icons.draw_outlined,
-            title: 'Board unavailable',
-            description: 'Sign in again to open this learning board.',
-          ),
-        ),
-      );
-    }
-
-    return BlocProvider(
-      create: (_) => sl<BoardBloc>()
-        ..add(
-          BoardLoadRequested(
-            lessonId: lessonId,
-            loadStudentResponses: user.isStudent,
-          ),
-        ),
-      child: _LessonBoardView(user: user, lessonId: lessonId),
-    );
-  }
-}
-
-class _LessonBoardView extends StatelessWidget {
-  const _LessonBoardView({required this.user, required this.lessonId});
-
-  final User user;
-  final String lessonId;
-
-  bool get _canControlBoard => user.isTeacher || user.isAdmin;
-
-  Future<void> _openStudentAnswerSheet(
-    BuildContext context,
-    LessonBoard board,
-    BoardQuestion question,
-    String? existingAnswer,
-  ) async {
-    final submitted = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _StudentAnswerSheet(
-        questionNumber: question.position + 1,
-        existingAnswer: existingAnswer,
-      ),
-    );
-    if (submitted != null && context.mounted) {
-      context.read<BoardBloc>().add(
-        BoardResponseSubmitted(
-          boardId: board.id,
-          boardQuestionId: question.id,
-          responseType: 'text',
-          textContent: submitted,
-        ),
-      );
-    }
-  }
-
-  Future<void> _openTeacherResponsesSheet(
-    BuildContext context,
-    LessonBoard board,
-    BoardQuestion question,
-  ) async {
-    final boardBloc = context.read<BoardBloc>();
-    boardBloc.add(
-      BoardQuestionResponsesRequested(
-        boardId: board.id,
-        boardQuestionId: question.id,
-      ),
-    );
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => BlocProvider.value(
-        value: boardBloc,
-        child: _TeacherResponsesSheet(board: board, question: question),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final orgId = user.activeOrganizationId ?? '';
-
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        body: Column(
-          children: [
-            EduviaHeader(
-              eyebrow: 'Interactive Studio',
-              title: 'Learning Board',
-              showBackButton: true,
-              actions: [
-                EduviaHeaderIconAction(
-                  icon: Icons.refresh_rounded,
-                  tooltip: 'Refresh board',
-                  onPressed: () => context.read<BoardBloc>().add(
-                    BoardLoadRequested(
-                      lessonId: lessonId,
-                      loadStudentResponses: user.isStudent,
-                    ),
-                  ),
-                ),
-              ],
-              bottom: const EduviaTabBar(
-                tabs: [
-                  EduviaTabItem(label: 'Board'),
-                  EduviaTabItem(label: 'Plan'),
-                  EduviaTabItem(label: 'Classwork'),
-                ],
-              ),
-            ),
-            Expanded(
-              child: BlocConsumer<BoardBloc, BoardState>(
-                listener: (context, state) {
-                  if (state is BoardLoaded && state.feedbackMessage != null) {
-                    showSnackBar(context, state.feedbackMessage!);
-                  }
-                },
-                builder: (context, state) {
-                  return switch (state) {
-                    BoardInitial() ||
-                    BoardLoading() => const Center(child: Loader()),
-                    BoardFailure(:final message) => Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: EduviaErrorBanner(
-                        message: message,
-                        onRetry: () => context.read<BoardBloc>().add(
-                          BoardLoadRequested(
-                            lessonId: lessonId,
-                            loadStudentResponses: user.isStudent,
-                          ),
-                        ),
-                      ),
-                    ),
-                    BoardLoaded(:final board, :final isSubmitting) => Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                          child: BoardModeBar(
-                            board: board,
-                            canControlBoard: _canControlBoard,
-                            isParentView: user.isParent,
-                            isSubmitting: isSubmitting,
-                            onModeSelected: (mode) => context
-                                .read<BoardBloc>()
-                                .add(
-                                  BoardModeSwitched(
-                                    organizationId: orgId.isEmpty
-                                        ? board.orgId
-                                        : orgId,
-                                    lessonId: lessonId,
-                                    boardId: board.id,
-                                    mode: mode,
-                                  ),
-                                ),
-                            onToggleLock: (lock) => context
-                                .read<BoardBloc>()
-                                .add(
-                                  BoardLockToggled(
-                                    organizationId: orgId.isEmpty
-                                        ? board.orgId
-                                        : orgId,
-                                    lessonId: lessonId,
-                                    boardId: board.id,
-                                    lock: lock,
-                                  ),
-                                ),
-                          ),
-                        ),
-                        Expanded(
-                          child: TabBarView(
-                            children: [
-                              _BoardStudioTab(
-                                board: board,
-                                canControlBoard: _canControlBoard,
-                                includeTeacherOnly: _canControlBoard,
-                              ),
-                              BoardPlanSection(
-                                plan: board.plan,
-                                canEdit: _canControlBoard,
-                                isSubmitting: isSubmitting,
-                                onSavePlan:
-                                    ({
-                                      required learningObjectives,
-                                      required topicsCovered,
-                                      teachingNotes,
-                                      homeworkDescription,
-                                    }) {
-                                      context.read<BoardBloc>().add(
-                                        BoardPlanSaved(
-                                          organizationId: orgId.isEmpty
-                                              ? board.orgId
-                                              : orgId,
-                                          lessonId: lessonId,
-                                          boardId: board.id,
-                                          learningObjectives:
-                                              learningObjectives,
-                                          topicsCovered: topicsCovered,
-                                          teachingNotes: teachingNotes,
-                                          homeworkDescription:
-                                              homeworkDescription,
-                                        ),
-                                      );
-                                    },
-                                onCompletePlan: () =>
-                                    context.read<BoardBloc>().add(
-                                      BoardPlanCompleted(
-                                        organizationId: orgId.isEmpty
-                                            ? board.orgId
-                                            : orgId,
-                                        lessonId: lessonId,
-                                        boardId: board.id,
-                                      ),
-                                    ),
-                              ),
-                              _BoardQuestionsTab(
-                                board: board,
-                                state: state,
-                                role: user.role,
-                                onStudentSubmit: (question) =>
-                                    _openStudentAnswerSheet(
-                                      context,
-                                      board,
-                                      question,
-                                      state
-                                          .myResponsesByQuestionId[question.id]
-                                          ?.textContent,
-                                    ),
-                                onTeacherReview: (question) =>
-                                    _openTeacherResponsesSheet(
-                                      context,
-                                      board,
-                                      question,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  };
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BoardStudioTab extends StatefulWidget {
-  const _BoardStudioTab({
-    required this.board,
-    required this.canControlBoard,
-    required this.includeTeacherOnly,
+/// Full-bleed interactive classroom whiteboard, notebook, plan & classwork
+/// workspace mirroring `eduvia-web/src/features/classroom/presentation/pages/lesson-board.page.tsx`.
+///
+/// Adapts across phone portrait, phone horizontal fullscreen (forced landscape),
+/// and tablet multi-panel workspace (`>= 840dp`).
+class LessonBoardPage extends StatefulWidget {
+  const LessonBoardPage({
+    super.key,
+    required this.lessonId,
+    this.lesson,
   });
 
-  final LessonBoard board;
-  final bool canControlBoard;
-  final bool includeTeacherOnly;
+  final String lessonId;
+  final Lesson? lesson;
 
   @override
-  State<_BoardStudioTab> createState() => _BoardStudioTabState();
+  State<LessonBoardPage> createState() => _LessonBoardPageState();
 }
 
-class _BoardStudioTabState extends State<_BoardStudioTab> {
-  BoardSurfaceStyle _surfaceStyle = BoardSurfaceStyle.whiteboard;
-  final List<String> _pinnedNotes = [];
+class _LessonBoardPageState extends State<LessonBoardPage> {
+  BoardBloc? _bloc;
+  BoardCanvasController? _canvasController;
+  final ScrollController _scrollController = ScrollController();
+
+  bool _isFullscreen = false;
+  bool _isPlanOpen = false;
+  bool _cardsCollapsed = false;
+  ({BoardQuestion question, int index})? _responsesPanelTarget;
 
   @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    final textTheme = Theme.of(context).textTheme;
-    final sections = widget.board.visibleSections(
-      includeTeacherOnly: widget.includeTeacherOnly,
-    );
-    final isReadOnly = widget.board.isLocked && !widget.canControlBoard;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
-      children: [
-        BoardCanvasSurface(
-          isReadOnly: isReadOnly,
-          surfaceStyle: _surfaceStyle,
-          onSurfaceStyleChanged: (style) =>
-              setState(() => _surfaceStyle = style),
-          onAddBoardNote: isReadOnly
-              ? null
-              : (note) => setState(() => _pinnedNotes.insert(0, note)),
-          onOpenClasswork: () => DefaultTabController.maybeOf(context)?.animateTo(2),
-        ),
-        if (_pinnedNotes.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Pinned Notebook Notes', style: textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (var i = 0; i < _pinnedNotes.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            EduviaCard(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.sticky_note_2_outlined,
-                    size: 18,
-                    color: pallet.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _pinnedNotes[i],
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: pallet.foreground,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Board Notebook Sections',
-                style: textTheme.titleMedium,
-              ),
-            ),
-            EduviaBadge(
-              label: '${sections.length}',
-              variant: EduviaBadgeVariant.secondary,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (sections.isEmpty)
-          const EduviaEmptyState(
-            icon: Icons.edit_note_outlined,
-            title: 'Notebook sections appear here',
-            description:
-                'Sketch directly on the whiteboard above, pin worked examples, or open Classwork & Plan tabs.',
-          )
-        else
-          for (var i = 0; i < sections.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            EduviaCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      EduviaBadge(
-                        label: sections[i].type.toUpperCase(),
-                        variant: EduviaBadgeVariant.outline,
-                      ),
-                      if (sections[i].isTeacherOnly)
-                        const EduviaBadge(
-                          label: 'Teacher only',
-                          variant: EduviaBadgeVariant.secondary,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    sections[i].content,
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: pallet.foreground,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-      ],
-    );
+  void dispose() {
+    if (_isFullscreen) {
+      _restoreSystemOrientation();
+    }
+    _scrollController.dispose();
+    _canvasController?.dispose();
+    _bloc?.close();
+    super.dispose();
   }
-}
 
-class _BoardQuestionsTab extends StatelessWidget {
-  const _BoardQuestionsTab({
-    required this.board,
-    required this.state,
-    required this.role,
-    required this.onStudentSubmit,
-    required this.onTeacherReview,
-  });
-
-  final LessonBoard board;
-  final BoardLoaded state;
-  final UserRole role;
-  final ValueChanged<BoardQuestion> onStudentSubmit;
-  final ValueChanged<BoardQuestion> onTeacherReview;
-
-  @override
-  Widget build(BuildContext context) {
-    if (board.questions.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(20),
-        child: EduviaEmptyState(
-          icon: Icons.quiz_outlined,
-          title: 'No questions attached',
-          description:
-              'Classwork and assignment questions attached to this board will appear here.',
+  BoardBloc _ensureBloc(User? user) {
+    return _bloc ??= sl<BoardBloc>()
+      ..add(
+        BoardLoadRequested(
+          lessonId: widget.lessonId,
+          loadStudentResponses: user != null && !user.isTeacher && !user.isAdmin,
         ),
       );
+  }
+
+  void _ensureCanvasController(
+    LessonBoard board,
+    BoardBloc bloc,
+    bool isDarkTheme,
+  ) {
+    if (_canvasController != null) {
+      _canvasController!.syncFromServer(board.canvasState);
+      return;
     }
-
-    final sorted = [...board.questions]
-      ..sort((a, b) => a.position.compareTo(b.position));
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-      itemCount: sorted.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, index) {
-        final question = sorted[index];
-        return BoardQuestionCard(
-          question: question,
-          role: role,
-          isBoardLocked: board.isLocked,
-          myResponse: state.myResponsesByQuestionId[question.id],
-          onStudentSubmit: () => onStudentSubmit(question),
-          onTeacherReviewResponses: () => onTeacherReview(question),
+    _canvasController = BoardCanvasController(
+      initialState: board.canvasState ?? const BoardCanvasState(),
+      initialIsDarkTheme: isDarkTheme,
+      onPersist: (canvasState) {
+        bloc.add(
+          BoardCanvasSaved(boardId: board.id, canvasState: canvasState),
         );
       },
     );
   }
-}
 
-class _TeacherResponsesSheet extends StatelessWidget {
-  const _TeacherResponsesSheet({
-    required this.board,
-    required this.question,
-  });
+  Future<void> _toggleFullscreen(BuildContext context) async {
+    final next = !_isFullscreen;
+    final shortestSide = MediaQuery.sizeOf(context).shortestSide;
+    final isPhone = shortestSide < 600;
 
-  final LessonBoard board;
-  final BoardQuestion question;
+    setState(() => _isFullscreen = next);
+    if (next) {
+      if (isPhone) {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      }
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await _restoreSystemOrientation();
+    }
+  }
 
-  Future<void> _openMarkDialog(
+  Future<void> _restoreSystemOrientation() async {
+    await SystemChrome.setPreferredOrientations(const []);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  void _handleBack(BuildContext context) {
+    if (_isFullscreen) {
+      _restoreSystemOrientation();
+      _isFullscreen = false;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(HomePaths.home);
+    }
+  }
+
+  void _openAttachQuestionSheet(
     BuildContext context,
-    String responseId,
-  ) async {
-    final marksController = TextEditingController();
-    final feedbackController = TextEditingController();
-
-    final confirmed = await showDialog<bool>(
+    BoardLoaded state,
+  ) {
+    final bloc = context.read<BoardBloc>();
+    showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Mark response (max ${question.maxMarks})'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: marksController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Marks awarded (0-${question.maxMarks})',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: feedbackController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Feedback (optional)',
-              ),
-            ),
-          ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => BlocProvider.value(
+        value: bloc,
+        child: QuestionBankSheet(
+          organizationId: state.board.orgId,
+          lessonId: state.board.lessonId,
+          boardId: state.board.id,
+          attachedQuestionIds: state.board.questions
+              .map((q) => q.questionId)
+              .toSet(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Save mark'),
-          ),
-        ],
       ),
     );
+  }
 
-    final marks = num.tryParse(marksController.text.trim());
-    final feedback = feedbackController.text.trim();
-    marksController.dispose();
-    feedbackController.dispose();
+  Future<void> _openStickyNoteDialog(
+    BuildContext context,
+    BoardLoaded state, {
+    BoardSection? editing,
+  }) async {
+    final bloc = context.read<BoardBloc>();
+    final result = await showDialog<({String content, bool isTeacherOnly})>(
+      context: context,
+      builder: (_) => StickyNoteDialog(
+        initialContent: editing?.content ?? '',
+        initialTeacherOnly: editing?.isTeacherOnly ?? false,
+        isEditing: editing != null,
+      ),
+    );
+    if (result == null || !mounted) return;
 
-    if (confirmed == true && marks != null && context.mounted) {
-      context.read<BoardBloc>().add(
-        BoardResponseMarked(
-          boardId: board.id,
-          boardQuestionId: question.id,
-          responseId: responseId,
-          marksAwarded: marks,
-          maxMarks: question.maxMarks,
-          feedback: feedback.isEmpty ? null : feedback,
+    if (editing != null) {
+      bloc.add(
+        BoardSectionUpdated(
+          organizationId: state.board.orgId,
+          lessonId: state.board.lessonId,
+          boardId: state.board.id,
+          sectionId: editing.id,
+          content: result.content,
+        ),
+      );
+    } else {
+      bloc.add(
+        BoardSectionAdded(
+          organizationId: state.board.orgId,
+          lessonId: state.board.lessonId,
+          boardId: state.board.id,
+          type: 'note',
+          content: result.content,
+          isTeacherOnly: result.isTeacherOnly,
         ),
       );
     }
   }
 
+  void _openImportSheet(BuildContext context, BoardLoaded state) {
+    final classroomId = widget.lesson?.classroomId;
+    if (classroomId == null || classroomId.isEmpty) {
+      showSnackBar(
+        context,
+        'Open board from a classroom lesson to import earlier content.',
+      );
+      return;
+    }
+
+    final bloc = context.read<BoardBloc>();
+    bloc.add(
+      BoardImportLessonsRequested(
+        organizationId: state.board.orgId,
+        classroomId: classroomId,
+      ),
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (_) => BlocProvider.value(
+        value: bloc,
+        child: BlocBuilder<BoardBloc, BoardState>(
+          builder: (_, sheetState) {
+            final loaded = sheetState is BoardLoaded ? sheetState : state;
+            return ImportFromLessonSheet(
+              lessons: loaded.importCandidateLessons,
+              currentLessonId: state.board.lessonId,
+              isLoading: loaded.isLoadingImportLessons,
+              onSelectLesson: (sourceLessonId) {
+                bloc.add(
+                  BoardImportFromLessonRequested(
+                    organizationId: state.board.orgId,
+                    targetLessonId: state.board.lessonId,
+                    targetBoardId: state.board.id,
+                    sourceLessonId: sourceLessonId,
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openStudentAnswerSheet(
+    BuildContext context,
+    BoardLoaded state,
+    BoardQuestion question,
+    int index,
+    bool isReadOnly,
+  ) {
+    final bloc = context.read<BoardBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => StudentAnswerSheet(
+        question: question,
+        index: index,
+        questionDetail: state.questionDetailsById[question.questionId],
+        existingResponse: state.myResponsesByQuestionId[question.id],
+        isReadOnly: isReadOnly,
+        onSubmit: ({
+          required String responseType,
+          String? textContent,
+          String? selectedOption,
+        }) {
+          bloc.add(
+            BoardResponseSubmitted(
+              boardId: state.board.id,
+              boardQuestionId: question.id,
+              responseType: responseType,
+              textContent: textContent,
+              selectedOption: selectedOption,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openTeacherResponses(
+    BuildContext context,
+    BoardLoaded state,
+    BoardQuestion question,
+    int index,
+  ) {
+    final bloc = context.read<BoardBloc>();
+    bloc.add(
+      BoardQuestionResponsesRequested(
+        boardId: state.board.id,
+        boardQuestionId: question.id,
+      ),
+    );
+    setState(() {
+      _isPlanOpen = false;
+      _responsesPanelTarget = (question: question, index: index);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Q${question.position + 1} Responses',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 12),
-          BlocBuilder<BoardBloc, BoardState>(
-            builder: (context, state) {
-              if (state is! BoardLoaded) return const SizedBox.shrink();
-              final responses = state.responsesByQuestionId[question.id];
-              if (responses == null) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: Loader()),
-                );
-              }
-              if (responses.isEmpty) {
-                return const EduviaEmptyState(
-                  icon: Icons.inbox_outlined,
-                  title: 'No responses yet',
-                  description:
-                      'Student submissions for this question will appear here.',
-                );
-              }
+    final user = context.select((AppUserCubit cubit) {
+      final state = cubit.state;
+      return state is AppUserAuthenticated ? state.user : null;
+    });
+    final isTeacher = (user?.isTeacher ?? false) || (user?.isAdmin ?? false);
+    final bloc = _ensureBloc(user);
 
-              return Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: responses.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, index) {
-                    final resp = responses[index];
-                    return EduviaCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+    return BlocProvider.value(
+      value: bloc,
+      child: Scaffold(
+        body: BlocConsumer<BoardBloc, BoardState>(
+          listener: (context, state) {
+            if (state is BoardLoaded && state.feedbackMessage != null) {
+              showSnackBar(context, state.feedbackMessage!);
+            }
+          },
+          builder: (context, state) {
+            if (state is BoardInitial || state is BoardLoading) {
+              return const BoardSkeletonView();
+            }
+            if (state is BoardFailure) {
+              return SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: EduviaErrorState(
+                      message: state.message,
+                      onRetry: () => bloc.add(
+                        BoardLoadRequested(
+                          lessonId: widget.lessonId,
+                          loadStudentResponses: !isTeacher,
+                        ),
+                      ),
+                      secondaryLabel: 'Leave board',
+                      onSecondaryAction: () => _handleBack(context),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final loaded = state as BoardLoaded;
+            final board = loaded.board;
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            _ensureCanvasController(board, bloc, isDark);
+            final canvasCtrl = _canvasController!;
+            final isReadOnly =
+                (!isTeacher && board.isLocked) ||
+                (!isTeacher && board.mode == BoardMode.locked);
+            final visibleSections = board.visibleSections(
+              includeTeacherOnly: isTeacher,
+            );
+            final totalPinnedCount =
+                board.questions.length + visibleSections.length;
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final maxW = constraints.maxWidth;
+                final isCompact = maxW < 600;
+                final isExpanded = maxW >= 840;
+                final hasSidePanel =
+                    _isPlanOpen || _responsesPanelTarget != null;
+
+                final boardWorkspace = Stack(
+                  children: [
+                    BoardCanvasSurface(
+                      controller: canvasCtrl,
+                      isReadOnly: isReadOnly,
+                      scrollController: _scrollController,
+                      emptyHint: totalPinnedCount == 0
+                          ? Center(
+                              child: Text(
+                                'Whiteboard ready',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: canvasCtrl.isDarkSurface
+                                          ? context.pallet.card.withValues(
+                                              alpha: 0.45,
+                                            )
+                                          : context.pallet.mutedForeground
+                                                .withValues(alpha: 0.55),
+                                    ),
+                              ),
+                            )
+                          : null,
+                      objectsOverlay: BoardCanvasObjectsLayer(
+                        questions: board.questions,
+                        sections: visibleSections,
+                        questionDetailsById: loaded.questionDetailsById,
+                        myResponsesByQuestionId: loaded.myResponsesByQuestionId,
+                        isTeacher: isTeacher,
+                        isReadOnly: isReadOnly,
+                        cardsCollapsed: _cardsCollapsed,
+                        onAnswerQuestion: (q, idx) => _openStudentAnswerSheet(
+                          context,
+                          loaded,
+                          q,
+                          idx,
+                          isReadOnly,
+                        ),
+                        onOpenResponses: (q, idx) =>
+                            _openTeacherResponses(context, loaded, q, idx),
+                        onRemoveQuestion: (q) => bloc.add(
+                          BoardQuestionRemoved(
+                            organizationId: board.orgId,
+                            lessonId: board.lessonId,
+                            boardId: board.id,
+                            boardQuestionId: q.id,
+                          ),
+                        ),
+                        onEditSection: (sec) => _openStickyNoteDialog(
+                          context,
+                          loaded,
+                          editing: sec,
+                        ),
+                        onRemoveSection: (sec) => bloc.add(
+                          BoardSectionRemoved(
+                            organizationId: board.orgId,
+                            lessonId: board.lessonId,
+                            boardId: board.id,
+                            sectionId: sec.id,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Top Floating Header Bar (Top-Left Info + Top-Right Actions)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  'Student ${resp.studentId}',
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              Flexible(
+                                child: _TopLeftBoardPill(
+                                  lesson: widget.lesson,
+                                  isSavingCanvas: loaded.isSavingCanvas,
+                                  isCompact: isCompact,
+                                  onBack: () => _handleBack(context),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              EduviaBadge(
-                                label: resp.isMarked
-                                    ? '${resp.marksAwarded}/${resp.maxMarks ?? question.maxMarks}'
-                                    : 'Unmarked',
-                                variant: resp.isMarked
-                                    ? EduviaBadgeVariant.primarySoft
-                                    : EduviaBadgeVariant.outline,
+                              _TopRightBoardActionsPill(
+                                board: board,
+                                isTeacher: isTeacher,
+                                isCompact: isCompact,
+                                isFullscreen: _isFullscreen,
+                                isPlanOpen: _isPlanOpen,
+                                cardsCollapsed: _cardsCollapsed,
+                                totalPinnedCount: totalPinnedCount,
+                                onSwitchMode: (mode) => bloc.add(
+                                  BoardModeSwitched(
+                                    organizationId: board.orgId,
+                                    lessonId: board.lessonId,
+                                    boardId: board.id,
+                                    mode: mode,
+                                  ),
+                                ),
+                                onToggleLock: () => bloc.add(
+                                  BoardLockToggled(
+                                    organizationId: board.orgId,
+                                    lessonId: board.lessonId,
+                                    boardId: board.id,
+                                    lock: !board.isLocked,
+                                  ),
+                                ),
+                                onAttachQuestion: () =>
+                                    _openAttachQuestionSheet(context, loaded),
+                                onAddStickyNote: () =>
+                                    _openStickyNoteDialog(context, loaded),
+                                onImportFromLesson: () =>
+                                    _openImportSheet(context, loaded),
+                                onTogglePlan: () => setState(() {
+                                  _responsesPanelTarget = null;
+                                  _isPlanOpen = !_isPlanOpen;
+                                }),
+                                onToggleCards: () => setState(
+                                  () => _cardsCollapsed = !_cardsCollapsed,
+                                ),
+                                onToggleFullscreen: () =>
+                                    _toggleFullscreen(context),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            resp.selectedOption ??
-                                resp.textContent ??
-                                'Image response',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: EduviaButton(
-                              label: resp.isMarked
-                                  ? 'Update mark'
-                                  : 'Mark answer',
-                              variant: EduviaButtonVariant.outline,
-                              size: EduviaButtonSize.sm,
-                              fullWidth: false,
-                              onPressed: () => _openMarkDialog(context, resp.id),
+                        ),
+                      ),
+                    ),
+
+                    if (isReadOnly)
+                      Positioned(
+                        top: 66,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.pallet.card.withValues(alpha: 0.96),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: context.pallet.border,
+                              ),
+                            ),
+                            child: Text(
+                              'Locked · View only',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    );
-                  },
-                ),
-              );
-            },
+
+                    // Bottom HUD + Floating Drawing Dock
+                    if (maxW >= 760)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: SafeArea(
+                          top: false,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              BoardBottomLeftHud(
+                                controller: canvasCtrl,
+                                scrollController: _scrollController,
+                                isReadOnly: isReadOnly,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: BoardInstrumentDock(
+                                    controller: canvasCtrl,
+                                    isReadOnly: isReadOnly,
+                                    isCompact: false,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else ...[
+                      Positioned(
+                        left: 10,
+                        bottom: isReadOnly ? 14 : 74,
+                        child: SafeArea(
+                          top: false,
+                          child: BoardBottomLeftHud(
+                            controller: canvasCtrl,
+                            scrollController: _scrollController,
+                            isReadOnly: isReadOnly,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 10,
+                        child: SafeArea(
+                          top: false,
+                          child: Center(
+                            child: BoardInstrumentDock(
+                              controller: canvasCtrl,
+                              isReadOnly: isReadOnly,
+                              isCompact: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // Modal side-drawer overlay on compact/medium screens.
+                    if (!isExpanded && hasSidePanel)
+                      Positioned.fill(
+                        child: Stack(
+                          children: [
+                            GestureDetector(
+                              onTap: () => setState(() {
+                                _isPlanOpen = false;
+                                _responsesPanelTarget = null;
+                              }),
+                              child: Container(
+                                color: context.pallet.foreground.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: SizedBox(
+                                width: math.min(390.0, maxW * 0.9),
+                                height: double.infinity,
+                                child: _buildSidePanelContent(
+                                  context,
+                                  loaded,
+                                  bloc,
+                                  isTeacher,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+
+                // On expanded tablets (>= 840dp), dock the Plan or Responses
+                // side panel directly beside the canvas without blocking strokes!
+                if (isExpanded && hasSidePanel) {
+                  return Row(
+                    children: [
+                      Expanded(child: boardWorkspace),
+                      Container(
+                        width: 380,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(color: context.pallet.border),
+                          ),
+                        ),
+                        child: _buildSidePanelContent(
+                          context,
+                          loaded,
+                          bloc,
+                          isTeacher,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                return boardWorkspace;
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidePanelContent(
+    BuildContext context,
+    BoardLoaded loaded,
+    BoardBloc bloc,
+    bool isTeacher,
+  ) {
+    final target = _responsesPanelTarget;
+    if (target != null) {
+      return TeacherResponsesPanel(
+        question: target.question,
+        index: target.index,
+        responses: loaded.responsesByQuestionId[target.question.id] ?? const [],
+        isLoading: loaded.isSubmitting,
+        onClose: () => setState(() => _responsesPanelTarget = null),
+        onMark: ({required responseId, required marksAwarded, feedback}) {
+          bloc.add(
+            BoardResponseMarked(
+              boardId: loaded.board.id,
+              boardQuestionId: target.question.id,
+              responseId: responseId,
+              marksAwarded: marksAwarded,
+              maxMarks: target.question.maxMarks,
+              feedback: feedback,
+            ),
+          );
+        },
+      );
+    }
+
+    return BoardPlanPanel(
+      plan: loaded.board.plan,
+      isTeacher: isTeacher,
+      isSubmitting: loaded.isSubmitting,
+      onClose: () => setState(() => _isPlanOpen = false),
+      onSave: ({
+        required learningObjectives,
+        required topicsCovered,
+        homeworkDescription,
+        teachingNotes,
+      }) {
+        bloc.add(
+          BoardPlanSaved(
+            organizationId: loaded.board.orgId,
+            lessonId: loaded.board.lessonId,
+            boardId: loaded.board.id,
+            learningObjectives: learningObjectives,
+            topicsCovered: topicsCovered,
+            homeworkDescription: homeworkDescription,
+            teachingNotes: teachingNotes,
           ),
-        ],
+        );
+      },
+      onComplete: () => bloc.add(
+        BoardPlanCompleted(
+          organizationId: loaded.board.orgId,
+          lessonId: loaded.board.lessonId,
+          boardId: loaded.board.id,
+        ),
       ),
     );
   }
 }
 
-class _StudentAnswerSheet extends StatefulWidget {
-  const _StudentAnswerSheet({
-    required this.questionNumber,
-    this.existingAnswer,
+class _TopLeftBoardPill extends StatelessWidget {
+  const _TopLeftBoardPill({
+    this.lesson,
+    required this.isSavingCanvas,
+    required this.isCompact,
+    required this.onBack,
   });
 
-  final int questionNumber;
-  final String? existingAnswer;
-
-  @override
-  State<_StudentAnswerSheet> createState() => _StudentAnswerSheetState();
-}
-
-class _StudentAnswerSheetState extends State<_StudentAnswerSheet> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.existingAnswer ?? '');
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final Lesson? lesson;
+  final bool isSavingCanvas;
+  final bool isCompact;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
+    final pallet = context.pallet;
+    final theme = Theme.of(context);
+    final dt = lesson?.scheduledAt.toLocal();
+    final title = dt != null
+        ? 'Board · ${dt.day}/${dt.month} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
+        : 'Lesson Board';
+
+    return Material(
+      color: pallet.card.withValues(alpha: 0.96),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: pallet.border),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Answer Q${widget.questionNumber}', style: textTheme.headlineSmall),
-          const SizedBox(height: 6),
-          Text(
-            'Write your answer below and submit to your teacher.',
-            style: textTheme.bodyMedium,
+      child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: onBack,
+                tooltip: 'Leave board',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+              Flexible(
+                child: Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (!isCompact && lesson != null) ...[
+                const SizedBox(width: 8),
+                EduviaBadge(
+                  label: lesson!.status.label,
+                  variant: lesson!.status == LessonStatus.live
+                      ? EduviaBadgeVariant.primarySoft
+                      : EduviaBadgeVariant.secondary,
+                ),
+              ],
+              if (isSavingCanvas) ...[
+                const SizedBox(width: 6),
+                Text(
+                  'Saving…',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: pallet.mutedForeground,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 4),
+            ],
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _controller,
-            maxLines: 4,
-            decoration: const InputDecoration(hintText: 'Enter your answer...'),
-          ),
-          const SizedBox(height: 16),
-          EduviaButton(
-            label: 'Submit answer',
-            onPressed: () {
-              final value = _controller.text.trim();
-              if (value.isNotEmpty) {
-                Navigator.of(context).pop(value);
-              }
-            },
-          ),
-        ],
+        ),
+    );
+  }
+}
+
+class _TopRightBoardActionsPill extends StatelessWidget {
+  const _TopRightBoardActionsPill({
+    required this.board,
+    required this.isTeacher,
+    required this.isCompact,
+    required this.isFullscreen,
+    required this.isPlanOpen,
+    required this.cardsCollapsed,
+    required this.totalPinnedCount,
+    required this.onSwitchMode,
+    required this.onToggleLock,
+    required this.onAttachQuestion,
+    required this.onAddStickyNote,
+    required this.onImportFromLesson,
+    required this.onTogglePlan,
+    required this.onToggleCards,
+    required this.onToggleFullscreen,
+  });
+
+  final LessonBoard board;
+  final bool isTeacher;
+  final bool isCompact;
+  final bool isFullscreen;
+  final bool isPlanOpen;
+  final bool cardsCollapsed;
+  final int totalPinnedCount;
+  final ValueChanged<BoardMode> onSwitchMode;
+  final VoidCallback onToggleLock;
+  final VoidCallback onAttachQuestion;
+  final VoidCallback onAddStickyNote;
+  final VoidCallback onImportFromLesson;
+  final VoidCallback onTogglePlan;
+  final VoidCallback onToggleCards;
+  final VoidCallback onToggleFullscreen;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final theme = Theme.of(context);
+    final transitions = BoardMode.allowedTransitions(board.mode);
+
+    return Material(
+      color: pallet.card.withValues(alpha: 0.96),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: pallet.border),
+      ),
+      child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isTeacher)
+              PopupMenuButton<BoardMode>(
+                tooltip: 'Switch board mode',
+                onSelected: onSwitchMode,
+                itemBuilder: (_) => [
+                  for (final m in transitions)
+                    PopupMenuItem(
+                      value: m,
+                      child: Text(m.label, style: theme.textTheme.bodyMedium),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        board.mode.label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  board.mode.label,
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+
+            if (isTeacher && !isCompact) ...[
+              IconButton(
+                onPressed: onToggleLock,
+                tooltip: board.isLocked ? 'Unlock board' : 'Lock board',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  board.isLocked
+                      ? Icons.lock_rounded
+                      : Icons.lock_open_rounded,
+                  size: 17,
+                  color: board.isLocked ? pallet.destructive : pallet.foreground,
+                ),
+              ),
+              IconButton(
+                onPressed: onAttachQuestion,
+                tooltip: 'Attach question',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.quiz_outlined, size: 18),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Add or import content',
+                onSelected: (value) {
+                  if (value == 'note') onAddStickyNote();
+                  if (value == 'import') onImportFromLesson();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'note',
+                    child: Text(
+                      'Add sticky note',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Text(
+                      'Import from another lesson',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.add_box_outlined, size: 18),
+                ),
+              ),
+            ],
+
+            TextButton.icon(
+              onPressed: onTogglePlan,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                backgroundColor: isPlanOpen
+                    ? pallet.primary.withValues(alpha: 0.12)
+                    : null,
+              ),
+              icon: Icon(
+                Icons.menu_book_outlined,
+                size: 16,
+                color: isPlanOpen ? pallet.primary : pallet.foreground,
+              ),
+              label: Text(
+                'Plan',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: isPlanOpen ? pallet.primary : pallet.foreground,
+                ),
+              ),
+            ),
+
+            if (totalPinnedCount > 0)
+              InkWell(
+                onTap: onToggleCards,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardsCollapsed
+                        ? pallet.primary.withValues(alpha: 0.12)
+                        : pallet.muted,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    cardsCollapsed
+                        ? '+$totalPinnedCount'
+                        : '$totalPinnedCount',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: cardsCollapsed
+                          ? pallet.primary
+                          : pallet.foreground,
+                    ),
+                  ),
+                ),
+              ),
+
+            if (isTeacher && isCompact)
+              PopupMenuButton<String>(
+                tooltip: 'Board teacher tools',
+                onSelected: (value) {
+                  if (value == 'lock') onToggleLock();
+                  if (value == 'question') onAttachQuestion();
+                  if (value == 'note') onAddStickyNote();
+                  if (value == 'import') onImportFromLesson();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'lock',
+                    child: Text(
+                      board.isLocked ? 'Unlock board' : 'Lock board',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'question',
+                    child: Text(
+                      'Attach question',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'note',
+                    child: Text(
+                      'Add sticky note',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Text(
+                      'Import from another lesson',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.more_vert_rounded, size: 18),
+                ),
+              ),
+
+            IconButton(
+              onPressed: onToggleFullscreen,
+              tooltip: isFullscreen ? 'Exit fullscreen' : 'Fullscreen board',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                isFullscreen
+                    ? Icons.fullscreen_exit_rounded
+                    : Icons.fullscreen_rounded,
+                size: 19,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
