@@ -86,7 +86,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
       final micStatus = await Permission.microphone.request();
       final camStatus = await Permission.camera.request();
 
-      final response = await _apiClient.post<dynamic>(
+      final response = await _apiClient.dio.post<dynamic>(
         '/boards/$boardId/livekit/token',
         data: {'displayName': displayName},
       );

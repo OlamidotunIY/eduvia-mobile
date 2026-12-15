@@ -600,7 +600,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
-                                                Icons.stylus_note_rounded,
+                                                Icons.edit_rounded,
                                                 size: 15,
                                                 color: canvasCtrl.stylusOnly
                                                     ? Colors.white
