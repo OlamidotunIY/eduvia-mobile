@@ -703,7 +703,7 @@ class _CalendarLessonCard extends StatelessWidget {
     final isLive = lesson.status.isLive;
 
     return InkWell(
-      onTap: () => context.push(LessonsPaths.lessonDetailFor(lesson.id)),
+      onTap: () => context.push(LessonsPaths.detail(lesson.id)),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -780,7 +780,7 @@ class _CalendarLessonCard extends StatelessWidget {
             if (isLive || lesson.status.isScheduled)
               FilledButton.tonalIcon(
                 onPressed: () =>
-                    context.push(LessonsPaths.lessonBoardFor(lesson.id)),
+                    context.push(LessonsPaths.board(lesson.id)),
                 icon: Icon(
                   isLive ? Icons.videocam_rounded : Icons.draw_rounded,
                   size: 16,

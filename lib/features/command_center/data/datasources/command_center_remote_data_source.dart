@@ -47,7 +47,7 @@ class CommandCenterRemoteDataSource {
   }) async {
     final res = await _apiClient.dio.post<dynamic>(
       '/organizations/$orgId/ai/conversations',
-      data: {if (title != null) 'title': title},
+      data: {'title': ?title},
     );
     final raw = res.data;
     final map = (raw is Map && raw['data'] is Map)
