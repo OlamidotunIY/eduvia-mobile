@@ -1,0 +1,451 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+
+/// Mutable configuration for a single drawing tool family (ink, width, fill).
+class BoardToolSettings {
+  const BoardToolSettings({
+    required this.colorIndex,
+    this.customColorHex,
+    required this.widthLevel,
+    this.filled = false,
+  });
+
+  final int colorIndex;
+  final String? customColorHex;
+  final int widthLevel;
+  final bool filled;
+
+  BoardToolSettings copyWith({
+    int? colorIndex,
+    String? customColorHex,
+    bool clearCustomHex = false,
+    int? widthLevel,
+    bool? filled,
+  }) {
+    return BoardToolSettings(
+      colorIndex: colorIndex ?? this.colorIndex,
+      customColorHex: clearCustomHex
+          ? null
+          : (customColorHex ?? this.customColorHex),
+      widthLevel: (widthLevel ?? this.widthLevel).clamp(1, 10),
+      filled: filled ?? this.filled,
+    );
+  }
+}
+
+/// Controller holding live drawing strokes, tool settings, undo/redo stacks,
+/// surface mode (`Blank` vs `Notebook`), zoom, and debounced server persistence.
+class BoardCanvasController extends ChangeNotifier {
+  BoardCanvasController({
+    required BoardCanvasState initialState,
+    required bool initialIsDarkTheme,
+    this.onPersist,
+    this.onStrokeCommitted,
+    this.onStrokesReplaced,
+    this.onCanvasCleared,
+  }) : _surfaceStyle = _normalizeSurfaceStyle(initialState.surfaceStyle),
+       _boardBgHex = initialState.boardBgColor,
+       _notebookWidthMode = initialState.notebookWidthMode,
+       _notebookPages = math.max(
+         BoardCanvasTokens.initialNotebookPages,
+         initialState.notebookPages,
+       ),
+       _strokes = List<BoardCanvasStroke>.from(initialState.strokes),
+       _isDarkTheme = initialIsDarkTheme {
+    _applyLegacySurfacePresetIfNeeded(initialState.surfaceStyle);
+  }
+
+  static const _uuid = Uuid();
+
+  final void Function(BoardCanvasState state)? onPersist;
+  final void Function(BoardCanvasStroke stroke)? onStrokeCommitted;
+  final void Function(List<BoardCanvasStroke> strokes)? onStrokesReplaced;
+  final VoidCallback? onCanvasCleared;
+
+  final Map<String, BoardToolSettings> _toolConfigs = {
+    'pen': const BoardToolSettings(colorIndex: 0, widthLevel: 3),
+    'pencil': const BoardToolSettings(colorIndex: 8, widthLevel: 2),
+    'fountain': const BoardToolSettings(colorIndex: 1, widthLevel: 4),
+    'highlighter': const BoardToolSettings(colorIndex: 2, widthLevel: 7),
+    'shape': const BoardToolSettings(colorIndex: 0, widthLevel: 3),
+  };
+
+  BoardDockToolId _activeTool = BoardDockToolId.pen;
+  BoardEraserMode _eraserMode = BoardEraserMode.partial;
+  int _eraserSize = 4;
+  double _zoom = 1.0;
+
+  BoardSurfaceStyle _surfaceStyle;
+  String? _boardBgHex;
+  NotebookWidthMode _notebookWidthMode;
+  int _notebookPages;
+  double _blankWorldW = BoardCanvasTokens.initialWorldW;
+  double _blankWorldH = BoardCanvasTokens.initialWorldH;
+
+  List<BoardCanvasStroke> _strokes;
+  final List<List<BoardCanvasStroke>> _undoStack = [];
+  final List<List<BoardCanvasStroke>> _redoStack = [];
+  String? _selectedStrokeId;
+  bool _isDarkTheme;
+  bool _stylusOnly = false;
+  bool _hasPendingSave = false;
+  Timer? _saveDebounce;
+
+  bool get stylusOnly => _stylusOnly;
+
+  void setStylusOnly(bool value) {
+    if (_stylusOnly == value) return;
+    _stylusOnly = value;
+    notifyListeners();
+  }
+
+  BoardDockToolId get activeTool => _activeTool;
+  BoardEraserMode get eraserMode => _eraserMode;
+  int get eraserSize => _eraserSize;
+  double get zoom => _zoom;
+  BoardSurfaceStyle get surfaceStyle => _surfaceStyle;
+  String? get boardBgHex => _boardBgHex;
+  NotebookWidthMode get notebookWidthMode => _notebookWidthMode;
+  int get notebookPages => _notebookPages;
+  double get blankWorldW => _blankWorldW;
+  double get blankWorldH => _blankWorldH;
+  List<BoardCanvasStroke> get strokes => List.unmodifiable(_strokes);
+  String? get selectedStrokeId => _selectedStrokeId;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  bool get isDarkSurface => BoardCanvasTokens.isDarkHex(
+    effectiveBgHex,
+    fallbackDark: _isDarkTheme,
+  );
+
+  String get effectiveBgHex =>
+      _boardBgHex ??
+      (_isDarkTheme
+          ? BoardCanvasTokens.defaultDarkBgHex
+          : BoardCanvasTokens.defaultLightBgHex);
+
+  Color get effectiveBgColor => BoardCanvasTokens.colorFromHex(
+    effectiveBgHex,
+    fallback: _isDarkTheme
+        ? BoardCanvasTokens.blackboardSurface
+        : BoardCanvasTokens.whiteboardSurface,
+  );
+
+  static BoardSurfaceStyle _normalizeSurfaceStyle(BoardSurfaceStyle raw) {
+    return raw == BoardSurfaceStyle.notebook
+        ? BoardSurfaceStyle.notebook
+        : BoardSurfaceStyle.blank;
+  }
+
+  void _applyLegacySurfacePresetIfNeeded(BoardSurfaceStyle raw) {
+    if (_boardBgHex != null) return;
+    if (raw == BoardSurfaceStyle.blackboard) {
+      _boardBgHex = BoardCanvasTokens.defaultDarkBgHex;
+    } else if (raw == BoardSurfaceStyle.whiteboard) {
+      _boardBgHex = BoardCanvasTokens.defaultLightBgHex;
+    }
+  }
+
+  void updateThemeDark(bool isDark) {
+    if (_isDarkTheme == isDark) return;
+    _isDarkTheme = isDark;
+    notifyListeners();
+  }
+
+  String strokeToolKeyFor(BoardDockToolId tool) {
+    switch (tool) {
+      case BoardDockToolId.pencil:
+        return 'pencil';
+      case BoardDockToolId.fountain:
+        return 'fountain';
+      case BoardDockToolId.highlighter:
+        return 'highlighter';
+      case BoardDockToolId.line:
+      case BoardDockToolId.arrow:
+      case BoardDockToolId.rect:
+      case BoardDockToolId.ellipse:
+        return 'shape';
+      case BoardDockToolId.pen:
+      case BoardDockToolId.text:
+      case BoardDockToolId.select:
+      case BoardDockToolId.pan:
+      case BoardDockToolId.laser:
+      case BoardDockToolId.eraser:
+        return 'pen';
+    }
+  }
+
+  BoardToolSettings settingsFor(String toolKey) {
+    return _toolConfigs[toolKey] ?? _toolConfigs['pen']!;
+  }
+
+  Color resolveInkColor({
+    required int colorIndex,
+    String? customHex,
+  }) {
+    if (customHex != null && customHex.isNotEmpty) {
+      return BoardCanvasTokens.colorFromHex(customHex);
+    }
+    final palette = isDarkSurface
+        ? BoardCanvasTokens.darkInks
+        : BoardCanvasTokens.lightInks;
+    return palette[colorIndex.clamp(0, palette.length - 1)];
+  }
+
+  String resolveInkHex({
+    required int colorIndex,
+    String? customHex,
+  }) {
+    if (customHex != null && customHex.isNotEmpty) return customHex;
+    final palette = isDarkSurface
+        ? BoardCanvasTokens.darkInkHexes
+        : BoardCanvasTokens.lightInkHexes;
+    return palette[colorIndex.clamp(0, palette.length - 1)];
+  }
+
+  BoardCanvasState toCanvasState() {
+    return BoardCanvasState(
+      strokes: List<BoardCanvasStroke>.from(_strokes),
+      surfaceStyle: _surfaceStyle,
+      boardBgColor: _boardBgHex,
+      notebookWidthMode: _notebookWidthMode,
+      notebookPages: _notebookPages,
+    );
+  }
+
+  void syncFromServer(BoardCanvasState? next) {
+    if (next == null) return;
+    if (_hasPendingSave) return;
+    _surfaceStyle = _normalizeSurfaceStyle(next.surfaceStyle);
+    _boardBgHex = next.boardBgColor;
+    _notebookWidthMode = next.notebookWidthMode;
+    _notebookPages = math.max(
+      BoardCanvasTokens.initialNotebookPages,
+      next.notebookPages,
+    );
+    _strokes = List<BoardCanvasStroke>.from(next.strokes);
+    notifyListeners();
+  }
+
+  void selectTool(BoardDockToolId tool) {
+    if (_activeTool == tool) return;
+    _activeTool = tool;
+    if (tool != BoardDockToolId.select) {
+      _selectedStrokeId = null;
+    }
+    notifyListeners();
+  }
+
+  void setToolSettings(String key, BoardToolSettings next) {
+    _toolConfigs[key] = next;
+    notifyListeners();
+  }
+
+  void setEraserMode(BoardEraserMode mode) {
+    if (_eraserMode == mode) return;
+    _eraserMode = mode;
+    notifyListeners();
+  }
+
+  void setEraserSize(int size) {
+    final clamped = size.clamp(1, 10);
+    if (_eraserSize == clamped) return;
+    _eraserSize = clamped;
+    notifyListeners();
+  }
+
+  void setZoom(double nextZoom) {
+    final clamped = nextZoom.clamp(0.5, 2.5);
+    if ((_zoom - clamped).abs() < 0.001) return;
+    _zoom = clamped;
+    notifyListeners();
+  }
+
+  void setSurfaceStyle(BoardSurfaceStyle style) {
+    final normalized = _normalizeSurfaceStyle(style);
+    if (_surfaceStyle == normalized) return;
+    _surfaceStyle = normalized;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void setBoardBgHex(String? hex) {
+    if (_boardBgHex == hex) return;
+    _boardBgHex = hex;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void toggleNotebookWidthMode() {
+    _notebookWidthMode = _notebookWidthMode == NotebookWidthMode.centered
+        ? NotebookWidthMode.full
+        : NotebookWidthMode.centered;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void addSpaceOrPage() {
+    if (_surfaceStyle.isNotebook) {
+      _notebookPages = (_notebookPages + 1).clamp(1, 30);
+    } else {
+      _blankWorldH = math.min(
+        BoardCanvasTokens.maxWorldH,
+        _blankWorldH + 1400,
+      );
+      _blankWorldW = math.min(
+        BoardCanvasTokens.maxWorldW,
+        _blankWorldW + 600,
+      );
+    }
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void resetToolPreferences() {
+    _toolConfigs['pen'] = const BoardToolSettings(colorIndex: 0, widthLevel: 3);
+    _toolConfigs['pencil'] =
+        const BoardToolSettings(colorIndex: 8, widthLevel: 2);
+    _toolConfigs['fountain'] =
+        const BoardToolSettings(colorIndex: 1, widthLevel: 4);
+    _toolConfigs['highlighter'] =
+        const BoardToolSettings(colorIndex: 2, widthLevel: 7);
+    _toolConfigs['shape'] =
+        const BoardToolSettings(colorIndex: 0, widthLevel: 3);
+    _eraserMode = BoardEraserMode.partial;
+    _eraserSize = 4;
+    _zoom = 1.0;
+    notifyListeners();
+  }
+
+  void _pushUndoSnapshot() {
+    _undoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    if (_undoStack.length > 60) {
+      _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+  }
+
+  void commitStroke(BoardCanvasStroke stroke) {
+    _pushUndoSnapshot();
+    _strokes = [..._strokes, stroke];
+    notifyListeners();
+    onStrokeCommitted?.call(stroke);
+    _scheduleSave();
+  }
+
+  void replaceStrokesWithHistory(List<BoardCanvasStroke> next) {
+    _pushUndoSnapshot();
+    _strokes = List<BoardCanvasStroke>.from(next);
+    notifyListeners();
+    onStrokesReplaced?.call(_strokes);
+    _scheduleSave();
+  }
+
+  /// Apply a remote real-time stroke without re-broadcasting or pushing local undo.
+  void applyRemoteStroke(BoardCanvasStroke stroke) {
+    if (stroke.id.isNotEmpty && _strokes.any((s) => s.id == stroke.id)) return;
+    _strokes = [..._strokes, stroke];
+    notifyListeners();
+  }
+
+  /// Apply a remote full-canvas stroke replacement (e.g. remote undo/erase).
+  void applyRemoteCanvasReplace(List<BoardCanvasStroke> next) {
+    _strokes = List<BoardCanvasStroke>.from(next);
+    notifyListeners();
+  }
+
+  /// Apply a remote clear-canvas event.
+  void applyRemoteClear() {
+    if (_strokes.isEmpty) return;
+    _strokes = const [];
+    _selectedStrokeId = null;
+    notifyListeners();
+  }
+
+  void updateStrokeInPlace(
+    String strokeId,
+    BoardCanvasStroke Function(BoardCanvasStroke current) updater,
+  ) {
+    final idx = _strokes.indexWhere((s) => s.id == strokeId);
+    if (idx < 0) return;
+    final next = List<BoardCanvasStroke>.from(_strokes);
+    next[idx] = updater(next[idx]);
+    _strokes = next;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void selectStroke(String? id) {
+    if (_selectedStrokeId == id) return;
+    _selectedStrokeId = id;
+    notifyListeners();
+  }
+
+  void deleteSelectedStroke() {
+    if (_selectedStrokeId == null) return;
+    _pushUndoSnapshot();
+    _strokes = _strokes.where((s) => s.id != _selectedStrokeId).toList();
+    _selectedStrokeId = null;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void undo() {
+    if (_undoStack.isEmpty) return;
+    _redoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    _strokes = _undoStack.removeLast();
+    _selectedStrokeId = null;
+    notifyListeners();
+    onStrokesReplaced?.call(_strokes);
+    _scheduleSave();
+  }
+
+  void redo() {
+    if (_redoStack.isEmpty) return;
+    _undoStack.add(List<BoardCanvasStroke>.from(_strokes));
+    _strokes = _redoStack.removeLast();
+    _selectedStrokeId = null;
+    notifyListeners();
+    onStrokesReplaced?.call(_strokes);
+    _scheduleSave();
+  }
+
+  void clearDrawing() {
+    if (_strokes.isEmpty) return;
+    _pushUndoSnapshot();
+    _strokes = const [];
+    _selectedStrokeId = null;
+    notifyListeners();
+    onCanvasCleared?.call();
+    persistNow();
+  }
+
+  String newStrokeId() => _uuid.v4();
+
+  void _scheduleSave() {
+    _hasPendingSave = true;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 750), persistNow);
+  }
+
+  void persistNow() {
+    _saveDebounce?.cancel();
+    _hasPendingSave = false;
+    onPersist?.call(toCanvasState());
+  }
+
+  @override
+  void dispose() {
+    if (_hasPendingSave) {
+      persistNow();
+    }
+    _saveDebounce?.cancel();
+    super.dispose();
+  }
+}

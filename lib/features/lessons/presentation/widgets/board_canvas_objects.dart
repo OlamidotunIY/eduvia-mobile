@@ -231,16 +231,25 @@ class _OnBoardQuestionCard extends StatelessWidget {
                   color: pallet.mutedForeground,
                 ),
                 const SizedBox(width: 4),
-                EduviaBadge(
-                  label: 'Q${index + 1}',
-                  variant: EduviaBadgeVariant.secondary,
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        EduviaBadge(
+                          label: 'Q${index + 1}',
+                          variant: EduviaBadgeVariant.secondary,
+                        ),
+                        const SizedBox(width: 6),
+                        EduviaBadge(
+                          label: '${question.maxMarks} pts',
+                          variant: EduviaBadgeVariant.outline,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 6),
-                EduviaBadge(
-                  label: '${question.maxMarks} pts',
-                  variant: EduviaBadgeVariant.outline,
-                ),
-                const Spacer(),
                 InkWell(
                   onTap: onToggleMinimize,
                   borderRadius: BorderRadius.circular(AppRadius.sm),

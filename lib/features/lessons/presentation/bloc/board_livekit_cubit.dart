@@ -61,7 +61,11 @@ class BoardLiveKitState {
 class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
   BoardLiveKitCubit(this._apiClient) : super(const BoardLiveKitState());
 
-  final ApiClient _apiClient;
+  BoardLiveKitCubit.idle()
+      : _apiClient = null,
+        super(const BoardLiveKitState());
+
+  final ApiClient? _apiClient;
   Room? _room;
   EventsListener<RoomEvent>? _listener;
 
@@ -69,6 +73,8 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
     required String boardId,
     required String displayName,
   }) async {
+    final apiClient = _apiClient;
+    if (apiClient == null) return;
     if (state.status == BoardLiveKitStatus.connecting ||
         state.status == BoardLiveKitStatus.connected) {
       return;
@@ -86,7 +92,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
       final micStatus = await Permission.microphone.request();
       final camStatus = await Permission.camera.request();
 
-      final response = await _apiClient.dio.post<dynamic>(
+      final response = await apiClient.dio.post<dynamic>(
         '/boards/$boardId/livekit/token',
         data: {'displayName': displayName},
       );

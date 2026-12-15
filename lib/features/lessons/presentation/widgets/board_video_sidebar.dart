@@ -27,7 +27,7 @@ class BoardVideoSidebar extends StatefulWidget {
 
 class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
   bool? _expandedOverride;
-  Offset _pipOffset = const Offset(16, 16);
+  Offset _pipOffset = const Offset(16, 68);
 
   @override
   void initState() {
