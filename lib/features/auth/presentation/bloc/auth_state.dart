@@ -1,5 +1,14 @@
 part of 'auth_bloc.dart';
 
+enum AuthLoadingSource {
+  sessionRestore,
+  credentials,
+  google,
+  register,
+  verifyDevice,
+  logout,
+}
+
 @immutable
 sealed class AuthState {
   const AuthState();
@@ -8,7 +17,9 @@ sealed class AuthState {
 final class AuthInitial extends AuthState {}
 
 final class AuthLoading extends AuthState {
-  const AuthLoading();
+  const AuthLoading({this.source = AuthLoadingSource.sessionRestore});
+
+  final AuthLoadingSource source;
 }
 
 final class Unauthenticated extends AuthState {
@@ -23,6 +34,16 @@ final class Authenticated extends AuthState {
 
 final class DeviceVerificationPending extends AuthState {
   const DeviceVerificationPending({required this.email, required this.message});
+  final String email;
+  final String message;
+}
+
+final class RegistrationVerificationPending extends AuthState {
+  const RegistrationVerificationPending({
+    required this.email,
+    required this.message,
+  });
+
   final String email;
   final String message;
 }

@@ -2,6 +2,7 @@ import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/registration_result.dart';
 import 'package:fpdart/fpdart.dart';
 
 abstract interface class AuthRepository {
@@ -25,5 +26,15 @@ abstract interface class AuthRepository {
 
   Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
     required String intent,
+  });
+
+  Future<Either<Failure, RegistrationResult>> registerEmail({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String timezone,
+    required String country,
+    required String role,
   });
 }

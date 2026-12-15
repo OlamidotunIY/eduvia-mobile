@@ -52,7 +52,12 @@ class _LoginPageState extends State<LoginPage> {
     return AuthLayout(
       child: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, state) {
-          final isLoading = state is AuthLoading;
+          final isAnyLoading = state is AuthLoading;
+          final isCredentialLoading =
+              state is AuthLoading &&
+              state.source == AuthLoadingSource.credentials;
+          final isGoogleLoading =
+              state is AuthLoading && state.source == AuthLoadingSource.google;
           final error = state is Unauthenticated ? state.message : null;
 
           return Form(
@@ -77,7 +82,7 @@ class _LoginPageState extends State<LoginPage> {
                   ],
                   textInputAction: TextInputAction.next,
                   validator: AuthValidators.email,
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
                 ),
                 const SizedBox(height: 20),
                 AuthField(
@@ -90,7 +95,7 @@ class _LoginPageState extends State<LoginPage> {
                   textInputAction: TextInputAction.done,
                   validator: AuthValidators.requiredPassword,
                   onFieldSubmitted: (_) => _submit(),
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
                 ),
                 const SizedBox(height: 12),
                 Align(
@@ -109,15 +114,15 @@ class _LoginPageState extends State<LoginPage> {
                 AuthButton(
                   label: 'Sign in',
                   loadingLabel: 'Signing in…',
-                  isLoading: isLoading,
-                  onPressed: _submit,
+                  isLoading: isCredentialLoading,
+                  onPressed: isAnyLoading ? null : _submit,
                 ),
                 const SizedBox(height: 20),
                 const AuthDivider(),
                 const SizedBox(height: 20),
                 AuthGoogleButton(
-                  isLoading: isLoading,
-                  onPressed: _handleGoogleSignIn,
+                  isLoading: isGoogleLoading,
+                  onPressed: isAnyLoading ? null : _handleGoogleSignIn,
                 ),
                 const SizedBox(height: 24),
                 AuthFooterLink(

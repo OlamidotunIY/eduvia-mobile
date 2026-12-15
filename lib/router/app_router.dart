@@ -197,6 +197,8 @@ class AppRouter {
             : null,
       DeviceVerificationPending() =>
         isOnDeviceVerification ? null : AuthPaths.deviceVerification,
+      RegistrationVerificationPending() =>
+        isOnPublicAuth ? null : AuthPaths.signUp,
       Unauthenticated() =>
         isOnPublicAuth
             ? null

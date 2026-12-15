@@ -6,6 +6,7 @@ import 'package:eduvia_mobile/features/auth/data/datasources/google_auth_data_so
 import 'package:eduvia_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/registration_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/repository/auth_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -116,6 +117,30 @@ class AuthRepositoryImpl implements AuthRepository {
       if (result case GoogleLoginSucceeded(:final session)) {
         await _local.saveSession(session);
       }
+      return right(result);
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, RegistrationResult>> registerEmail({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String timezone,
+    required String country,
+    required String role,
+  }) async {
+    try {
+      final result = await _remote.startEmailRegistration(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        password: password,
+        timezone: timezone,
+      );
       return right(result);
     } on ServerException catch (error) {
       return left(Failure(error.message));

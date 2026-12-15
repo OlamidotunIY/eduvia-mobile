@@ -16,6 +16,26 @@ final class LoginSubmitted extends AuthEvent {
   final String password;
 }
 
+final class RegisterSubmitted extends AuthEvent {
+  const RegisterSubmitted({
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.password,
+    required this.timezone,
+    required this.country,
+    required this.role,
+  });
+
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String password;
+  final String timezone;
+  final String country;
+  final String role;
+}
+
 final class DeviceOtpSubmitted extends AuthEvent {
   const DeviceOtpSubmitted({required this.email, required this.otp});
 

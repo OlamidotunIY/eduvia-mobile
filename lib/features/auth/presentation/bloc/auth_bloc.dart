@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/login.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/logout.dart';
+import 'package:eduvia_mobile/features/auth/domain/usecases/register_email.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/resend_otp.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/restore_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/sign_in_with_google.dart';
@@ -24,6 +25,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required VerifyDevice verifyDevice,
     required ResendOtp resendOtp,
     required Logout logout,
+    RegisterEmail? registerEmail,
     required SignInWithGoogle signInWithGoogle,
     required ProfileRepository profileRepository,
     required AppUserCubit appUserCubit,
@@ -33,6 +35,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     verifyDevice,
     resendOtp,
     logout,
+    registerEmail,
     signInWithGoogle,
     profileRepository,
     appUserCubit,
@@ -44,12 +47,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this._verifyDevice,
     this._resendOtp,
     this._logout,
+    this._registerEmail,
     this._signInWithGoogle,
     this._profileRepository,
     this._appUserCubit,
   ) : super(AuthInitial()) {
     on<AuthStarted>(_onStarted);
     on<LoginSubmitted>(_onLoginSubmitted);
+    on<RegisterSubmitted>(_onRegisterSubmitted);
     on<DeviceOtpSubmitted>(_onDeviceOtpSubmitted);
     on<DeviceOtpResendRequested>(_onDeviceOtpResendRequested);
     on<LogoutRequested>(_onLogoutRequested);
@@ -61,12 +66,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final VerifyDevice _verifyDevice;
   final ResendOtp _resendOtp;
   final Logout _logout;
+  final RegisterEmail? _registerEmail;
   final SignInWithGoogle _signInWithGoogle;
   final ProfileRepository _profileRepository;
   final AppUserCubit _appUserCubit;
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
-    emit(const AuthLoading());
+    emit(const AuthLoading(source: AuthLoadingSource.sessionRestore));
     final result = await _restoreSession(NoParams());
     await result.fold(
       (failure) async => emit(Unauthenticated(message: failure.message)),
@@ -84,7 +90,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     LoginSubmitted event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthLoading());
+    emit(const AuthLoading(source: AuthLoadingSource.credentials));
     final result = await _login(
       LoginParams(email: event.email, password: event.password),
     );
@@ -106,11 +112,44 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
   }
 
+  Future<void> _onRegisterSubmitted(
+    RegisterSubmitted event,
+    Emitter<AuthState> emit,
+  ) async {
+    final registerEmail = _registerEmail;
+    if (registerEmail == null) {
+      emit(const Unauthenticated(message: 'Registration is unavailable.'));
+      return;
+    }
+    emit(const AuthLoading(source: AuthLoadingSource.register));
+    final result = await registerEmail(
+      RegisterEmailParams(
+        firstName: event.firstName,
+        lastName: event.lastName,
+        email: event.email,
+        password: event.password,
+        timezone: event.timezone,
+        country: event.country,
+        role: event.role,
+      ),
+    );
+    result.fold(
+      (failure) => emit(Unauthenticated(message: failure.message)),
+      (_) => emit(
+        RegistrationVerificationPending(
+          email: event.email,
+          message:
+              'Check ${event.email} for your verification code to finish creating your account.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _onDeviceOtpSubmitted(
     DeviceOtpSubmitted event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthLoading());
+    emit(const AuthLoading(source: AuthLoadingSource.verifyDevice));
     final verification = await _verifyDevice(
       VerifyDeviceParams(email: event.email, otp: event.otp),
     );
@@ -149,7 +188,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     LogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthLoading());
+    emit(const AuthLoading(source: AuthLoadingSource.logout));
     await _logout(NoParams());
     _appUserCubit.clear();
     emit(const Unauthenticated());
@@ -159,7 +198,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     GoogleSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthLoading());
+    emit(const AuthLoading(source: AuthLoadingSource.google));
     final result = await _signInWithGoogle(event.intent);
     await result.fold(
       (failure) async => emit(Unauthenticated(message: failure.message)),

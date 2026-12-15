@@ -4,6 +4,7 @@ import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/network/api_exception_mapper.dart';
 import 'package:eduvia_mobile/features/auth/data/models/auth_session_model.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/registration_result.dart';
 
 class AuthRemoteDataSource {
   const AuthRemoteDataSource(this._client);
@@ -136,6 +137,41 @@ class AuthRemoteDataSource {
       rethrow;
     } on FormatException catch (error) {
       throw ServerException(error.message);
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<RegistrationResult> startEmailRegistration({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String timezone,
+  }) async {
+    try {
+      final response = await _client.dio.post<Map<String, dynamic>>(
+        '/auth/register/email',
+        data: {
+          'firstName': firstName,
+          'lastName': lastName,
+          'email': email,
+          'password': password,
+          'timezone': timezone,
+        },
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ServerException('Empty response received from server.');
+      }
+      return RegistrationResult(
+        registrationRequestId:
+            data['registrationRequestId'] as String? ?? '',
+        registrationContinuation:
+            data['registrationContinuation'] as String? ?? '',
+      );
+    } on ServerException {
+      rethrow;
     } on DioException catch (error) {
       throw mapDioException(error);
     }

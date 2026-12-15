@@ -2,6 +2,7 @@
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/validators/auth_validators.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_button.dart';
+import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_country_field.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_divider.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_error_banner.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_field.dart';
@@ -9,12 +10,14 @@ import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_footer_lin
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_form_header.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_google_button.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_role_selector.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-/// Sign-up form. Submission is not connected to the registration API yet.
+/// Sign-up page matching `eduvia-web`'s registration fields (name, email,
+/// password, country/region, and Teacher/Parent role) and `/auth/register/email`.
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
 
@@ -28,6 +31,8 @@ class _SignUpPageState extends State<SignUpPage> {
   final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  String _selectedCountry = 'NG';
+  String _selectedRole = 'teacher';
 
   @override
   void dispose() {
@@ -40,7 +45,17 @@ class _SignUpPageState extends State<SignUpPage> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    showSnackBar(context, 'Account creation will be connected soon.');
+    context.read<AuthBloc>().add(
+      RegisterSubmitted(
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        timezone: DateTime.now().timeZoneName,
+        country: _selectedCountry,
+        role: _selectedRole,
+      ),
+    );
   }
 
   void _handleGoogleSignIn() {
@@ -50,9 +65,18 @@ class _SignUpPageState extends State<SignUpPage> {
   @override
   Widget build(BuildContext context) {
     return AuthLayout(
-      child: BlocBuilder<AuthBloc, AuthState>(
+      child: BlocConsumer<AuthBloc, AuthState>(
+        listener: (context, state) {
+          if (state is RegistrationVerificationPending) {
+            showSnackBar(context, state.message);
+          }
+        },
         builder: (context, state) {
-          final isLoading = state is AuthLoading;
+          final isAnyLoading = state is AuthLoading;
+          final isRegisterLoading =
+              state is AuthLoading && state.source == AuthLoadingSource.register;
+          final isGoogleLoading =
+              state is AuthLoading && state.source == AuthLoadingSource.google;
           final error = state is Unauthenticated ? state.message : null;
 
           return Form(
@@ -64,7 +88,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   eyebrow: 'Get started',
                   title: 'Create your Eduvia account',
                   description:
-                      'Start with your details. You will choose your role after registration.',
+                      'Enter your details, country, and role to get started.',
                 ),
                 AuthField(
                   label: 'First name',
@@ -75,7 +99,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   textInputAction: TextInputAction.next,
                   validator:
                       AuthValidators.requiredText('Enter your first name.'),
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
                 ),
                 const SizedBox(height: 20),
                 AuthField(
@@ -87,7 +111,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   textInputAction: TextInputAction.next,
                   validator:
                       AuthValidators.requiredText('Enter your last name.'),
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
                 ),
                 const SizedBox(height: 20),
                 AuthField(
@@ -99,7 +123,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,
                   validator: AuthValidators.email,
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
                 ),
                 const SizedBox(height: 20),
                 AuthField(
@@ -112,7 +136,19 @@ class _SignUpPageState extends State<SignUpPage> {
                   textInputAction: TextInputAction.done,
                   validator: AuthValidators.newPassword,
                   onFieldSubmitted: (_) => _submit(),
-                  enabled: !isLoading,
+                  enabled: !isAnyLoading,
+                ),
+                const SizedBox(height: 20),
+                AuthCountryField(
+                  selectedCode: _selectedCountry,
+                  enabled: !isAnyLoading,
+                  onChanged: (code) => setState(() => _selectedCountry = code),
+                ),
+                const SizedBox(height: 20),
+                AuthRoleSelector(
+                  selectedRole: _selectedRole,
+                  enabled: !isAnyLoading,
+                  onChanged: (role) => setState(() => _selectedRole = role),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 20),
@@ -121,16 +157,17 @@ class _SignUpPageState extends State<SignUpPage> {
                 const SizedBox(height: 24),
                 AuthButton(
                   label: 'Create account',
-                  isLoading: isLoading,
-                  onPressed: _submit,
+                  loadingLabel: 'Creating account…',
+                  isLoading: isRegisterLoading,
+                  onPressed: isAnyLoading ? null : _submit,
                 ),
                 const SizedBox(height: 20),
                 const AuthDivider(),
                 const SizedBox(height: 20),
                 AuthGoogleButton(
                   label: 'Sign up with Google',
-                  isLoading: isLoading,
-                  onPressed: _handleGoogleSignIn,
+                  isLoading: isGoogleLoading,
+                  onPressed: isAnyLoading ? null : _handleGoogleSignIn,
                 ),
                 const SizedBox(height: 24),
                 AuthFooterLink(

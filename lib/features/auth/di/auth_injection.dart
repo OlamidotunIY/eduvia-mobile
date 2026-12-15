@@ -7,6 +7,7 @@ import 'package:eduvia_mobile/features/auth/data/repository/auth_repository_impl
 import 'package:eduvia_mobile/features/auth/domain/repository/auth_repository.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/login.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/logout.dart';
+import 'package:eduvia_mobile/features/auth/domain/usecases/register_email.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/resend_otp.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/restore_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/sign_in_with_google.dart';
@@ -27,6 +28,7 @@ void setupAuthDependencies() {
     ..registerLazySingleton(() => ResendOtp(sl()))
     ..registerLazySingleton(() => RestoreSession(sl()))
     ..registerLazySingleton(() => Logout(sl()))
+    ..registerLazySingleton(() => RegisterEmail(sl()))
     ..registerLazySingleton(() => SignInWithGoogle(sl()))
     ..registerFactory(
       () => AuthBloc(
@@ -35,6 +37,7 @@ void setupAuthDependencies() {
         verifyDevice: sl(),
         resendOtp: sl(),
         logout: sl(),
+        registerEmail: sl(),
         signInWithGoogle: sl(),
         profileRepository: sl<ProfileRepository>(),
         appUserCubit: sl<AppUserCubit>(),
