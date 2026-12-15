@@ -1,26 +1,31 @@
-﻿import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/device_verification_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/sign_up_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classroom_detail_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classrooms_page.dart';
+import 'package:eduvia_mobile/features/command_center/presentation/pages/command_center_page.dart';
 import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/pages/calendar_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_page.dart';
+import 'package:eduvia_mobile/features/messages/presentation/pages/messages_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
 import 'package:eduvia_mobile/router/auth_refresh_notifier.dart';
-import 'package:eduvia_mobile/router/paths/assessments_paths.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
+import 'package:eduvia_mobile/router/paths/calendar_paths.dart';
 import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
+import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
-import 'package:eduvia_mobile/router/paths/progress_paths.dart';
 import 'package:eduvia_mobile/router/paths/splash_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouter {
@@ -67,7 +72,14 @@ class AppRouter {
                 GoRoute(
                   path: HomePaths.home,
                   name: 'home',
-                  builder: (_, _) => const HomePage(),
+                  builder: (context, _) {
+                    final userState = context.watch<AppUserCubit>().state;
+                    final isTeacherOrAdmin = userState is AppUserAuthenticated &&
+                        (userState.user.isTeacher || userState.user.isAdmin);
+                    return isTeacherOrAdmin
+                        ? const CommandCenterPage()
+                        : const HomePage();
+                  },
                 ),
               ],
             ),
@@ -94,12 +106,9 @@ class AppRouter {
               navigatorKey: _assessmentsNavigatorKey,
               routes: [
                 GoRoute(
-                  path: AssessmentsPaths.assessments,
-                  name: 'assessments',
-                  builder: (_, _) => const AppRoutePlaceholderPage(
-                    title: 'Assessments',
-                    kind: AppShellPlaceholderKind.assessments,
-                  ),
+                  path: MessagesPaths.messages,
+                  name: 'messages',
+                  builder: (_, _) => const MessagesPage(),
                 ),
               ],
             ),
@@ -107,12 +116,19 @@ class AppRouter {
               navigatorKey: _progressNavigatorKey,
               routes: [
                 GoRoute(
-                  path: ProgressPaths.progress,
-                  name: 'progress',
-                  builder: (_, _) => const AppRoutePlaceholderPage(
-                    title: 'Progress',
-                    kind: AppShellPlaceholderKind.progress,
-                  ),
+                  path: CalendarPaths.calendar,
+                  name: 'calendar',
+                  builder: (context, _) {
+                    final userState = context.watch<AppUserCubit>().state;
+                    final isParent = userState is AppUserAuthenticated &&
+                        userState.user.isParent;
+                    return isParent
+                        ? const AppRoutePlaceholderPage(
+                            title: 'Reports & Progress',
+                            kind: AppShellPlaceholderKind.progress,
+                          )
+                        : const CalendarPage();
+                  },
                 ),
               ],
             ),

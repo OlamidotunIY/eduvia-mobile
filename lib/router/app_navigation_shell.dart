@@ -26,6 +26,16 @@ class AppNavigationShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   List<_ShellNavItem> _itemsForRole(UserRole role) {
+    final isTeacherOrAdmin =
+        role == UserRole.teacher || role == UserRole.admin;
+    final firstLabel = isTeacherOrAdmin ? 'Command' : 'Home';
+    final firstIcon = isTeacherOrAdmin
+        ? Icons.auto_awesome_outlined
+        : Icons.home_outlined;
+    final firstSelectedIcon = isTeacherOrAdmin
+        ? Icons.auto_awesome_rounded
+        : Icons.home_rounded;
+
     final secondLabel = switch (role) {
       UserRole.student => 'Learning',
       UserRole.parent => 'Children',
@@ -41,28 +51,35 @@ class AppNavigationShell extends StatelessWidget {
       UserRole.parent => Icons.family_restroom_rounded,
       _ => Icons.school_rounded,
     };
-    final thirdLabel = role == UserRole.parent ? 'Reports' : 'Assessments';
+
+    final fourthLabel = role == UserRole.parent ? 'Reports' : 'Calendar';
+    final fourthIcon = role == UserRole.parent
+        ? Icons.assessment_outlined
+        : Icons.calendar_month_outlined;
+    final fourthSelectedIcon = role == UserRole.parent
+        ? Icons.assessment_rounded
+        : Icons.calendar_month_rounded;
 
     return [
-      const _ShellNavItem(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home_rounded,
-        label: 'Home',
+      _ShellNavItem(
+        icon: firstIcon,
+        selectedIcon: firstSelectedIcon,
+        label: firstLabel,
       ),
       _ShellNavItem(
         icon: secondIcon,
         selectedIcon: secondSelectedIcon,
         label: secondLabel,
       ),
-      _ShellNavItem(
-        icon: Icons.assignment_outlined,
-        selectedIcon: Icons.assignment_rounded,
-        label: thirdLabel,
-      ),
       const _ShellNavItem(
-        icon: Icons.trending_up_rounded,
-        selectedIcon: Icons.insights_rounded,
-        label: 'Progress',
+        icon: Icons.chat_bubble_outline_rounded,
+        selectedIcon: Icons.chat_bubble_rounded,
+        label: 'Messages',
+      ),
+      _ShellNavItem(
+        icon: fourthIcon,
+        selectedIcon: fourthSelectedIcon,
+        label: fourthLabel,
       ),
       const _ShellNavItem(
         icon: Icons.grid_view_outlined,

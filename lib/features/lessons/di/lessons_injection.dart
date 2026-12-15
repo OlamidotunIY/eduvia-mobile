@@ -33,6 +33,7 @@ import 'package:eduvia_mobile/features/lessons/domain/usecases/switch_board_mode
 import 'package:eduvia_mobile/features/lessons/domain/usecases/update_board_section.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_cubit.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/bloc/calendar_bloc.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/lesson_detail_bloc.dart';
 
 void setupLessonsDependencies() {
@@ -87,6 +88,11 @@ void setupLessonsDependencies() {
     )
     ..registerFactory(
       () => BoardLiveKitCubit(sl<ApiClient>()),
+    )
+    ..registerFactory(
+      () => CalendarBloc(
+        listOrganizationLessons: sl<ListOrganizationLessons>(),
+      ),
     )
     ..registerFactory(
       () => BoardBloc(
