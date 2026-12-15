@@ -1,5 +1,7 @@
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
+import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
+import 'package:eduvia_mobile/features/lessons/data/datasources/board_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/lessons_remote_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/data/repository/lessons_repository_impl.dart';
 import 'package:eduvia_mobile/features/lessons/domain/repository/lessons_repository.dart';
@@ -30,6 +32,7 @@ import 'package:eduvia_mobile/features/lessons/domain/usecases/submit_board_resp
 import 'package:eduvia_mobile/features/lessons/domain/usecases/switch_board_mode.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/update_board_section.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_cubit.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/lesson_detail_bloc.dart';
 
 void setupLessonsDependencies() {
@@ -78,6 +81,12 @@ void setupLessonsDependencies() {
         markLessonNoShow: sl<MarkLessonNoShow>(),
         getBoardByLesson: sl<GetBoardByLesson>(),
       ),
+    )
+    ..registerFactory(
+      () => BoardRealtimeDataSource(sl<SecureStorageService>()),
+    )
+    ..registerFactory(
+      () => BoardLiveKitCubit(sl<ApiClient>()),
     )
     ..registerFactory(
       () => BoardBloc(

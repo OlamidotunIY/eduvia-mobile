@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
@@ -8,20 +9,27 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/features/lessons/data/datasources/board_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_cubit.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/controllers/board_orientation_guard.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_objects.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_classwork_panels.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_code_studio_placeholder.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_instrument_dock.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_plan_panel.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_video_sidebar.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/question_bank_sheet.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
+enum _BoardSurfaceView { board, split, code }
 
 /// Full-bleed interactive classroom whiteboard, notebook, plan & classwork
 /// workspace mirroring `eduvia-web/src/features/classroom/presentation/pages/lesson-board.page.tsx`.
@@ -44,19 +52,28 @@ class LessonBoardPage extends StatefulWidget {
 
 class _LessonBoardPageState extends State<LessonBoardPage> {
   BoardBloc? _bloc;
+  BoardLiveKitCubit? _liveKitCubit;
+  BoardRealtimeDataSource? _realtime;
   BoardCanvasController? _canvasController;
   final ScrollController _scrollController = ScrollController();
 
-  bool _isFullscreen = false;
+  final List<StreamSubscription<dynamic>> _rtSubs = [];
+  String? _connectedBoardId;
+  bool _isRealtimeConnected = false;
+
+  _BoardSurfaceView _surfaceView = _BoardSurfaceView.board;
   bool _isPlanOpen = false;
   bool _cardsCollapsed = false;
   ({BoardQuestion question, int index})? _responsesPanelTarget;
 
   @override
   void dispose() {
-    if (_isFullscreen) {
-      _restoreSystemOrientation();
+    for (final sub in _rtSubs) {
+      sub.cancel();
     }
+    _rtSubs.clear();
+    _realtime?.dispose();
+    _liveKitCubit?.close();
     _scrollController.dispose();
     _canvasController?.dispose();
     _bloc?.close();
@@ -64,6 +81,8 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
   }
 
   BoardBloc _ensureBloc(User? user) {
+    _liveKitCubit ??= sl<BoardLiveKitCubit>();
+    _realtime ??= sl<BoardRealtimeDataSource>();
     return _bloc ??= sl<BoardBloc>()
       ..add(
         BoardLoadRequested(
@@ -71,6 +90,43 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
           loadStudentResponses: user != null && !user.isTeacher && !user.isAdmin,
         ),
       );
+  }
+
+  void _ensureRealtimeConnected(LessonBoard board, BoardBloc bloc) {
+    if (_connectedBoardId == board.id) return;
+    _connectedBoardId = board.id;
+    final rt = _realtime;
+    if (rt == null) return;
+
+    for (final sub in _rtSubs) {
+      sub.cancel();
+    }
+    _rtSubs.clear();
+
+    _rtSubs.addAll([
+      rt.connectionStream.listen((connected) {
+        if (mounted) setState(() => _isRealtimeConnected = connected);
+      }),
+      rt.remoteStrokeStream.listen((stroke) {
+        _canvasController?.applyRemoteStroke(stroke);
+      }),
+      rt.remoteCanvasReplaceStream.listen((strokes) {
+        _canvasController?.applyRemoteCanvasReplace(strokes);
+      }),
+      rt.remoteClearStream.listen((_) {
+        _canvasController?.applyRemoteClear();
+      }),
+      rt.remoteModeStream.listen((mode) {
+        bloc.add(
+          BoardLoadRequested(
+            lessonId: widget.lessonId,
+            loadStudentResponses: false,
+          ),
+        );
+      }),
+    ]);
+
+    unawaited(rt.connectAndJoin(boardId: board.id));
   }
 
   void _ensureCanvasController(
@@ -85,6 +141,15 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
     _canvasController = BoardCanvasController(
       initialState: board.canvasState ?? const BoardCanvasState(),
       initialIsDarkTheme: isDarkTheme,
+      onStrokeCommitted: (stroke) {
+        _realtime?.emitStroke(board.id, stroke);
+      },
+      onStrokesReplaced: (strokes) {
+        _realtime?.emitCanvasReplace(board.id, strokes);
+      },
+      onCanvasCleared: () {
+        _realtime?.emitClear(board.id);
+      },
       onPersist: (canvasState) {
         bloc.add(
           BoardCanvasSaved(boardId: board.id, canvasState: canvasState),
@@ -93,35 +158,11 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
     );
   }
 
-  Future<void> _toggleFullscreen(BuildContext context) async {
-    final next = !_isFullscreen;
-    final shortestSide = MediaQuery.sizeOf(context).shortestSide;
-    final isPhone = shortestSide < 600;
-
-    setState(() => _isFullscreen = next);
-    if (next) {
-      if (isPhone) {
-        await SystemChrome.setPreferredOrientations(const [
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]);
-      }
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    } else {
-      await _restoreSystemOrientation();
-    }
-  }
-
-  Future<void> _restoreSystemOrientation() async {
-    await SystemChrome.setPreferredOrientations(const []);
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  }
-
-  void _handleBack(BuildContext context) {
-    if (_isFullscreen) {
-      _restoreSystemOrientation();
-      _isFullscreen = false;
-    }
+  Future<void> _handleBack(BuildContext context) async {
+    await _liveKitCubit?.leaveRoom();
+    await _realtime?.disconnect();
+    await BoardOrientationGuard.restoreSystemDefaults();
+    if (!context.mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -302,11 +343,20 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
       return state is AppUserAuthenticated ? state.user : null;
     });
     final isTeacher = (user?.isTeacher ?? false) || (user?.isAdmin ?? false);
+    final displayName = user != null
+        ? '${user.firstName} ${user.lastName}'.trim().isNotEmpty
+            ? '${user.firstName} ${user.lastName}'.trim()
+            : user.email
+        : 'Participant';
     final bloc = _ensureBloc(user);
 
-    return BlocProvider.value(
-      value: bloc,
-      child: Scaffold(
+    return BoardOrientationGuard(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: bloc),
+          BlocProvider.value(value: _liveKitCubit!),
+        ],
+        child: Scaffold(
         body: BlocConsumer<BoardBloc, BoardState>(
           listener: (context, state) {
             if (state is BoardLoaded && state.feedbackMessage != null) {
@@ -342,6 +392,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
             final board = loaded.board;
             final isDark = Theme.of(context).brightness == Brightness.dark;
             _ensureCanvasController(board, bloc, isDark);
+            _ensureRealtimeConnected(board, bloc);
             final canvasCtrl = _canvasController!;
             final isReadOnly =
                 (!isTeacher && board.isLocked) ||
@@ -360,68 +411,93 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                 final hasSidePanel =
                     _isPlanOpen || _responsesPanelTarget != null;
 
-                final boardWorkspace = Stack(
-                  children: [
-                    BoardCanvasSurface(
-                      controller: canvasCtrl,
-                      isReadOnly: isReadOnly,
-                      scrollController: _scrollController,
-                      emptyHint: totalPinnedCount == 0
-                          ? Center(
-                              child: Text(
-                                'Whiteboard ready',
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: canvasCtrl.isDarkSurface
-                                          ? context.pallet.card.withValues(
-                                              alpha: 0.45,
-                                            )
-                                          : context.pallet.mutedForeground
-                                                .withValues(alpha: 0.55),
-                                    ),
-                              ),
-                            )
-                          : null,
-                      objectsOverlay: BoardCanvasObjectsLayer(
-                        questions: board.questions,
-                        sections: visibleSections,
-                        questionDetailsById: loaded.questionDetailsById,
-                        myResponsesByQuestionId: loaded.myResponsesByQuestionId,
-                        isTeacher: isTeacher,
-                        isReadOnly: isReadOnly,
-                        cardsCollapsed: _cardsCollapsed,
-                        onAnswerQuestion: (q, idx) => _openStudentAnswerSheet(
-                          context,
-                          loaded,
-                          q,
-                          idx,
-                          isReadOnly,
-                        ),
-                        onOpenResponses: (q, idx) =>
-                            _openTeacherResponses(context, loaded, q, idx),
-                        onRemoveQuestion: (q) => bloc.add(
-                          BoardQuestionRemoved(
-                            organizationId: board.orgId,
-                            lessonId: board.lessonId,
-                            boardId: board.id,
-                            boardQuestionId: q.id,
+                final canvasStage = BoardCanvasSurface(
+                  controller: canvasCtrl,
+                  isReadOnly: isReadOnly,
+                  scrollController: _scrollController,
+                  emptyHint: totalPinnedCount == 0
+                      ? Center(
+                          child: Text(
+                            'Whiteboard ready',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: canvasCtrl.isDarkSurface
+                                      ? context.pallet.card.withValues(
+                                          alpha: 0.45,
+                                        )
+                                      : context.pallet.mutedForeground
+                                            .withValues(alpha: 0.55),
+                                ),
                           ),
-                        ),
-                        onEditSection: (sec) => _openStickyNoteDialog(
-                          context,
-                          loaded,
-                          editing: sec,
-                        ),
-                        onRemoveSection: (sec) => bloc.add(
-                          BoardSectionRemoved(
-                            organizationId: board.orgId,
-                            lessonId: board.lessonId,
-                            boardId: board.id,
-                            sectionId: sec.id,
-                          ),
-                        ),
+                        )
+                      : null,
+                  objectsOverlay: BoardCanvasObjectsLayer(
+                    questions: board.questions,
+                    sections: visibleSections,
+                    questionDetailsById: loaded.questionDetailsById,
+                    myResponsesByQuestionId: loaded.myResponsesByQuestionId,
+                    isTeacher: isTeacher,
+                    isReadOnly: isReadOnly,
+                    cardsCollapsed: _cardsCollapsed,
+                    onAnswerQuestion: (q, idx) => _openStudentAnswerSheet(
+                      context,
+                      loaded,
+                      q,
+                      idx,
+                      isReadOnly,
+                    ),
+                    onOpenResponses: (q, idx) =>
+                        _openTeacherResponses(context, loaded, q, idx),
+                    onRemoveQuestion: (q) => bloc.add(
+                      BoardQuestionRemoved(
+                        organizationId: board.orgId,
+                        lessonId: board.lessonId,
+                        boardId: board.id,
+                        boardQuestionId: q.id,
                       ),
                     ),
+                    onEditSection: (sec) => _openStickyNoteDialog(
+                      context,
+                      loaded,
+                      editing: sec,
+                    ),
+                    onRemoveSection: (sec) => bloc.add(
+                      BoardSectionRemoved(
+                        organizationId: board.orgId,
+                        lessonId: board.lessonId,
+                        boardId: board.id,
+                        sectionId: sec.id,
+                      ),
+                    ),
+                  ),
+                );
+
+                final codeStudio = BoardCodeStudioPlaceholder(
+                  workspaceLabel: board.mode.label,
+                  onSwitchToBoard: () =>
+                      setState(() => _surfaceView = _BoardSurfaceView.board),
+                );
+
+                final mainSurface = switch (_surfaceView) {
+                  _BoardSurfaceView.board => canvasStage,
+                  _BoardSurfaceView.code => codeStudio,
+                  _BoardSurfaceView.split => isExpanded
+                      ? Row(
+                          children: [
+                            Expanded(child: canvasStage),
+                            Container(
+                              width: 1,
+                              color: context.pallet.border,
+                            ),
+                            Expanded(child: codeStudio),
+                          ],
+                        )
+                      : codeStudio,
+                };
+
+                final boardWorkspace = Stack(
+                  children: [
+                    Positioned.fill(child: mainSurface),
 
                     // Top Floating Header Bar (Top-Left Info + Top-Right Actions)
                     Positioned(
@@ -448,7 +524,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 board: board,
                                 isTeacher: isTeacher,
                                 isCompact: isCompact,
-                                isFullscreen: _isFullscreen,
+                                isFullscreen: true,
                                 isPlanOpen: _isPlanOpen,
                                 cardsCollapsed: _cardsCollapsed,
                                 totalPinnedCount: totalPinnedCount,
@@ -481,8 +557,91 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 onToggleCards: () => setState(
                                   () => _cardsCollapsed = !_cardsCollapsed,
                                 ),
-                                onToggleFullscreen: () =>
-                                    _toggleFullscreen(context),
+                                onToggleFullscreen: () {
+                                  setState(() {
+                                    _surfaceView = switch (_surfaceView) {
+                                      _BoardSurfaceView.board =>
+                                        isExpanded
+                                            ? _BoardSurfaceView.split
+                                            : _BoardSurfaceView.code,
+                                      _BoardSurfaceView.split =>
+                                        _BoardSurfaceView.code,
+                                      _BoardSurfaceView.code =>
+                                        _BoardSurfaceView.board,
+                                    };
+                                  });
+                                },
+                              ),
+                              if (context.isTabletDevice) ...[
+                                const SizedBox(width: 6),
+                                ListenableBuilder(
+                                  listenable: canvasCtrl,
+                                  builder: (context, _) => Tooltip(
+                                    message: canvasCtrl.stylusOnly
+                                        ? 'Stylus-only drawing ON (fingers pan)'
+                                        : 'Enable Stylus-only drawing',
+                                    child: Material(
+                                      color: canvasCtrl.stylusOnly
+                                          ? context.pallet.primary
+                                          : context.pallet.card
+                                              .withValues(alpha: 0.94),
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(999),
+                                        onTap: () => canvasCtrl.setStylusOnly(
+                                          !canvasCtrl.stylusOnly,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 8,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.stylus_note_rounded,
+                                                size: 15,
+                                                color: canvasCtrl.stylusOnly
+                                                    ? Colors.white
+                                                    : context.pallet.foreground,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Stylus',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: canvasCtrl.stylusOnly
+                                                      ? Colors.white
+                                                      : context
+                                                          .pallet.foreground,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: _isRealtimeConnected
+                                    ? 'Live sync connected'
+                                    : 'Connecting live sync…',
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  margin: const EdgeInsets.only(top: 12),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _isRealtimeConnected
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFF59E0B),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -578,6 +737,13 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                       ),
                     ],
 
+                    // On compact phones (< 840dp), float the collapsible LiveKit PiP inside the stage
+                    if (!isExpanded)
+                      BoardVideoSidebar(
+                        boardId: board.id,
+                        displayName: displayName,
+                      ),
+
                     // Modal side-drawer overlay on compact/medium screens.
                     if (!isExpanded && hasSidePanel)
                       Positioned.fill(
@@ -613,25 +779,30 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                   ],
                 );
 
-                // On expanded tablets (>= 840dp), dock the Plan or Responses
-                // side panel directly beside the canvas without blocking strokes!
-                if (isExpanded && hasSidePanel) {
+                // On expanded tablets (>= 840dp), dock the LiveKit video sidebar
+                // (and optional Plan/Responses side panel) beside the canvas!
+                if (isExpanded) {
                   return Row(
                     children: [
                       Expanded(child: boardWorkspace),
-                      Container(
-                        width: 380,
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(color: context.pallet.border),
+                      if (hasSidePanel)
+                        Container(
+                          width: 360,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(color: context.pallet.border),
+                            ),
+                          ),
+                          child: _buildSidePanelContent(
+                            context,
+                            loaded,
+                            bloc,
+                            isTeacher,
                           ),
                         ),
-                        child: _buildSidePanelContent(
-                          context,
-                          loaded,
-                          bloc,
-                          isTeacher,
-                        ),
+                      BoardVideoSidebar(
+                        boardId: board.id,
+                        displayName: displayName,
                       ),
                     ],
                   );
@@ -642,6 +813,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
             );
           },
         ),
+      ),
       ),
     );
   }

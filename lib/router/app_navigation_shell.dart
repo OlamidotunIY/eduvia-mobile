@@ -2,6 +2,7 @@
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/app_logo.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
+import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -81,24 +82,50 @@ class AppNavigationShell extends StatelessWidget {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final selectedIndex = navigationShell.currentIndex;
-    final isWide = MediaQuery.sizeOf(context).width >= 840;
+    final useRail = !context.isCompact; // >= 600dp (portrait & landscape tablets)
+    final isExtendedRail = context.screenWidth >= AppBreakpoints.largeTabletMin;
 
-    if (isWide) {
+    if (useRail) {
       return Scaffold(
         body: Row(
           children: [
             NavigationRail(
               selectedIndex: selectedIndex,
+              extended: isExtendedRail,
+              minWidth: 72,
+              minExtendedWidth: 210,
               onDestinationSelected: (index) => navigationShell.goBranch(
                 index,
                 initialLocation: index == selectedIndex,
               ),
               backgroundColor: pallet.card,
               indicatorColor: pallet.primary.withValues(alpha: 0.14),
-              labelType: NavigationRailLabelType.all,
-              leading: const Padding(
-                padding: EdgeInsets.fromLTRB(0, 12, 0, 18),
-                child: AppLogo(size: 32),
+              labelType: isExtendedRail
+                  ? NavigationRailLabelType.none
+                  : NavigationRailLabelType.all,
+              leading: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isExtendedRail ? 14 : 0,
+                  14,
+                  isExtendedRail ? 14 : 0,
+                  18,
+                ),
+                child: isExtendedRail
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AppLogo(size: 30),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Eduvia',
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: pallet.foreground,
+                            ),
+                          ),
+                        ],
+                      )
+                    : const AppLogo(size: 32),
               ),
               selectedIconTheme: IconThemeData(color: pallet.primary),
               unselectedIconTheme: IconThemeData(color: pallet.mutedForeground),

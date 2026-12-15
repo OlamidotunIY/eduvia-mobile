@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -47,6 +48,9 @@ class BoardCanvasController extends ChangeNotifier {
     required BoardCanvasState initialState,
     required bool initialIsDarkTheme,
     this.onPersist,
+    this.onStrokeCommitted,
+    this.onStrokesReplaced,
+    this.onCanvasCleared,
   }) : _surfaceStyle = _normalizeSurfaceStyle(initialState.surfaceStyle),
        _boardBgHex = initialState.boardBgColor,
        _notebookWidthMode = initialState.notebookWidthMode,
@@ -62,6 +66,9 @@ class BoardCanvasController extends ChangeNotifier {
   static const _uuid = Uuid();
 
   final void Function(BoardCanvasState state)? onPersist;
+  final void Function(BoardCanvasStroke stroke)? onStrokeCommitted;
+  final void Function(List<BoardCanvasStroke> strokes)? onStrokesReplaced;
+  final VoidCallback? onCanvasCleared;
 
   final Map<String, BoardToolSettings> _toolConfigs = {
     'pen': const BoardToolSettings(colorIndex: 0, widthLevel: 3),
@@ -88,8 +95,17 @@ class BoardCanvasController extends ChangeNotifier {
   final List<List<BoardCanvasStroke>> _redoStack = [];
   String? _selectedStrokeId;
   bool _isDarkTheme;
+  bool _stylusOnly = false;
   bool _hasPendingSave = false;
   Timer? _saveDebounce;
+
+  bool get stylusOnly => _stylusOnly;
+
+  void setStylusOnly(bool value) {
+    if (_stylusOnly == value) return;
+    _stylusOnly = value;
+    notifyListeners();
+  }
 
   BoardDockToolId get activeTool => _activeTool;
   BoardEraserMode get eraserMode => _eraserMode;
@@ -322,6 +338,7 @@ class BoardCanvasController extends ChangeNotifier {
     _pushUndoSnapshot();
     _strokes = [..._strokes, stroke];
     notifyListeners();
+    onStrokeCommitted?.call(stroke);
     _scheduleSave();
   }
 
@@ -329,7 +346,29 @@ class BoardCanvasController extends ChangeNotifier {
     _pushUndoSnapshot();
     _strokes = List<BoardCanvasStroke>.from(next);
     notifyListeners();
+    onStrokesReplaced?.call(_strokes);
     _scheduleSave();
+  }
+
+  /// Apply a remote real-time stroke without re-broadcasting or pushing local undo.
+  void applyRemoteStroke(BoardCanvasStroke stroke) {
+    if (stroke.id.isNotEmpty && _strokes.any((s) => s.id == stroke.id)) return;
+    _strokes = [..._strokes, stroke];
+    notifyListeners();
+  }
+
+  /// Apply a remote full-canvas stroke replacement (e.g. remote undo/erase).
+  void applyRemoteCanvasReplace(List<BoardCanvasStroke> next) {
+    _strokes = List<BoardCanvasStroke>.from(next);
+    notifyListeners();
+  }
+
+  /// Apply a remote clear-canvas event.
+  void applyRemoteClear() {
+    if (_strokes.isEmpty) return;
+    _strokes = const [];
+    _selectedStrokeId = null;
+    notifyListeners();
   }
 
   void updateStrokeInPlace(
@@ -366,6 +405,7 @@ class BoardCanvasController extends ChangeNotifier {
     _strokes = _undoStack.removeLast();
     _selectedStrokeId = null;
     notifyListeners();
+    onStrokesReplaced?.call(_strokes);
     _scheduleSave();
   }
 
@@ -375,6 +415,7 @@ class BoardCanvasController extends ChangeNotifier {
     _strokes = _redoStack.removeLast();
     _selectedStrokeId = null;
     notifyListeners();
+    onStrokesReplaced?.call(_strokes);
     _scheduleSave();
   }
 
@@ -384,6 +425,7 @@ class BoardCanvasController extends ChangeNotifier {
     _strokes = const [];
     _selectedStrokeId = null;
     notifyListeners();
+    onCanvasCleared?.call();
     persistNow();
   }
 
@@ -523,7 +565,13 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
     final ctrl = widget.controller;
     final ref = _toRef(event.localPosition, scale);
 
-    if (widget.isReadOnly || ctrl.activeTool == BoardDockToolId.pan) {
+    final isStylusBlocked = ctrl.stylusOnly &&
+        event.kind != PointerDeviceKind.stylus &&
+        event.kind != PointerDeviceKind.invertedStylus;
+
+    if (widget.isReadOnly ||
+        ctrl.activeTool == BoardDockToolId.pan ||
+        isStylusBlocked) {
       _lastPanGlobal = event.position;
       return;
     }
