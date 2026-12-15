@@ -1,10 +1,13 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_chat_bubble.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Active chat room section with header, message thread, and send composer.
+/// Active chat room section with unified [EduviaHeader], message thread, and
+/// carded composer matching Command Center.
 class MessagesChatRoomPane extends StatefulWidget {
   const MessagesChatRoomPane({
     super.key,
@@ -33,6 +36,16 @@ class MessagesChatRoomPane extends StatefulWidget {
 
 class _MessagesChatRoomPaneState extends State<MessagesChatRoomPane> {
   final _controller = TextEditingController();
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() {
+      final has = _controller.text.trim().isNotEmpty;
+      if (has != _hasText) setState(() => _hasText = has);
+    });
+  }
 
   @override
   void dispose() {
@@ -50,91 +63,117 @@ class _MessagesChatRoomPaneState extends State<MessagesChatRoomPane> {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final conv = widget.conversation;
+    final isGroup =
+        conv != null &&
+        (conv.type == 'group' || conv.type == 'classroom_group');
+
     return Column(
       children: [
-        // Room header
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            color: pallet.card,
-            border: Border(bottom: BorderSide(color: pallet.surfaceSubtle)),
-          ),
-          child: Row(
-            children: [
-              if (widget.showBackButton)
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: widget.onBack,
-                ),
-              Expanded(
-                child: Text(
-                  widget.conversation?.title ?? 'Conversation',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+        EduviaHeader(
+          title: conv?.title ?? 'Conversation',
+          subtitle: isGroup ? 'Classroom group' : 'Direct message',
+          showBackButton: widget.showBackButton,
+          onBackPressed: widget.onBack,
+          showBottomBorder: true,
         ),
 
         // Messages list
         Expanded(
           child: widget.isLoading && widget.messages.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : ListView.builder(
-                  padding: const EdgeInsets.all(14),
-                  itemCount: widget.messages.length,
-                  itemBuilder: (context, index) {
-                    final msg = widget.messages[index];
-                    return EduviaChatBubble(
-                      content: msg.content,
-                      isMine: msg.senderId == widget.currentUserId,
-                      senderName: msg.senderName,
-                      timestampText:
-                          DateFormat.jm().format(msg.createdAt.toLocal()),
-                      maxWidth: 320,
-                    );
-                  },
-                ),
+              : widget.messages.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No messages yet. Start the conversation below.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: pallet.mutedForeground),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                      itemCount: widget.messages.length,
+                      itemBuilder: (context, index) {
+                        final msg = widget.messages[index];
+                        return EduviaChatBubble(
+                          content: msg.content,
+                          isMine: msg.senderId == widget.currentUserId,
+                          senderName: msg.senderName,
+                          timestampText:
+                              DateFormat.jm().format(msg.createdAt.toLocal()),
+                          maxWidth: 320,
+                        );
+                      },
+                    ),
         ),
 
-        // Message composer
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          decoration: BoxDecoration(
-            color: pallet.card,
-            border: Border(top: BorderSide(color: pallet.surfaceSubtle)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    hintText: 'Write a message...',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: pallet.surfaceSubtle),
+        // Carded message composer
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+              decoration: BoxDecoration(
+                color: pallet.card,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: pallet.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _submit(),
+                      decoration: const InputDecoration(
+                        hintText: 'Write a message…',
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: IconButton.filled(
+                      padding: EdgeInsets.zero,
+                      style: IconButton.styleFrom(
+                        backgroundColor: _hasText && !widget.isSending
+                            ? pallet.primary
+                            : pallet.muted,
+                        foregroundColor: _hasText && !widget.isSending
+                            ? pallet.primaryForeground
+                            : pallet.mutedForeground,
+                      ),
+                      onPressed:
+                          (_hasText && !widget.isSending) ? _submit : null,
+                      icon: widget.isSending
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: pallet.primaryForeground,
+                              ),
+                            )
+                          : const Icon(Icons.arrow_upward_rounded, size: 18),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: widget.isSending ? null : _submit,
-                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-              ),
-            ],
+            ),
           ),
         ),
       ],

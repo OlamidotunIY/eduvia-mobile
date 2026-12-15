@@ -1,13 +1,14 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_chat_bubble.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_banner.dart';
-import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/bloc/command_center_bloc.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/widgets/command_center_composer.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/widgets/command_center_empty_state.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/widgets/command_center_proposal_card.dart';
 import 'package:flutter/material.dart';
 
-/// Main chat workspace section of the Command Center page.
+/// Main chat workspace section of the Command Center page using the unified
+/// [EduviaHeader], welcome state, message stream, and floating carded composer.
 class CommandCenterChatWorkspace extends StatelessWidget {
   const CommandCenterChatWorkspace({
     super.key,
@@ -40,51 +41,40 @@ class CommandCenterChatWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pallet = context.pallet;
+    final activeTitle = state.threads
+        .where((t) => t.id == state.activeThreadId)
+        .map((t) => t.title)
+        .firstOrNull;
+
     return Column(
       children: [
-        // Workspace header bar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: pallet.card,
-            border: Border(bottom: BorderSide(color: pallet.surfaceSubtle)),
-          ),
-          child: Row(
-            children: [
-              if (!isExpanded)
-                IconButton(
+        EduviaHeader(
+          title: activeTitle ?? 'Command Center',
+          subtitle: activeTitle != null ? 'Command Center' : 'Eduvia AI',
+          showBottomBorder: true,
+          leadingAction: isExpanded
+              ? null
+              : EduviaHeaderIconAction(
+                  icon: Icons.menu_rounded,
                   tooltip: 'Conversation history',
-                  icon: const Icon(Icons.menu_rounded),
                   onPressed: onOpenDrawer,
                 ),
-              Icon(Icons.auto_awesome_rounded, size: 18, color: pallet.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Command Center',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ),
-              IconButton(
-                tooltip: 'New conversation',
-                icon: const Icon(Icons.edit_square, size: 20),
-                onPressed: onNewChat,
-              ),
-            ],
-          ),
+          actions: [
+            EduviaHeaderIconAction(
+              icon: Icons.edit_square,
+              tooltip: 'New conversation',
+              onPressed: onNewChat,
+            ),
+          ],
         ),
 
         if (state.errorMessage != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: EduviaErrorBanner(message: state.errorMessage!),
           ),
 
-        // Conversation message stream or quick-prompt empty state
+        // Conversation message stream or quick-prompt welcome state
         Expanded(
           child: state.isLoadingDetail
               ? const Center(child: CircularProgressIndicator())
@@ -95,7 +85,7 @@ class CommandCenterChatWorkspace extends StatelessWidget {
                     )
                   : ListView(
                       controller: scrollController,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                       children: [
                         for (final msg in state.messages)
                           EduviaChatBubble(
@@ -118,14 +108,15 @@ class CommandCenterChatWorkspace extends StatelessWidget {
                         for (final proposal in state.pendingProposals)
                           CommandCenterProposalCard(
                             proposal: proposal,
-                            onApprove: () => onDecideProposal(proposal.id, true),
+                            onApprove: () =>
+                                onDecideProposal(proposal.id, true),
                             onDeny: () => onDecideProposal(proposal.id, false),
                           ),
                       ],
                     ),
         ),
 
-        // Bottom prompt composer
+        // Floating carded prompt composer
         CommandCenterComposer(
           controller: promptController,
           effort: state.effort,

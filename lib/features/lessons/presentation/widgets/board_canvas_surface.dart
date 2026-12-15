@@ -169,6 +169,8 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
       case BoardDockToolId.arrow:
       case BoardDockToolId.rect:
       case BoardDockToolId.ellipse:
+      case BoardDockToolId.triangle:
+      case BoardDockToolId.rightTriangle:
         ctrl.selectStroke(null);
         final key = ctrl.strokeToolKeyFor(ctrl.activeTool);
         final settings = ctrl.settingsFor(key);
@@ -177,6 +179,8 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
           BoardDockToolId.arrow => BoardStrokeKind.arrow,
           BoardDockToolId.rect => BoardStrokeKind.rect,
           BoardDockToolId.ellipse => BoardStrokeKind.ellipse,
+          BoardDockToolId.triangle => BoardStrokeKind.triangle,
+          BoardDockToolId.rightTriangle => BoardStrokeKind.rightTriangle,
           _ => BoardStrokeKind.freehand,
         };
         final penStyle = switch (ctrl.activeTool) {
@@ -202,7 +206,9 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
             penStyle: penStyle,
             fill:
                 (kind == BoardStrokeKind.rect ||
-                    kind == BoardStrokeKind.ellipse) &&
+                    kind == BoardStrokeKind.ellipse ||
+                    kind == BoardStrokeKind.triangle ||
+                    kind == BoardStrokeKind.rightTriangle) &&
                 settings.filled,
           );
         });

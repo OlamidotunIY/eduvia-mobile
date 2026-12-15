@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Open, canvas-blended top header for tab screens and pushed detail pages.
 ///
@@ -13,6 +14,7 @@ class EduviaHeader extends StatelessWidget {
     this.subtitle,
     this.eyebrow,
     this.leading,
+    this.leadingAction,
     this.actions = const [],
     this.bottom,
     this.showBackButton = false,
@@ -25,6 +27,7 @@ class EduviaHeader extends StatelessWidget {
   final String? subtitle;
   final String? eyebrow;
   final Widget? leading;
+  final Widget? leadingAction;
   final List<Widget> actions;
   final Widget? bottom;
   final bool showBackButton;
@@ -37,42 +40,61 @@ class EduviaHeader extends StatelessWidget {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final hasHeaderBorder = showBottomBorder && bottom == null;
+    final bgColor = backgroundColor ?? pallet.background;
+    final bgBrightness = ThemeData.estimateBrightnessForColor(bgColor);
+    final overlayStyle = (bgBrightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: bgBrightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: bgBrightness,
+        );
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: backgroundColor ?? pallet.card,
-        border: hasHeaderBorder
-            ? Border(
-                bottom: BorderSide(color: pallet.border.withValues(alpha: 0.55)),
-              )
-            : null,
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                showBackButton ? 12 : 20,
-                14,
-                18,
-                bottom == null ? 10 : 8,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (showBackButton) ...[
-                    EduviaHeaderIconAction(
-                      icon: Icons.arrow_back_rounded,
-                      tooltip: 'Back',
-                      onPressed:
-                          onBackPressed ??
-                          () => Navigator.of(context).maybePop(),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          border: hasHeaderBorder
+              ? Border(
+                  bottom: BorderSide(
+                    color: pallet.border.withValues(alpha: 0.55),
+                  ),
+                )
+              : null,
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  (showBackButton || leadingAction != null) ? 12 : 20,
+                  12,
+                  16,
+                  bottom == null ? 10 : 8,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (showBackButton) ...[
+                      EduviaHeaderIconAction(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: 'Back',
+                        onPressed:
+                            onBackPressed ??
+                            () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: 12),
+                    ] else if (leadingAction != null) ...[
+                      leadingAction!,
+                      const SizedBox(width: 10),
+                    ],
                   Expanded(
                     child:
                         leading ??
@@ -134,6 +156,7 @@ class EduviaHeader extends StatelessWidget {
             ?bottom,
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,10 +1,13 @@
+import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
 import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Searchable inbox conversation list pane for the Messages feature.
+/// Searchable inbox conversation list pane using the unified [EduviaHeader].
 class MessagesConversationListPane extends StatelessWidget {
   const MessagesConversationListPane({
     super.key,
@@ -28,18 +31,19 @@ class MessagesConversationListPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-          child: Text(
-            'Messages',
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: pallet.foreground,
+        EduviaHeader(
+          title: 'Messages',
+          subtitle: 'Classrooms & direct chats',
+          actions: [
+            EduviaHeaderIconAction(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh conversations',
+              onPressed: onRefresh,
             ),
-          ),
+          ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: TextField(
             onChanged: onSearch,
             decoration: InputDecoration(
@@ -49,12 +53,12 @@ class MessagesConversationListPane extends StatelessWidget {
               filled: true,
               fillColor: pallet.card,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: pallet.surfaceSubtle),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                borderSide: BorderSide(color: pallet.border),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: pallet.surfaceSubtle),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                borderSide: BorderSide(color: pallet.border),
               ),
             ),
           ),
@@ -98,92 +102,122 @@ class MessagesConversationListPane extends StatelessWidget {
                   : RefreshIndicator(
                       onRefresh: () async => onRefresh(),
                       child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                         itemCount: list.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 1,
-                          indent: 68,
-                          color: pallet.surfaceSubtle,
-                        ),
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
                         itemBuilder: (context, index) {
-                          final conv = list[index];
-                          final isSelected =
-                              conv.id == state.selectedConversationId;
-                          return ListTile(
-                            selected: isSelected,
-                            selectedTileColor: pallet.primary.withValues(
-                              alpha: 0.08,
-                            ),
-                            onTap: () => onSelect(conv),
-                            leading: CircleAvatar(
-                              backgroundColor: pallet.primary.withValues(
-                                alpha: 0.14,
+                          final c = list[index];
+                          final selected = c.id == state.selectedConversationId;
+                          final isGroup =
+                              c.type == 'group' || c.type == 'classroom_group';
+
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            onTap: () => onSelect(c),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 11,
                               ),
-                              child: Text(
-                                conv.title.isNotEmpty
-                                    ? conv.title[0].toUpperCase()
-                                    : 'C',
-                                style: TextStyle(
-                                  color: pallet.primary,
-                                  fontWeight: FontWeight.w700,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? pallet.primary.withValues(alpha: 0.08)
+                                    : pallet.card,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg,
+                                ),
+                                border: Border.all(
+                                  color: selected
+                                      ? pallet.primary.withValues(alpha: 0.35)
+                                      : pallet.border.withValues(alpha: 0.65),
                                 ),
                               ),
-                            ),
-                            title: Text(
-                              conv.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                            subtitle: conv.lastMessagePreview != null
-                                ? Text(
-                                    conv.lastMessagePreview!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: pallet.mutedForeground,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: isGroup
+                                          ? pallet.primary
+                                              .withValues(alpha: 0.12)
+                                          : pallet.muted,
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                  )
-                                : null,
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                if (conv.lastMessageAt != null)
-                                  Text(
-                                    DateFormat.jm().format(
-                                      conv.lastMessageAt!.toLocal(),
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: pallet.mutedForeground,
+                                    child: Icon(
+                                      isGroup
+                                          ? Icons.groups_rounded
+                                          : Icons.person_outline_rounded,
+                                      size: 20,
+                                      color: isGroup
+                                          ? pallet.primary
+                                          : pallet.mutedForeground,
                                     ),
                                   ),
-                                if (conv.unreadCount > 0) ...[
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: pallet.primary,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '${conv.unreadCount}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                c.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: textTheme.titleSmall
+                                                    ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            if (c.lastMessageAt != null)
+                                              Text(
+                                                DateFormat.jm().format(
+                                                  c.lastMessageAt!.toLocal(),
+                                                ),
+                                                style: textTheme.labelSmall
+                                                    ?.copyWith(
+                                                  color: pallet.mutedForeground,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                c.lastMessagePreview ??
+                                                    (isGroup
+                                                        ? 'Classroom group chat'
+                                                        : 'Direct conversation'),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: textTheme.bodySmall
+                                                    ?.copyWith(
+                                                  color: pallet.mutedForeground,
+                                                ),
+                                              ),
+                                            ),
+                                            if (c.unreadCount > 0) ...[
+                                              const SizedBox(width: 8),
+                                              EduviaBadge(
+                                                label: '${c.unreadCount}',
+                                                variant:
+                                                    EduviaBadgeVariant.primary,
+                                                compact: true,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
                           );
                         },

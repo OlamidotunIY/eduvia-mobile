@@ -393,6 +393,30 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                           scrollController: _scrollController,
                           isReadOnly: isReadOnly,
                           maxWidth: maxW,
+                          isTeacher: isTeacher,
+                          questionCount: board.questions.length,
+                          isCodeOrSplit: _surfaceView != _BoardSurfaceView.board,
+                          onAttachQuestion: () =>
+                              BoardModals.openAttachQuestionSheet(
+                                context,
+                                loaded,
+                              ),
+                          onAddStickyNote: () =>
+                              BoardModals.openStickyNoteDialog(context, loaded),
+                          onImportFromLesson: () => BoardModals.openImportSheet(
+                            context,
+                            loaded,
+                            widget.lesson,
+                          ),
+                          onCycleSurfaceView: () => setState(() {
+                            _surfaceView = switch (_surfaceView) {
+                              _BoardSurfaceView.board => isExpanded
+                                  ? _BoardSurfaceView.split
+                                  : _BoardSurfaceView.code,
+                              _BoardSurfaceView.split => _BoardSurfaceView.code,
+                              _BoardSurfaceView.code => _BoardSurfaceView.board,
+                            };
+                          }),
                         ),
                       ),
                       if (!isExpanded)

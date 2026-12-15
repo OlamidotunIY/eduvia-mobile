@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_canvas_controller.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_smart_diagram_painter.dart';
 import 'package:flutter/material.dart';
 
 /// Ephemeral fading laser trail segment.
@@ -159,45 +160,152 @@ class BoardCanvasPainter extends CustomPainter {
 
     if (stroke.kind == BoardStrokeKind.line && pts.length >= 2) {
       canvas.drawLine(pts.first, pts.last, paint);
-    } else if (stroke.kind == BoardStrokeKind.arrow && pts.length >= 2) {
+    } else if (stroke.kind == BoardStrokeKind.dashedLine && pts.length >= 2) {
+      _drawDashedLine(canvas, pts.first, pts.last, paint);
+    } else if ((stroke.kind == BoardStrokeKind.arrow ||
+            stroke.kind == BoardStrokeKind.doubleArrow) &&
+        pts.length >= 2) {
       final start = pts.first;
       final end = pts.last;
       canvas.drawLine(start, end, paint);
-      final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
-      final headLen = math.max(12.0, scaledWidth * 3.6);
-      const spread = 0.45;
-      final p1 = Offset(
-        end.dx - headLen * math.cos(angle - spread),
-        end.dy - headLen * math.sin(angle - spread),
-      );
-      final p2 = Offset(
-        end.dx - headLen * math.cos(angle + spread),
-        end.dy - headLen * math.sin(angle + spread),
-      );
-      canvas.drawLine(end, p1, paint);
-      canvas.drawLine(end, p2, paint);
+      _drawArrowHead(canvas, start, end, scaledWidth, paint);
+      if (stroke.kind == BoardStrokeKind.doubleArrow) {
+        _drawArrowHead(canvas, end, start, scaledWidth, paint);
+      }
     } else if (stroke.kind == BoardStrokeKind.rect && pts.length >= 2) {
       final rect = Rect.fromPoints(pts.first, pts.last);
       if (stroke.fill) {
         canvas.drawRect(
           rect,
           Paint()
-            ..color = color.withValues(alpha: 0.22)
+            ..color = color.withValues(alpha: 0.16)
             ..style = PaintingStyle.fill,
         );
       }
       canvas.drawRect(rect, paint..style = PaintingStyle.stroke);
+    } else if (stroke.kind == BoardStrokeKind.roundedRect && pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      final r = math.min(18.0, math.min(rect.width, rect.height) * 0.22);
+      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(r));
+      if (stroke.fill) {
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.16)
+            ..style = PaintingStyle.fill,
+        );
+      }
+      canvas.drawRRect(rrect, paint..style = PaintingStyle.stroke);
     } else if (stroke.kind == BoardStrokeKind.ellipse && pts.length >= 2) {
       final rect = Rect.fromPoints(pts.first, pts.last);
       if (stroke.fill) {
         canvas.drawOval(
           rect,
           Paint()
-            ..color = color.withValues(alpha: 0.22)
+            ..color = color.withValues(alpha: 0.16)
             ..style = PaintingStyle.fill,
         );
       }
       canvas.drawOval(rect, paint..style = PaintingStyle.stroke);
+    } else if ((stroke.kind == BoardStrokeKind.triangle ||
+            stroke.kind == BoardStrokeKind.rightTriangle) &&
+        pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      final verts = stroke.kind == BoardStrokeKind.rightTriangle
+          ? [
+              Offset(rect.left, rect.top),
+              Offset(rect.left, rect.bottom),
+              Offset(rect.right, rect.bottom),
+            ]
+          : [
+              Offset(rect.center.dx, rect.top),
+              Offset(rect.right, rect.bottom),
+              Offset(rect.left, rect.bottom),
+            ];
+      final path = Path()
+        ..moveTo(verts[0].dx, verts[0].dy)
+        ..lineTo(verts[1].dx, verts[1].dy)
+        ..lineTo(verts[2].dx, verts[2].dy)
+        ..close();
+      if (stroke.fill) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = color.withValues(alpha: 0.16)
+            ..style = PaintingStyle.fill,
+        );
+      }
+      canvas.drawPath(path, paint..style = PaintingStyle.stroke);
+      if (stroke.kind == BoardStrokeKind.rightTriangle) {
+        BoardSmartDiagramPainter.renderRightTriangleAnnotations(
+          canvas,
+          verts,
+          stroke.diagramMeta ??
+              BoardDiagramMeta(
+                diagramType: 'rightTriangle',
+                contextId: stroke.id,
+              ),
+          color,
+          scaledWidth,
+          scale,
+        );
+      }
+    } else if ((stroke.kind == BoardStrokeKind.diamond ||
+            stroke.kind == BoardStrokeKind.pentagon ||
+            stroke.kind == BoardStrokeKind.hexagon ||
+            stroke.kind == BoardStrokeKind.star) &&
+        pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      final sides = switch (stroke.kind) {
+        BoardStrokeKind.diamond => 4,
+        BoardStrokeKind.pentagon => 5,
+        BoardStrokeKind.hexagon => 6,
+        _ => 10,
+      };
+      final path = Path();
+      final rx = rect.width / 2;
+      final ry = rect.height / 2;
+      final cx = rect.center.dx;
+      final cy = rect.center.dy;
+      for (var i = 0; i < sides; i++) {
+        final a = -math.pi / 2 + (i * math.pi * 2) / sides;
+        final factor =
+            stroke.kind == BoardStrokeKind.star && i.isOdd ? 0.44 : 1.0;
+        final x = cx + math.cos(a) * rx * factor;
+        final y = cy + math.sin(a) * ry * factor;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      path.close();
+      if (stroke.fill) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = color.withValues(alpha: 0.16)
+            ..style = PaintingStyle.fill,
+        );
+      }
+      canvas.drawPath(path, paint..style = PaintingStyle.stroke);
+    } else if (stroke.kind == BoardStrokeKind.symbol &&
+        (stroke.symbol ?? stroke.text ?? '').isNotEmpty) {
+      final sym = stroke.symbol ?? stroke.text ?? '';
+      final fontSize = math.max(18.0, scaledWidth * 5.0);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: sym,
+          style: TextStyle(
+            color: color,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w600,
+            fontFamily: 'serif',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, pts.first);
     } else if (stroke.penStyle == BoardPenStyle.fountain && pts.length >= 2) {
       // Variable velocity calligraphy width matching web fountain pen.
       for (var i = 1; i < pts.length; i++) {
@@ -244,6 +352,53 @@ class BoardCanvasPainter extends CustomPainter {
         canvas,
         Rect.fromLTRB(minX - 10, minY - 10, maxX + 10, maxY + 10),
       );
+    }
+  }
+
+  void _drawArrowHead(
+    Canvas canvas,
+    Offset from,
+    Offset to,
+    double scaledWidth,
+    Paint paint,
+  ) {
+    final angle = math.atan2(to.dy - from.dy, to.dx - from.dx);
+    final headLen = math.max(12.0, scaledWidth * 3.6);
+    const spread = 0.45;
+    canvas.drawLine(
+      to,
+      Offset(
+        to.dx - headLen * math.cos(angle - spread),
+        to.dy - headLen * math.sin(angle - spread),
+      ),
+      paint,
+    );
+    canvas.drawLine(
+      to,
+      Offset(
+        to.dx - headLen * math.cos(angle + spread),
+        to.dy - headLen * math.sin(angle + spread),
+      ),
+      paint,
+    );
+  }
+
+  void _drawDashedLine(
+    Canvas canvas,
+    Offset start,
+    Offset end,
+    Paint paint,
+  ) {
+    final total = (end - start).distance;
+    if (total <= 0) return;
+    final dir = (end - start) / total;
+    final dash = 8.0 * scale;
+    final gap = 6.0 * scale;
+    var d = 0.0;
+    while (d < total) {
+      final next = math.min(d + dash, total);
+      canvas.drawLine(start + dir * d, start + dir * next, paint);
+      d = next + gap;
     }
   }
 

@@ -96,6 +96,7 @@ class _ClassroomsViewState extends State<_ClassroomsView> {
         EduviaHeader(
           title: title,
           subtitle: subtitle,
+          showBottomBorder: true,
           actions: [
             EduviaBadge(
               label: roleLabel,

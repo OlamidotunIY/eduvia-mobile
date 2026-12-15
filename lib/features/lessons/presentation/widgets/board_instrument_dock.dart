@@ -91,7 +91,9 @@ class _BoardInstrumentDockState extends State<BoardInstrumentDock> {
       BoardDockToolId.line ||
       BoardDockToolId.arrow ||
       BoardDockToolId.rect ||
-      BoardDockToolId.ellipse => true,
+      BoardDockToolId.ellipse ||
+      BoardDockToolId.triangle ||
+      BoardDockToolId.rightTriangle => true,
       _ => false,
     };
   }
@@ -266,6 +268,25 @@ class _BoardInstrumentDockState extends State<BoardInstrumentDock> {
                         onTap: () => _onToolTap(BoardDockToolId.ellipse),
                         onLongPress: () =>
                             _onToolLongPress(BoardDockToolId.ellipse),
+                      ),
+                      BoardDockToolButton(
+                        icon: Icons.change_history_rounded,
+                        tooltip: 'Triangle',
+                        selected: ctrl.activeTool == BoardDockToolId.triangle,
+                        accentDot: shapeDot,
+                        onTap: () => _onToolTap(BoardDockToolId.triangle),
+                        onLongPress: () =>
+                            _onToolLongPress(BoardDockToolId.triangle),
+                      ),
+                      BoardDockToolButton(
+                        icon: Icons.signal_cellular_null_rounded,
+                        tooltip: 'Right-angled triangle (Trig)',
+                        selected:
+                            ctrl.activeTool == BoardDockToolId.rightTriangle,
+                        accentDot: shapeDot,
+                        onTap: () => _onToolTap(BoardDockToolId.rightTriangle),
+                        onLongPress: () =>
+                            _onToolLongPress(BoardDockToolId.rightTriangle),
                       ),
                       BoardDockToolButton(
                         icon: Icons.title_rounded,

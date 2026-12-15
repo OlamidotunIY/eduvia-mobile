@@ -24,10 +24,15 @@ class ChatConversation {
     final lastMsg = json['lastMessage'];
     String? preview;
     DateTime? lastAt;
-    if (lastMsg is Map) {
+    if (lastMsg is String) {
+      preview = lastMsg;
+    } else if (lastMsg is Map) {
       preview = lastMsg['content']?.toString();
       final rawAt = lastMsg['createdAt']?.toString();
       if (rawAt != null) lastAt = DateTime.tryParse(rawAt);
+    }
+    if (lastAt == null && json['lastMessageAt'] != null) {
+      lastAt = DateTime.tryParse(json['lastMessageAt'].toString());
     }
     if (lastAt == null && json['updatedAt'] != null) {
       lastAt = DateTime.tryParse(json['updatedAt'].toString());
@@ -40,10 +45,15 @@ class ChatConversation {
         .where((id) => id.isNotEmpty)
         .toList(growable: false);
 
+    final rawTitle = json['subject'] ?? json['title'] ?? json['name'];
+    final resolvedTitle = (rawTitle is String && rawTitle.trim().isNotEmpty)
+        ? rawTitle.trim()
+        : 'Conversation';
+
     return ChatConversation(
       id: json['id']?.toString() ?? '',
       type: json['type']?.toString() ?? 'direct',
-      title: (json['title'] ?? json['name'] ?? 'Conversation').toString(),
+      title: resolvedTitle,
       lastMessagePreview: preview ?? json['lastMessagePreview']?.toString(),
       lastMessageAt: lastAt,
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,

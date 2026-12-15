@@ -56,6 +56,7 @@ class LessonBoardModel extends LessonBoard {
                   ),
                 )
                 .toList(growable: false);
+            final rawMeta = s['diagramMeta'];
             return BoardCanvasStroke(
               id: s['id']?.toString() ?? '',
               points: points,
@@ -66,7 +67,11 @@ class LessonBoardModel extends LessonBoard {
               kind: BoardStrokeKind.fromString(s['kind']?.toString()),
               penStyle: BoardPenStyle.fromString(s['penStyle']?.toString()),
               text: s['text'] as String?,
+              symbol: s['symbol'] as String?,
               fill: s['fill'] == true,
+              diagramMeta: rawMeta is Map
+                  ? BoardDiagramMeta.fromJson(Map<String, dynamic>.from(rawMeta))
+                  : null,
             );
           })
           .where((s) => s.points.isNotEmpty)

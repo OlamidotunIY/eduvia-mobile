@@ -170,6 +170,8 @@ class BoardCanvasController extends ChangeNotifier {
       case BoardDockToolId.arrow:
       case BoardDockToolId.rect:
       case BoardDockToolId.ellipse:
+      case BoardDockToolId.triangle:
+      case BoardDockToolId.rightTriangle:
         return 'shape';
       case BoardDockToolId.pen:
       case BoardDockToolId.text:

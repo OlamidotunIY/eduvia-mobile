@@ -98,9 +98,19 @@ enum NotebookWidthMode {
 enum BoardStrokeKind {
   freehand('freehand'),
   line('line'),
+  dashedLine('dashedLine'),
   arrow('arrow'),
+  doubleArrow('doubleArrow'),
   rect('rect'),
+  roundedRect('roundedRect'),
   ellipse('ellipse'),
+  triangle('triangle'),
+  rightTriangle('rightTriangle'),
+  diamond('diamond'),
+  pentagon('pentagon'),
+  hexagon('hexagon'),
+  star('star'),
+  symbol('symbol'),
   text('text');
 
   const BoardStrokeKind(this.apiValue);
@@ -109,8 +119,9 @@ enum BoardStrokeKind {
 
   static BoardStrokeKind fromString(String? value) {
     if (value == null || value.isEmpty) return BoardStrokeKind.freehand;
+    final lower = value.toLowerCase();
     return BoardStrokeKind.values.firstWhere(
-      (kind) => kind.apiValue == value.toLowerCase(),
+      (kind) => kind.apiValue.toLowerCase() == lower,
       orElse: () => BoardStrokeKind.freehand,
     );
   }
@@ -149,6 +160,8 @@ enum BoardDockToolId {
   arrow,
   rect,
   ellipse,
+  triangle,
+  rightTriangle,
   text,
 }
 
@@ -168,6 +181,65 @@ class BoardCanvasPoint {
   };
 }
 
+class BoardDiagramMeta {
+  const BoardDiagramMeta({
+    required this.diagramType,
+    this.contextId,
+    this.rightAngleVertexIndex = 1,
+    this.angleSymbols = const ['θ', 'φ'],
+    this.variables = const {},
+    this.defaultUnit = 'cm',
+    this.showLabels = true,
+    this.showTrigRoles = true,
+  });
+
+  final String diagramType;
+  final String? contextId;
+  final int rightAngleVertexIndex;
+  final List<String> angleSymbols;
+  final Map<String, String> variables;
+  final String defaultUnit;
+  final bool showLabels;
+  final bool showTrigRoles;
+
+  factory BoardDiagramMeta.fromJson(Map<String, dynamic> json) {
+    final rawVars = json['variables'];
+    final vars = <String, String>{};
+    if (rawVars is Map) {
+      rawVars.forEach((k, v) {
+        if (k != null && v != null) vars[k.toString()] = v.toString();
+      });
+    }
+    final rawSyms = json['angleSymbols'];
+    final syms = rawSyms is List
+        ? rawSyms.map((e) => e.toString()).toList(growable: false)
+        : const ['θ', 'φ'];
+
+    return BoardDiagramMeta(
+      diagramType: json['diagramType']?.toString() ?? 'rightTriangle',
+      contextId: json['contextId']?.toString(),
+      rightAngleVertexIndex:
+          (json['rightAngleVertexIndex'] as num?)?.toInt() ?? 1,
+      angleSymbols: syms.length >= 2 ? syms : const ['θ', 'φ'],
+      variables: vars,
+      defaultUnit: json['defaultUnit']?.toString() ?? 'cm',
+      showLabels: json['showLabels'] != false,
+      showTrigRoles: json['showTrigRoles'] != false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'diagramType': diagramType,
+    if (contextId != null) 'contextId': contextId,
+    'rightAngleVertexIndex': rightAngleVertexIndex,
+    'angleSymbols': angleSymbols,
+    'variables': variables,
+    'defaultUnit': defaultUnit,
+    'showLabels': showLabels,
+    'showTrigRoles': showTrigRoles,
+  };
+}
+
 class BoardCanvasStroke {
   const BoardCanvasStroke({
     required this.id,
@@ -179,7 +251,9 @@ class BoardCanvasStroke {
     this.kind = BoardStrokeKind.freehand,
     this.penStyle = BoardPenStyle.ballpoint,
     this.text,
+    this.symbol,
     this.fill = false,
+    this.diagramMeta,
   });
 
   final String id;
@@ -191,7 +265,9 @@ class BoardCanvasStroke {
   final BoardStrokeKind kind;
   final BoardPenStyle penStyle;
   final String? text;
+  final String? symbol;
   final bool fill;
+  final BoardDiagramMeta? diagramMeta;
 
   BoardCanvasStroke copyWith({
     String? id,
@@ -203,7 +279,9 @@ class BoardCanvasStroke {
     BoardStrokeKind? kind,
     BoardPenStyle? penStyle,
     String? text,
+    String? symbol,
     bool? fill,
+    BoardDiagramMeta? diagramMeta,
   }) {
     return BoardCanvasStroke(
       id: id ?? this.id,
@@ -215,7 +293,9 @@ class BoardCanvasStroke {
       kind: kind ?? this.kind,
       penStyle: penStyle ?? this.penStyle,
       text: text ?? this.text,
+      symbol: symbol ?? this.symbol,
       fill: fill ?? this.fill,
+      diagramMeta: diagramMeta ?? this.diagramMeta,
     );
   }
 
@@ -229,7 +309,9 @@ class BoardCanvasStroke {
     'kind': kind.apiValue,
     'penStyle': penStyle.apiValue,
     if (text != null) 'text': text,
+    if (symbol != null) 'symbol': symbol,
     if (fill) 'fill': true,
+    if (diagramMeta != null) 'diagramMeta': diagramMeta!.toJson(),
   };
 }
 

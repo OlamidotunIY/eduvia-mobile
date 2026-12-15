@@ -89,6 +89,7 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
                   title: 'Lesson Details',
                   subtitle: headerSubtitle,
                   showBackButton: true,
+                  showBottomBorder: true,
                   actions: [
                     if (loaded != null)
                       LessonStatusBadge(status: loaded.lesson.status),

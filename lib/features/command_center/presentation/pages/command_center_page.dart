@@ -120,27 +120,31 @@ class _CommandCenterPageState extends State<CommandCenterPage> {
 
           return Scaffold(
             key: _scaffoldKey,
-            drawer: isExpanded ? null : Drawer(child: SafeArea(child: historyPane)),
-            body: SafeArea(
-              child: isExpanded
-                  ? Row(
-                      children: [
-                        SizedBox(
-                          width: 272,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: pallet.surfaceSubtle),
-                              ),
+            drawer: isExpanded
+                ? null
+                : Drawer(
+                    backgroundColor: pallet.card,
+                    child: SafeArea(child: historyPane),
+                  ),
+            body: isExpanded
+                ? Row(
+                    children: [
+                      SizedBox(
+                        width: 272,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: pallet.card,
+                            border: Border(
+                              right: BorderSide(color: pallet.border),
                             ),
-                            child: historyPane,
                           ),
+                          child: SafeArea(child: historyPane),
                         ),
-                        Expanded(child: chatWorkspace),
-                      ],
-                    )
-                  : chatWorkspace,
-            ),
+                      ),
+                      Expanded(child: chatWorkspace),
+                    ],
+                  )
+                : chatWorkspace,
           );
         },
       ),
