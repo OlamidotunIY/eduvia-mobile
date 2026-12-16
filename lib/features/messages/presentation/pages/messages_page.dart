@@ -8,8 +8,10 @@ import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_chat_room_pane.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_conversation_list_pane.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_empty_selection_pane.dart';
+import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 /// Responsive Messages page:
 /// - Renders [MessagesConversationListPane] + [MessagesChatRoomPane] (or [MessagesEmptySelectionPane])
@@ -24,7 +26,6 @@ class MessagesPage extends StatefulWidget {
 class _MessagesPageState extends State<MessagesPage> {
   MessagesBloc? _bloc;
   String? _loadedKey;
-  bool _mobileInRoom = false;
 
   @override
   void dispose() {
@@ -65,67 +66,52 @@ class _MessagesPageState extends State<MessagesPage> {
     return BlocProvider.value(
       value: bloc,
       child: Scaffold(
-        body: SafeArea(
-          child: BlocBuilder<MessagesBloc, MessagesState>(
-            builder: (context, state) {
-              // Mobile single-pane room view
-              if (!isExpanded &&
-                  _mobileInRoom &&
-                  state.selectedConversationId != null) {
-                return MessagesChatRoomPane(
-                  conversation: state.selectedConversation,
-                  messages: state.activeMessages,
-                  currentUserId: user?.id ?? '',
-                  isLoading: state.isLoadingRoom,
-                  isSending: state.isSending,
-                  showBackButton: true,
-                  onBack: () => setState(() => _mobileInRoom = false),
-                  onSend: (text) => _sendMessage(bloc, state, user, text),
-                );
-              }
-
-              // 1. Inbox Conversation List Section
-              final inboxPane = MessagesConversationListPane(
-                state: state,
-                onSearch: (q) => bloc.add(MessagesSearchChanged(q)),
-                onRefresh: () => bloc.add(
-                  MessagesLoadRequested(orgId: user?.activeOrganizationId),
-                ),
-                onSelect: (conv) {
+        body: BlocBuilder<MessagesBloc, MessagesState>(
+          builder: (context, state) {
+            // 1. Inbox Conversation List Section
+            final inboxPane = MessagesConversationListPane(
+              state: state,
+              onSearch: (q) => bloc.add(MessagesSearchChanged(q)),
+              onRefresh: () => bloc.add(
+                MessagesLoadRequested(orgId: user?.activeOrganizationId),
+              ),
+              onSelect: (conv) {
+                if (!isExpanded) {
+                  context.push(MessagesPaths.room(conv.id), extra: conv);
+                } else {
                   bloc.add(MessagesConversationSelected(conv.id));
-                  if (!isExpanded) setState(() => _mobileInRoom = true);
-                },
-              );
+                }
+              },
+            );
 
-              if (!isExpanded) return inboxPane;
+            if (!isExpanded) return inboxPane;
 
-              // 2. Tablet Master-Detail (Inbox + Chat Room)
-              return ResponsiveMasterDetail(
-                masterFlex: 4,
-                detailFlex: 6,
-                gap: 0,
-                master: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      right: BorderSide(color: context.pallet.surfaceSubtle),
-                    ),
+            // 2. Tablet Master-Detail (Inbox + Chat Room)
+            return ResponsiveMasterDetail(
+              masterFlex: 4,
+              detailFlex: 6,
+              gap: 0,
+              master: Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    right: BorderSide(color: context.pallet.surfaceSubtle),
                   ),
-                  child: inboxPane,
                 ),
-                detail: state.selectedConversationId == null
-                    ? const MessagesEmptySelectionPane()
-                    : MessagesChatRoomPane(
-                        conversation: state.selectedConversation,
-                        messages: state.activeMessages,
-                        currentUserId: user?.id ?? '',
-                        isLoading: state.isLoadingRoom,
-                        isSending: state.isSending,
-                        showBackButton: false,
-                        onSend: (text) => _sendMessage(bloc, state, user, text),
-                      ),
-              );
-            },
-          ),
+                child: inboxPane,
+              ),
+              detail: state.selectedConversationId == null
+                  ? const MessagesEmptySelectionPane()
+                  : MessagesChatRoomPane(
+                      conversation: state.selectedConversation,
+                      messages: state.activeMessages,
+                      currentUserId: user?.id ?? '',
+                      isLoading: state.isLoadingRoom,
+                      isSending: state.isSending,
+                      showBackButton: false,
+                      onSend: (text) => _sendMessage(bloc, state, user, text),
+                    ),
+            );
+          },
         ),
       ),
     );

@@ -19,10 +19,10 @@ import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_code_s
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_modals.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_side_panel_host.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_top_header.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_video_sidebar.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -52,11 +52,10 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
 
   final List<StreamSubscription<dynamic>> _rtSubs = [];
   String? _connectedBoardId;
-  bool _isRealtimeConnected = false;
 
   _BoardSurfaceView _surfaceView = _BoardSurfaceView.board;
   bool _isPlanOpen = false;
-  bool _cardsCollapsed = false;
+  final bool _cardsCollapsed = false;
   ({BoardQuestion question, int index})? _responsesPanelTarget;
 
   @override
@@ -100,9 +99,6 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
     _rtSubs
       ..clear()
       ..addAll([
-        rt.connectionStream.listen((connected) {
-          if (mounted) setState(() => _isRealtimeConnected = connected);
-        }),
         rt.remoteStrokeStream.listen((s) => _canvasController?.applyRemoteStroke(s)),
         rt.remoteCanvasReplaceStream
             .listen((s) => _canvasController?.applyRemoteCanvasReplace(s)),
@@ -213,7 +209,6 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
               return LayoutBuilder(
                 builder: (context, constraints) {
                   final maxW = constraints.maxWidth;
-                  final isCompact = maxW < 600;
                   final isExpanded = maxW >= 840;
                   final hasSidePanel =
                       _isPlanOpen || _responsesPanelTarget != null;
@@ -304,138 +299,174 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                         setState(() => _responsesPanelTarget = null),
                   );
 
-                  final workspace = Stack(
-                    children: [
-                      Positioned.fill(child: mainSurface),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: BoardTopHeaderBar(
-                          lesson: widget.lesson,
-                          board: board,
-                          canvasController: canvasCtrl,
-                          isTeacher: isTeacher,
-                          isCompact: isCompact,
-                          isSavingCanvas: loaded.isSavingCanvas,
-                          isRealtimeConnected: _isRealtimeConnected,
-                          isPlanOpen: _isPlanOpen,
-                          isFullscreen: _surfaceView != _BoardSurfaceView.board,
-                          cardsCollapsed: _cardsCollapsed,
-                          totalPinnedCount: totalPinnedCount,
-                          onBack: () => _handleBack(context),
-                          onSwitchMode: (m) => bloc.add(BoardModeSwitched(
-                            organizationId: board.orgId,
-                            lessonId: board.lessonId,
-                            boardId: board.id,
-                            mode: m,
-                          )),
-                          onToggleLock: () => bloc.add(BoardLockToggled(
-                            organizationId: board.orgId,
-                            lessonId: board.lessonId,
-                            boardId: board.id,
-                            lock: !board.isLocked,
-                          )),
-                          onAttachQuestion: () =>
-                              BoardModals.openAttachQuestionSheet(context, loaded),
-                          onAddStickyNote: () =>
-                              BoardModals.openStickyNoteDialog(context, loaded),
-                          onImportFromLesson: () => BoardModals.openImportSheet(
-                            context, loaded, widget.lesson,
-                          ),
-                          onTogglePlan: () => setState(() {
-                            _responsesPanelTarget = null;
-                            _isPlanOpen = !_isPlanOpen;
-                          }),
-                          onToggleCards: () => setState(
-                            () => _cardsCollapsed = !_cardsCollapsed,
-                          ),
-                          onToggleFullscreen: () => setState(() {
-                            _surfaceView = switch (_surfaceView) {
-                              _BoardSurfaceView.board => isExpanded
-                                  ? _BoardSurfaceView.split
-                                  : _BoardSurfaceView.code,
-                              _BoardSurfaceView.split => _BoardSurfaceView.code,
-                              _BoardSurfaceView.code => _BoardSurfaceView.board,
-                            };
-                          }),
-                        ),
-                      ),
-                      if (isReadOnly)
+                  final isDarkCanvas = canvasCtrl.isDarkSurface;
+                  final workspace = AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness:
+                          isDarkCanvas ? Brightness.light : Brightness.dark,
+                      statusBarBrightness:
+                          isDarkCanvas ? Brightness.dark : Brightness.light,
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: mainSurface),
+
+                        // Subtle floating Top-Left Back button pill
                         Positioned(
-                          top: 66,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: context.pallet.card.withValues(alpha: 0.96),
+                          top: 12,
+                          left: 12,
+                          child: SafeArea(
+                            bottom: false,
+                            child: Material(
+                              color: isDarkCanvas
+                                  ? const Color(0xFF141820).withValues(alpha: 0.82)
+                                  : context.pallet.card.withValues(alpha: 0.90),
+                              borderRadius: BorderRadius.circular(999),
+                              elevation: 4,
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: context.pallet.border),
-                              ),
-                              child: Text(
-                                'Locked · View only',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                                onTap: () => _handleBack(context),
+                                child: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isDarkCanvas
+                                          ? Colors.white.withValues(alpha: 0.14)
+                                          : context.pallet.border,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 18,
+                                    color: isDarkCanvas
+                                        ? Colors.white
+                                        : context.pallet.foreground,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      Positioned.fill(
-                        child: BoardBottomOverlay(
-                          controller: canvasCtrl,
-                          scrollController: _scrollController,
-                          isReadOnly: isReadOnly,
-                          maxWidth: maxW,
-                          isTeacher: isTeacher,
-                          questionCount: board.questions.length,
-                          isCodeOrSplit: _surfaceView != _BoardSurfaceView.board,
-                          onAttachQuestion: () =>
-                              BoardModals.openAttachQuestionSheet(
-                                context,
-                                loaded,
-                              ),
-                          onAddStickyNote: () =>
-                              BoardModals.openStickyNoteDialog(context, loaded),
-                          onImportFromLesson: () => BoardModals.openImportSheet(
-                            context,
-                            loaded,
-                            widget.lesson,
-                          ),
-                          onCycleSurfaceView: () => setState(() {
-                            _surfaceView = switch (_surfaceView) {
-                              _BoardSurfaceView.board => isExpanded
-                                  ? _BoardSurfaceView.split
-                                  : _BoardSurfaceView.code,
-                              _BoardSurfaceView.split => _BoardSurfaceView.code,
-                              _BoardSurfaceView.code => _BoardSurfaceView.board,
-                            };
-                          }),
-                        ),
-                      ),
-                      if (!isExpanded)
+
+                        // Floating Top-Right Participants Pill + Dropdown
                         BoardVideoSidebar(
                           boardId: board.id,
                           displayName: displayName,
+                          isDarkSurface: isDarkCanvas,
                         ),
-                      if (!isExpanded && hasSidePanel)
+
+                        if (isReadOnly)
+                          Positioned(
+                            top: 14,
+                            left: 0,
+                            right: 0,
+                            child: SafeArea(
+                              bottom: false,
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: context.pallet.card.withValues(
+                                      alpha: 0.94,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: context.pallet.border,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Locked · View only',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // Bottom Dock: Left = Mode Tabs, Center = Tools, Right = Action Bar
                         Positioned.fill(
-                          child: BoardCompactSideDrawerOverlay(
+                          child: BoardBottomOverlay(
+                            controller: canvasCtrl,
+                            scrollController: _scrollController,
+                            board: board,
+                            isReadOnly: isReadOnly,
                             maxWidth: maxW,
-                            onDismiss: () => setState(() {
-                              _isPlanOpen = false;
+                            isTeacher: isTeacher,
+                            isPlanOpen: _isPlanOpen,
+                            isCodeOrSplit:
+                                _surfaceView != _BoardSurfaceView.board,
+                            onSwitchMode: (m) => bloc.add(
+                              BoardModeSwitched(
+                                organizationId: board.orgId,
+                                lessonId: board.lessonId,
+                                boardId: board.id,
+                                mode: m,
+                              ),
+                            ),
+                            onTogglePlan: () => setState(() {
                               _responsesPanelTarget = null;
+                              _isPlanOpen = !_isPlanOpen;
                             }),
-                            child: sidePanel,
+                            onToggleLock: () => bloc.add(
+                              BoardLockToggled(
+                                organizationId: board.orgId,
+                                lessonId: board.lessonId,
+                                boardId: board.id,
+                                lock: !board.isLocked,
+                              ),
+                            ),
+                            onAttachQuestion: () =>
+                                BoardModals.openAttachQuestionSheet(
+                                  context,
+                                  loaded,
+                                ),
+                            onAddStickyNote: () =>
+                                BoardModals.openStickyNoteDialog(
+                                  context,
+                                  loaded,
+                                ),
+                            onImportFromLesson: () =>
+                                BoardModals.openImportSheet(
+                                  context,
+                                  loaded,
+                                  widget.lesson,
+                                ),
+                            onCycleSurfaceView: () => setState(() {
+                              _surfaceView = switch (_surfaceView) {
+                                _BoardSurfaceView.board => isExpanded
+                                    ? _BoardSurfaceView.split
+                                    : _BoardSurfaceView.code,
+                                _BoardSurfaceView.split =>
+                                    _BoardSurfaceView.code,
+                                _BoardSurfaceView.code =>
+                                    _BoardSurfaceView.board,
+                              };
+                            }),
+                            onLeaveSession: () => _handleBack(context),
                           ),
                         ),
-                    ],
+                        if (!isExpanded && hasSidePanel)
+                          Positioned.fill(
+                            child: BoardCompactSideDrawerOverlay(
+                              maxWidth: maxW,
+                              onDismiss: () => setState(() {
+                                _isPlanOpen = false;
+                                _responsesPanelTarget = null;
+                              }),
+                              child: sidePanel,
+                            ),
+                          ),
+                      ],
+                    ),
                   );
 
                   if (!isExpanded) return workspace;
@@ -453,10 +484,6 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                           ),
                           child: sidePanel,
                         ),
-                      BoardVideoSidebar(
-                        boardId: board.id,
-                        displayName: displayName,
-                      ),
                     ],
                   );
                 },

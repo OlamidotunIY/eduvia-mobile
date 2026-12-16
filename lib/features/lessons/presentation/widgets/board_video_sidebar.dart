@@ -1,33 +1,29 @@
-import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 
-/// Right-edge collapsible LiveKit Audio/Video Participant Sidebar.
-///
-/// Mirrors `eduvia-web`'s `BoardVideoSidebar`:
-/// - On tablets (`>= 840dp` wide): starts expanded (`208dp` right sidebar).
-/// - On compact phones (`< 840dp` landscape): starts collapsed as a compact
-///   floating PiP bubble (draggable) with 1-tap expand to a `168dp` rail.
+/// Floating Top-Right Participants Pill + Borderless Translucent Dropdown
+/// mirroring `eduvia-web`'s `BoardParticipantsFloatingDock`.
 class BoardVideoSidebar extends StatefulWidget {
   const BoardVideoSidebar({
     super.key,
     required this.boardId,
     required this.displayName,
+    this.isDarkSurface = false,
   });
 
   final String boardId;
   final String displayName;
+  final bool isDarkSurface;
 
   @override
   State<BoardVideoSidebar> createState() => _BoardVideoSidebarState();
 }
 
 class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
-  bool? _expandedOverride;
-  Offset _pipOffset = const Offset(16, 68);
+  bool _isPanelOpen = false;
 
   @override
   void initState() {
@@ -41,183 +37,273 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
     });
   }
 
+  String _initials(String name) {
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isTabletWide = context.screenWidth >= AppBreakpoints.mediumMax;
-    final isExpanded = _expandedOverride ?? isTabletWide;
+    final pallet = context.pallet;
+    final isDark = widget.isDarkSurface;
+    final pillBg = isDark
+        ? const Color(0xFF141820).withValues(alpha: 0.84)
+        : pallet.card.withValues(alpha: 0.90);
+    final fg = isDark ? Colors.white : pallet.foreground;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : pallet.border.withValues(alpha: 0.85);
 
     return BlocBuilder<BoardLiveKitCubit, BoardLiveKitState>(
       builder: (context, state) {
-        if (!isExpanded) {
-          return _CollapsedPipBubble(
-            state: state,
-            offset: _pipOffset,
-            onDragDelta: (delta) {
-              setState(() {
-                _pipOffset = Offset(
-                  (_pipOffset.dx - delta.dx).clamp(8.0, 260.0),
-                  (_pipOffset.dy + delta.dy).clamp(8.0, 200.0),
-                );
-              });
-            },
-            onExpand: () => setState(() => _expandedOverride = true),
-          );
-        }
+        final participants = state.participants;
+        final visible = participants.take(3).toList();
+        final extra = (participants.length - visible.length).clamp(0, 99);
+        final statusDotColor = switch (state.status) {
+          BoardLiveKitStatus.connected => const Color(0xFF10B981),
+          BoardLiveKitStatus.connecting => const Color(0xFFF59E0B),
+          _ => pallet.mutedForeground,
+        };
 
-        final pallet = context.pallet;
-        final sidebarWidth = isTabletWide ? 212.0 : 172.0;
-
-        return Container(
-          width: sidebarWidth,
-          decoration: BoxDecoration(
-            color: pallet.card,
-            border: Border(
-              left: BorderSide(color: pallet.surfaceSubtle),
-            ),
-          ),
+        return Positioned(
+          top: 12,
+          right: 12,
           child: SafeArea(
-            left: false,
+            bottom: false,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: switch (state.status) {
-                            BoardLiveKitStatus.connected =>
-                              const Color(0xFF10B981),
-                            BoardLiveKitStatus.connecting =>
-                              const Color(0xFFF59E0B),
-                            _ => pallet.mutedForeground,
-                          },
+                // Compact Avatar Group Pill
+                Material(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(999),
+                  elevation: 6,
+                  shadowColor: Colors.black.withValues(alpha: 0.2),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => setState(() => _isPanelOpen = !_isPanelOpen),
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: _isPanelOpen
+                              ? pallet.primary.withValues(alpha: 0.6)
+                              : borderColor,
+                          width: _isPanelOpen ? 1.5 : 1,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Live (${state.participants.length})',
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: pallet.foreground,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Collapse video sidebar',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: pallet.mutedForeground,
-                        ),
-                        onPressed: () =>
-                            setState(() => _expandedOverride = false),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: pallet.surfaceSubtle),
-
-                // Participant video tiles
-                Expanded(
-                  child: switch (state.status) {
-                    BoardLiveKitStatus.connecting => const Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    BoardLiveKitStatus.error => Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (visible.isEmpty)
                             Icon(
-                              Icons.videocam_off_outlined,
-                              size: 26,
-                              color: pallet.mutedForeground,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Video unavailable',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 6),
-                            TextButton(
-                              onPressed: () =>
-                                  context.read<BoardLiveKitCubit>().joinRoom(
-                                        boardId: widget.boardId,
-                                        displayName: widget.displayName,
+                              Icons.people_outline_rounded,
+                              size: 16,
+                              color: fg.withValues(alpha: 0.8),
+                            )
+                          else
+                            SizedBox(
+                              width: visible.length * 16.0 +
+                                  (extra > 0 ? 22 : 8),
+                              height: 24,
+                              child: Stack(
+                                children: [
+                                  for (var i = 0; i < visible.length; i++)
+                                    Positioned(
+                                      left: i * 16.0,
+                                      child: _AvatarDot(
+                                        initials: _initials(
+                                          visible[i].name.isNotEmpty
+                                              ? visible[i].name
+                                              : visible[i].identity,
+                                        ),
+                                        isSpeaking: visible[i].isSpeaking,
+                                        ringColor: pillBg,
                                       ),
-                              child: const Text('Retry'),
+                                    ),
+                                  if (extra > 0)
+                                    Positioned(
+                                      left: visible.length * 16.0,
+                                      child: Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: pallet.muted,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: pillBg,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          '+$extra',
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w700,
+                                            color: pallet.foreground,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${participants.length}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: statusDotColor,
+                            ),
+                          ),
+                        ],
                       ),
-                    _ => ListView.separated(
-                        padding: const EdgeInsets.all(8),
-                        itemCount: state.participants.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) => _ParticipantVideoTile(
-                          participant: state.participants[index],
-                        ),
-                      ),
-                  },
+                    ),
+                  ),
                 ),
 
-                // Bottom media controls
-                Divider(height: 1, color: pallet.surfaceSubtle),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _MediaControlButton(
-                        icon: state.isMicEnabled
-                            ? Icons.mic_rounded
-                            : Icons.mic_off_rounded,
-                        active: state.isMicEnabled,
-                        tooltip: state.isMicEnabled ? 'Mute mic' : 'Unmute mic',
-                        onTap: () =>
-                            context.read<BoardLiveKitCubit>().toggleMic(),
+                // Translucent Dropdown Overlay
+                if (_isPanelOpen) ...[
+                  const SizedBox(height: 8),
+                  Material(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(18),
+                    elevation: 14,
+                    shadowColor: Colors.black.withValues(alpha: 0.28),
+                    child: Container(
+                      width: 276,
+                      constraints: const BoxConstraints(maxHeight: 320),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderColor),
                       ),
-                      _MediaControlButton(
-                        icon: state.isCameraEnabled
-                            ? Icons.videocam_rounded
-                            : Icons.videocam_off_rounded,
-                        active: state.isCameraEnabled,
-                        tooltip: state.isCameraEnabled
-                            ? 'Turn off camera'
-                            : 'Turn on camera',
-                        onTap: () =>
-                            context.read<BoardLiveKitCubit>().toggleCamera(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.radio_button_checked_rounded,
+                                  size: 13,
+                                  color: statusDotColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    switch (state.status) {
+                                      BoardLiveKitStatus.connected =>
+                                        'In class (${participants.length})',
+                                      BoardLiveKitStatus.connecting =>
+                                        'Joining audio…',
+                                      _ => 'Audio offline',
+                                    },
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: fg.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () =>
+                                      setState(() => _isPanelOpen = false),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 15,
+                                      color: fg.withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (participants.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    state.status == BoardLiveKitStatus.error
+                                        ? 'LiveKit server unavailable'
+                                        : 'Connecting to classroom audio…',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: fg.withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                  if (state.status ==
+                                      BoardLiveKitStatus.error) ...[
+                                    const SizedBox(height: 6),
+                                    TextButton(
+                                      onPressed: () => context
+                                          .read<BoardLiveKitCubit>()
+                                          .joinRoom(
+                                            boardId: widget.boardId,
+                                            displayName: widget.displayName,
+                                          ),
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            )
+                          else
+                            Flexible(
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                padding: const EdgeInsets.fromLTRB(
+                                  10,
+                                  2,
+                                  10,
+                                  10,
+                                ),
+                                itemCount: participants.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (context, index) =>
+                                    _ParticipantDropdownCard(
+                                  participant: participants[index],
+                                  isDarkSurface: isDark,
+                                  initials: _initials(
+                                    participants[index].name.isNotEmpty
+                                        ? participants[index].name
+                                        : participants[index].identity,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      if (state.isCameraEnabled)
-                        _MediaControlButton(
-                          icon: Icons.cameraswitch_rounded,
-                          active: true,
-                          tooltip: 'Flip camera',
-                          onTap: () =>
-                              context.read<BoardLiveKitCubit>().switchCamera(),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -227,93 +313,54 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
   }
 }
 
-class _CollapsedPipBubble extends StatelessWidget {
-  const _CollapsedPipBubble({
-    required this.state,
-    required this.offset,
-    required this.onDragDelta,
-    required this.onExpand,
+class _AvatarDot extends StatelessWidget {
+  const _AvatarDot({
+    required this.initials,
+    required this.isSpeaking,
+    required this.ringColor,
   });
 
-  final BoardLiveKitState state;
-  final Offset offset;
-  final ValueChanged<Offset> onDragDelta;
-  final VoidCallback onExpand;
+  final String initials;
+  final bool isSpeaking;
+  final Color ringColor;
 
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
-    final primaryParticipant = state.participants.length > 1
-        ? state.participants[1]
-        : state.participants.firstOrNull;
-
-    return Positioned(
-      top: offset.dy,
-      right: offset.dx,
-      child: GestureDetector(
-        onPanUpdate: (details) => onDragDelta(details.delta),
-        onTap: onExpand,
-        child: Material(
-          elevation: 6,
-          borderRadius: BorderRadius.circular(14),
-          color: pallet.card,
-          child: Container(
-            width: 124,
-            height: 86,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: pallet.primary.withValues(alpha: 0.45)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (primaryParticipant != null)
-                  _ParticipantVideoTile(
-                    participant: primaryParticipant,
-                    compact: true,
-                  )
-                else
-                  Center(
-                    child: Icon(
-                      Icons.videocam_rounded,
-                      size: 24,
-                      color: pallet.primary,
-                    ),
-                  ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.open_in_full_rounded,
-                      size: 12,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: pallet.primary.withValues(alpha: 0.2),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isSpeaking ? const Color(0xFF10B981) : ringColor,
+          width: isSpeaking ? 2 : 1.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initials,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          color: pallet.primary,
         ),
       ),
     );
   }
 }
 
-class _ParticipantVideoTile extends StatelessWidget {
-  const _ParticipantVideoTile({
+class _ParticipantDropdownCard extends StatelessWidget {
+  const _ParticipantDropdownCard({
     required this.participant,
-    this.compact = false,
+    required this.isDarkSurface,
+    required this.initials,
   });
 
   final Participant participant;
-  final bool compact;
+  final bool isDarkSurface;
+  final String initials;
 
   @override
   Widget build(BuildContext context) {
@@ -326,128 +373,125 @@ class _ParticipantVideoTile extends StatelessWidget {
         ? participant.name
         : participant.identity;
     final isLocal = participant is LocalParticipant;
+    final isMicOn = participant.isMicrophoneEnabled();
+    final cardBg = isDarkSurface
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.04);
+    final fg = isDarkSurface ? Colors.white : pallet.foreground;
 
-    return AspectRatio(
-      aspectRatio: compact ? 124 / 86 : 16 / 10,
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF111827),
-          borderRadius: BorderRadius.circular(compact ? 12 : 10),
-          border: Border.all(
-            color: participant.isSpeaking
-                ? const Color(0xFF10B981)
-                : pallet.surfaceSubtle,
-            width: participant.isSpeaking ? 2 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (videoTrack != null)
-              VideoTrackRenderer(
-                videoTrack,
-                fit: VideoViewFit.cover,
-              )
-            else
-              Center(
-                child: CircleAvatar(
-                  radius: compact ? 16 : 20,
-                  backgroundColor: pallet.primary.withValues(alpha: 0.2),
-                  child: Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: TextStyle(
-                      color: pallet.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            Positioned(
-              left: 6,
-              right: 6,
-              bottom: 5,
-              child: Row(
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: participant.isSpeaking
+            ? Border.all(color: const Color(0xFF10B981), width: 1.5)
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: videoTrack != null
+          ? AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(
+                  VideoTrackRenderer(videoTrack, fit: VideoViewFit.cover),
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                        horizontal: 8,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(6),
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        isLocal ? '$name (You)' : name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isLocal ? '$name (You)' : name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+                            size: 13,
+                            color: isMicOn
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF43F5E),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                ],
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: pallet.primary.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      initials,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: pallet.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isLocal ? '$name (You)' : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                        Text(
+                          participant.isSpeaking ? 'Speaking' : 'Connected',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: fg.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   Icon(
-                    participant.isMicrophoneEnabled()
-                        ? Icons.mic_rounded
-                        : Icons.mic_off_rounded,
-                    size: 13,
-                    color: participant.isMicrophoneEnabled()
-                        ? const Color(0xFF34D399)
-                        : const Color(0xFFF87171),
+                    isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+                    size: 15,
+                    color: isMicOn
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFF43F5E),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MediaControlButton extends StatelessWidget {
-  const _MediaControlButton({
-    required this.icon,
-    required this.active,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool active;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active
-                ? pallet.primary.withValues(alpha: 0.14)
-                : const Color(0xFFEF4444).withValues(alpha: 0.16),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: active ? pallet.primary : const Color(0xFFEF4444),
-          ),
-        ),
-      ),
     );
   }
 }

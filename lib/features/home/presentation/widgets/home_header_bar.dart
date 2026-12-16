@@ -9,6 +9,7 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/home/presentation/widgets/home_notifications_sheet.dart';
 import 'package:eduvia_mobile/features/notifications/domain/entities/app_notification.dart';
 import 'package:eduvia_mobile/features/profile/domain/usecases/select_active_organization.dart';
+import 'package:eduvia_mobile/router/paths/command_center_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -66,6 +67,12 @@ class HomeHeaderBar extends StatelessWidget {
         onTap: () => context.go(MorePaths.more),
       ),
       actions: [
+        if (user.isTeacher || user.isAdmin)
+          EduviaHeaderIconAction(
+            icon: Icons.auto_awesome_rounded,
+            tooltip: 'Command Center',
+            onPressed: () => context.push(CommandCenterPaths.commandCenter),
+          ),
         EduviaHeaderIconAction(
           icon: Icons.notifications_none_rounded,
           tooltip: 'Notifications',

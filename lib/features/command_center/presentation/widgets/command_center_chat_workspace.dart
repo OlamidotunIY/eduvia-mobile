@@ -51,15 +51,15 @@ class CommandCenterChatWorkspace extends StatelessWidget {
         EduviaHeader(
           title: activeTitle ?? 'Command Center',
           subtitle: activeTitle != null ? 'Command Center' : 'Eduvia AI',
+          showBackButton: true,
           showBottomBorder: true,
-          leadingAction: isExpanded
-              ? null
-              : EduviaHeaderIconAction(
-                  icon: Icons.menu_rounded,
-                  tooltip: 'Conversation history',
-                  onPressed: onOpenDrawer,
-                ),
           actions: [
+            if (!isExpanded)
+              EduviaHeaderIconAction(
+                icon: Icons.history_rounded,
+                tooltip: 'Conversation history',
+                onPressed: onOpenDrawer,
+              ),
             EduviaHeaderIconAction(
               icon: Icons.edit_square,
               tooltip: 'New conversation',

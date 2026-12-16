@@ -102,7 +102,8 @@ class LessonHeroOverviewCard extends StatelessWidget {
   }
 }
 
-/// Summary card showing lesson plan objectives/topics and pinned board items.
+/// Clean editorial sections for Lesson Plan + On the Board contents matching
+/// `eduvia-web`'s `LessonPlanSection` and `LessonBoardContentsSection`.
 class LessonContentSummaryCard extends StatelessWidget {
   const LessonContentSummaryCard({
     super.key,
@@ -123,164 +124,389 @@ class LessonContentSummaryCard extends StatelessWidget {
     final questions = board?.questions ?? const [];
     final sections =
         board?.visibleSections(includeTeacherOnly: isTeacher) ?? const [];
+    final hasPlanDetails = plan != null &&
+        (plan.learningObjectives.isNotEmpty ||
+            plan.topicsCovered.isNotEmpty ||
+            (plan.homeworkDescription?.isNotEmpty ?? false));
 
-    return EduviaGroupedCard(
-      borderless: true,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Lesson Plan',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  if (plan != null)
-                    EduviaBadge(
-                      label: plan.isCompleted ? 'Completed' : 'Draft',
-                      variant: plan.isCompleted
-                          ? EduviaBadgeVariant.primarySoft
-                          : EduviaBadgeVariant.secondary,
-                      compact: true,
-                    ),
-                ],
+        // 1. Lesson Plan Section
+        Row(
+          children: [
+            Text(
+              'Lesson plan',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 10),
-              if (plan == null ||
-                  (plan.learningObjectives.isEmpty &&
-                      plan.topicsCovered.isEmpty &&
-                      (plan.homeworkDescription?.isEmpty ?? true)))
-                Text(
-                  isTeacher
-                      ? 'No objectives or topics added yet. Open the board plan drawer to add them.'
-                      : 'Your teacher has not posted plan notes yet.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: pallet.mutedForeground,
+            ),
+            if (plan?.isCompleted ?? false) ...[
+              const SizedBox(width: 8),
+              const EduviaBadge(
+                label: 'Completed',
+                variant: EduviaBadgeVariant.primarySoft,
+                compact: true,
+              ),
+            ],
+            const Spacer(),
+            if (isTeacher)
+              InkWell(
+                onTap: onOpenBoard,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
                   ),
-                )
-              else ...[
-                if (plan.learningObjectives.isNotEmpty) ...[
-                  Text('Objectives', style: theme.textTheme.labelMedium),
-                  const SizedBox(height: 6),
-                  for (final obj in plan.learningObjectives.take(4))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $obj', style: theme.textTheme.bodySmall),
-                    ),
-                  const SizedBox(height: 8),
-                ],
-                if (plan.topicsCovered.isNotEmpty) ...[
-                  Text('Topics Covered', style: theme.textTheme.labelMedium),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final topic in plan.topicsCovered)
-                        EduviaBadge(
-                          label: topic,
-                          variant: EduviaBadgeVariant.secondary,
-                          compact: true,
+                      Text(
+                        'Edit on board',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: pallet.primary,
+                          fontWeight: FontWeight.w600,
                         ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        Icons.north_east_rounded,
+                        size: 14,
+                        color: pallet.primary,
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                ],
-                if (plan.homeworkDescription != null &&
-                    plan.homeworkDescription!.isNotEmpty) ...[
-                  Text('Homework', style: theme.textTheme.labelMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    plan.homeworkDescription!,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ],
-            ],
-          ),
+                ),
+              ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'On the Board',
-                      style: theme.textTheme.titleMedium,
+        const SizedBox(height: 12),
+        if (!hasPlanDetails)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: pallet.muted.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Text(
+              isTeacher
+                  ? 'No lesson plan written yet. Open the Learning Board to add learning objectives, topics, notes, or homework.'
+                  : 'Your teacher has not posted plan notes yet.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: pallet.mutedForeground,
+              ),
+            ),
+          )
+        else ...[
+          if (plan.learningObjectives.isNotEmpty) ...[
+            Text(
+              'Learning objectives',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: pallet.mutedForeground,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < plan.learningObjectives.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      margin: const EdgeInsets.only(top: 1),
+                      decoration: BoxDecoration(
+                        color: pallet.primary.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: pallet.primary,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        plan.learningObjectives[i],
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: pallet.foreground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+          if (plan.topicsCovered.isNotEmpty) ...[
+            Text(
+              'Topics covered',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: pallet.mutedForeground,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final topic in plan.topicsCovered)
                   EduviaBadge(
-                    label: '${questions.length} Q · ${sections.length} Notes',
+                    label: topic,
                     variant: EduviaBadgeVariant.secondary,
                     compact: true,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (questions.isEmpty && sections.isEmpty)
-                Text(
-                  'No questions or notes pinned to the board yet.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: pallet.mutedForeground,
-                  ),
-                )
-              else ...[
-                for (var i = 0; i < questions.take(3).length; i++)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: pallet.muted,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                    ),
-                    child: Row(
-                      children: [
-                        EduviaBadge(
-                          label: 'Q${i + 1}',
-                          variant: EduviaBadgeVariant.primarySoft,
-                          compact: true,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            questions[i].question?.stem ??
-                                'Attached question (${questions[i].maxMarks} pts)',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: pallet.foreground,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (sections.isNotEmpty)
-                  Text(
-                    '${sections.length} pinned board note(s) & material(s)',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: pallet.mutedForeground,
-                    ),
-                  ),
               ],
-              const SizedBox(height: 14),
-              EduviaButton(
-                label: 'Launch Board Workspace',
-                variant: EduviaButtonVariant.outline,
-                size: EduviaButtonSize.sm,
-                onPressed: onOpenBoard,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (plan.homeworkDescription != null &&
+              plan.homeworkDescription!.isNotEmpty) ...[
+            Text(
+              'Homework',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: pallet.mutedForeground,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              plan.homeworkDescription!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: pallet.foreground,
+              ),
+            ),
+          ],
+        ],
+
+        Divider(
+          height: 36,
+          thickness: 0.7,
+          color: pallet.border.withValues(alpha: 0.65),
         ),
+
+        // 2. On the Board Section
+        Row(
+          children: [
+            Text(
+              'On the board',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${questions.length} question${questions.length == 1 ? '' : 's'} · ${sections.length} material${sections.length == 1 ? '' : 's'}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: pallet.mutedForeground,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            InkWell(
+              onTap: onOpenBoard,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Open board',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: pallet.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(
+                      Icons.north_east_rounded,
+                      size: 14,
+                      color: pallet.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (questions.isEmpty && sections.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: pallet.muted.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Text(
+              'No questions, files, or notes are pinned to this board yet.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: pallet.mutedForeground,
+              ),
+            ),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              color: pallet.muted.withValues(alpha: 0.40),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < questions.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      color: pallet.border.withValues(alpha: 0.5),
+                    ),
+                  InkWell(
+                    onTap: onOpenBoard,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: pallet.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Q${i + 1}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: pallet.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  questions[i].question?.stem ??
+                                      'Attached question',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  '${questions[i].mode} · ${questions[i].maxMarks} marks',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: pallet.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.help_outline_rounded,
+                            size: 16,
+                            color: pallet.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                for (var j = 0; j < sections.length; j++) ...[
+                  if (questions.isNotEmpty || j > 0)
+                    Divider(
+                      height: 1,
+                      color: pallet.border.withValues(alpha: 0.5),
+                    ),
+                  InkWell(
+                    onTap: onOpenBoard,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: pallet.background.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              sections[j].type == 'image'
+                                  ? Icons.image_outlined
+                                  : Icons.description_outlined,
+                              size: 15,
+                              color: pallet.mutedForeground,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sections[j].type == 'image'
+                                      ? 'Uploaded image'
+                                      : (sections[j]
+                                              .content
+                                              .split('\n')
+                                              .first
+                                              .trim()
+                                              .isEmpty
+                                          ? 'Board material'
+                                          : sections[j]
+                                              .content
+                                              .split('\n')
+                                              .first
+                                              .trim()),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  sections[j].isTeacherOnly
+                                      ? 'Teacher only'
+                                      : sections[j].type,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: pallet.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.north_east_rounded,
+                            size: 15,
+                            color: pallet.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }

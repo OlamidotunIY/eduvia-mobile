@@ -11,7 +11,9 @@ import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/calendar_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_page.dart';
+import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
 import 'package:eduvia_mobile/features/messages/presentation/pages/messages_page.dart';
+import 'package:eduvia_mobile/features/messages/presentation/pages/messages_room_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -19,6 +21,7 @@ import 'package:eduvia_mobile/router/auth_refresh_notifier.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:eduvia_mobile/router/paths/calendar_paths.dart';
 import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
+import 'package:eduvia_mobile/router/paths/command_center_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
@@ -72,14 +75,7 @@ class AppRouter {
                 GoRoute(
                   path: HomePaths.home,
                   name: 'home',
-                  builder: (context, _) {
-                    final userState = context.watch<AppUserCubit>().state;
-                    final isTeacherOrAdmin = userState is AppUserAuthenticated &&
-                        (userState.user.isTeacher || userState.user.isAdmin);
-                    return isTeacherOrAdmin
-                        ? const CommandCenterPage()
-                        : const HomePage();
-                  },
+                  builder: (_, _) => const HomePage(),
                 ),
               ],
             ),
@@ -146,6 +142,22 @@ class AppRouter {
               ],
             ),
           ],
+        ),
+        GoRoute(
+          path: CommandCenterPaths.commandCenter,
+          name: 'commandCenter',
+          builder: (_, _) => const CommandCenterPage(),
+        ),
+        GoRoute(
+          path: MessagesPaths.roomPattern,
+          name: 'messageRoom',
+          builder: (_, state) {
+            final extra = state.extra;
+            return MessagesRoomPage(
+              conversationId: state.pathParameters['conversationId'] ?? '',
+              initialConversation: extra is ChatConversation ? extra : null,
+            );
+          },
         ),
         GoRoute(
           path: LessonsPaths.lessonDetail,

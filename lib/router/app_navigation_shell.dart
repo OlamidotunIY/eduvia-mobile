@@ -26,15 +26,9 @@ class AppNavigationShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   List<_ShellNavItem> _itemsForRole(UserRole role) {
-    final isTeacherOrAdmin =
-        role == UserRole.teacher || role == UserRole.admin;
-    final firstLabel = isTeacherOrAdmin ? 'Command' : 'Home';
-    final firstIcon = isTeacherOrAdmin
-        ? Icons.auto_awesome_outlined
-        : Icons.home_outlined;
-    final firstSelectedIcon = isTeacherOrAdmin
-        ? Icons.auto_awesome_rounded
-        : Icons.home_rounded;
+    const firstLabel = 'Home';
+    const firstIcon = Icons.home_outlined;
+    const firstSelectedIcon = Icons.home_rounded;
 
     final secondLabel = switch (role) {
       UserRole.student => 'Learning',
