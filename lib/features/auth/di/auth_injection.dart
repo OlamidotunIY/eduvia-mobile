@@ -3,8 +3,10 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/google_auth_data_source.dart';
+import 'package:eduvia_mobile/features/auth/data/datasources/registration_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/auth/data/repository/auth_repository_impl.dart';
 import 'package:eduvia_mobile/features/auth/domain/repository/auth_repository.dart';
+import 'package:eduvia_mobile/features/auth/domain/usecases/get_registration_status.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/login.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/logout.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/register_email.dart';
@@ -20,8 +22,9 @@ void setupAuthDependencies() {
     ..registerLazySingleton(() => AuthLocalDataSource(sl()))
     ..registerLazySingleton(() => AuthRemoteDataSource(sl()))
     ..registerLazySingleton(() => GoogleAuthDataSource())
+    ..registerLazySingleton(() => RegistrationRealtimeDataSource())
     ..registerLazySingleton<AuthRepository>(
-      () => AuthRepositoryImpl(sl(), sl(), sl()),
+      () => AuthRepositoryImpl(sl(), sl(), sl(), sl()),
     )
     ..registerLazySingleton(() => Login(sl()))
     ..registerLazySingleton(() => VerifyDevice(sl()))
@@ -29,6 +32,7 @@ void setupAuthDependencies() {
     ..registerLazySingleton(() => RestoreSession(sl()))
     ..registerLazySingleton(() => Logout(sl()))
     ..registerLazySingleton(() => RegisterEmail(sl()))
+    ..registerLazySingleton(() => GetRegistrationStatus(sl()))
     ..registerLazySingleton(() => SignInWithGoogle(sl()))
     ..registerFactory(
       () => AuthBloc(
@@ -38,6 +42,8 @@ void setupAuthDependencies() {
         resendOtp: sl(),
         logout: sl(),
         registerEmail: sl(),
+        getRegistrationStatus: sl(),
+        authRepository: sl<AuthRepository>(),
         signInWithGoogle: sl(),
         profileRepository: sl<ProfileRepository>(),
         appUserCubit: sl<AppUserCubit>(),

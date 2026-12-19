@@ -58,3 +58,49 @@ final class GoogleSignInRequested extends AuthEvent {
 
   final String intent;
 }
+
+final class RegistrationCompletionCheckRequested extends AuthEvent {
+  const RegistrationCompletionCheckRequested({
+    required this.registrationRequestId,
+    required this.registrationContinuation,
+  });
+
+  final String registrationRequestId;
+  final String registrationContinuation;
+}
+
+final class RegistrationOtpSubmitted extends AuthEvent {
+  const RegistrationOtpSubmitted({
+    required this.email,
+    required this.otp,
+    this.registrationRequestId = '',
+    this.registrationContinuation = '',
+  });
+
+  final String email;
+  final String otp;
+  final String registrationRequestId;
+  final String registrationContinuation;
+}
+
+final class RegistrationOtpResendRequested extends AuthEvent {
+  const RegistrationOtpResendRequested({
+    required this.email,
+    this.registrationRequestId = '',
+    this.registrationContinuation = '',
+  });
+
+  final String email;
+  final String registrationRequestId;
+  final String registrationContinuation;
+}
+
+final class RegistrationHandoffCancelled extends AuthEvent {
+  const RegistrationHandoffCancelled();
+}
+
+final class AuthUserUpdated extends AuthEvent {
+  const AuthUserUpdated(this.user);
+
+  final User user;
+}

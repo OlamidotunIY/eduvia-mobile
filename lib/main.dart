@@ -10,6 +10,7 @@ import 'package:eduvia_mobile/features/home/di/home_injection.dart';
 import 'package:eduvia_mobile/features/lessons/di/lessons_injection.dart';
 import 'package:eduvia_mobile/features/messages/di/messages_injection.dart';
 import 'package:eduvia_mobile/features/notifications/di/notifications_injection.dart';
+import 'package:eduvia_mobile/features/onboarding/di/onboarding_injection.dart';
 import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ void main() {
   setupCoreDependencies();
   setupProfileDependencies();
   setupAuthDependencies();
+  setupOnboardingDependencies();
   setupLessonsDependencies();
   setupClassroomsDependencies();
   setupMessagesDependencies();

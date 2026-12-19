@@ -1,4 +1,4 @@
-﻿import 'package:eduvia_mobile/core/common/widgets/app_logo.dart';
+﻿import 'package:eduvia_mobile/core/common/widgets/eduvia_unauth_scaffold.dart';
 import 'package:flutter/material.dart';
 
 /// Shared scaffold for every unauthenticated screen, matching the web
@@ -14,35 +14,9 @@ class AuthLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AppLogo(size: 32, showWordmark: true),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: maxContentWidth,
-                    ),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return EduviaUnauthScaffold(
+      maxContentWidth: maxContentWidth,
+      child: child,
     );
   }
 }

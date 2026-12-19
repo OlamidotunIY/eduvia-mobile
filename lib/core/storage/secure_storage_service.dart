@@ -7,6 +7,15 @@ class SecureStorageService {
   static const _accessTokenExpiryKey = 'auth.access_token_expiry';
   static const _refreshTokenExpiryKey = 'auth.refresh_token_expiry';
   static const _deviceFingerprintKey = 'device.fingerprint';
+  static const _pendingRegistrationIdKey = 'auth.pending_registration_id';
+  static const _pendingRegistrationContinuationKey =
+      'auth.pending_registration_continuation';
+  static const _pendingRegistrationProviderKey =
+      'auth.pending_registration_provider';
+  static const _pendingRegistrationEmailKey =
+      'auth.pending_registration_email';
+  static const _preferredOnboardingRoleKey = 'onboarding.preferred_role';
+  static const _signupCountryKey = 'onboarding.signup_country';
 
   final FlutterSecureStorage _storage;
 
@@ -20,6 +29,23 @@ class SecureStorageService {
 
   Future<String?> readDeviceFingerprint() =>
       _storage.read(key: _deviceFingerprintKey);
+
+  Future<String?> readPendingRegistrationId() =>
+      _storage.read(key: _pendingRegistrationIdKey);
+
+  Future<String?> readPendingRegistrationContinuation() =>
+      _storage.read(key: _pendingRegistrationContinuationKey);
+
+  Future<String?> readPendingRegistrationProvider() =>
+      _storage.read(key: _pendingRegistrationProviderKey);
+
+  Future<String?> readPendingRegistrationEmail() =>
+      _storage.read(key: _pendingRegistrationEmailKey);
+
+  Future<String?> readPreferredOnboardingRole() =>
+      _storage.read(key: _preferredOnboardingRoleKey);
+
+  Future<String?> readSignupCountry() => _storage.read(key: _signupCountryKey);
 
   Future<void> writeSession({
     required String sessionId,
@@ -43,6 +69,60 @@ class SecureStorageService {
 
   Future<void> writeDeviceFingerprint(String fingerprint) =>
       _storage.write(key: _deviceFingerprintKey, value: fingerprint);
+
+  Future<void> writePendingRegistration({
+    required String registrationRequestId,
+    required String registrationContinuation,
+    required String provider,
+    String? email,
+  }) async {
+    await _storage.write(
+      key: _pendingRegistrationIdKey,
+      value: registrationRequestId,
+    );
+    await _storage.write(
+      key: _pendingRegistrationContinuationKey,
+      value: registrationContinuation,
+    );
+    await _storage.write(
+      key: _pendingRegistrationProviderKey,
+      value: provider,
+    );
+    if (email != null && email.isNotEmpty) {
+      await _storage.write(key: _pendingRegistrationEmailKey, value: email);
+    } else {
+      await _storage.delete(key: _pendingRegistrationEmailKey);
+    }
+  }
+
+  Future<void> writePreferredOnboardingRole(String? role) async {
+    if (role == 'teacher' || role == 'parent') {
+      await _storage.write(key: _preferredOnboardingRoleKey, value: role);
+    } else {
+      await _storage.delete(key: _preferredOnboardingRoleKey);
+    }
+  }
+
+  Future<void> writeSignupCountry(String? country) async {
+    final normalized = country?.trim().toUpperCase();
+    if (normalized != null && normalized.length == 2) {
+      await _storage.write(key: _signupCountryKey, value: normalized);
+    } else {
+      await _storage.delete(key: _signupCountryKey);
+    }
+  }
+
+  Future<void> clearPendingRegistration() async {
+    await _storage.delete(key: _pendingRegistrationIdKey);
+    await _storage.delete(key: _pendingRegistrationContinuationKey);
+    await _storage.delete(key: _pendingRegistrationProviderKey);
+    await _storage.delete(key: _pendingRegistrationEmailKey);
+  }
+
+  Future<void> clearOnboardingContext() async {
+    await _storage.delete(key: _preferredOnboardingRoleKey);
+    await _storage.delete(key: _signupCountryKey);
+  }
 
   Future<void> clearSession() async {
     await _storage.delete(key: _sessionIdKey);

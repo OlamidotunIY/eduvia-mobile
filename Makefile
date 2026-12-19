@@ -2,8 +2,10 @@
 
 APP_ENV ?= testing
 API_BASE_URL ?= https://api.eduvia.name.ng
-LOCAL_API_URL ?= http://10.0.2.2:3000
+LOCAL_API_URL ?= https://api.eduvia.name.ng
 GOOGLE_WEB_CLIENT_ID ?= 648812928641-434njirpiufp058512o0hbcc55qpc793.apps.googleusercontent.com
+BUMP ?= auto
+BUMP_SCRIPT = powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/bump-version.ps1
 
 ANDROID_APK ?= build/app/outputs/flutter-apk/app-release.apk
 ANDROID_RELEASE_NOTES ?= Testing build deployed from local workstation
@@ -43,7 +45,7 @@ else
 	endif
 endif
 
-.PHONY: help setup-env analyze clean pub-get devices run-local run-testing build-apk build-apk-split install-android android-sha1 firebase-login firebase-check firebase-use firebase-fetch-config check-firebase-env distribute-only deploy-firebase
+.PHONY: help setup-env analyze clean pub-get devices run-local run-testing build-apk build-apk-split install-android android-sha1 bump bump-patch bump-minor bump-major bump-build firebase-login firebase-check firebase-use firebase-fetch-config check-firebase-env distribute-only deploy-firebase
 
 help:
 	@echo "Eduvia Mobile (Android Testing and Firebase Distribution)"
@@ -56,12 +58,14 @@ help:
 	@echo "  make build-apk-split       Build split-per-abi Android release APKs"
 	@echo "  make install-android       Build release APK and install onto connected Android device"
 	@echo "  make android-sha1          Print Android debug/release signing SHA-1 fingerprints"
+	@echo "  make bump [BUMP=auto]      Bump version in pubspec.yaml (auto|major|minor|patch|build)"
+	@echo "  make bump-patch|minor|major Force a patch, minor, or major version bump (+ build)"
 	@echo "  make firebase-login        Sign in to Firebase CLI on this laptop"
 	@echo "  make firebase-check        Verify Firebase auth, service account JSON, and .env.firebase"
 	@echo "  make firebase-use          Select active Firebase project from .env.firebase"
 	@echo "  make firebase-fetch-config Download android/app/google-services.json via Firebase CLI"
-	@echo "  make deploy-firebase       Build Android release APK and upload to Firebase App Distribution"
-	@echo "  make distribute-only       Upload existing $(ANDROID_APK) without rebuilding"
+	@echo "  make deploy-firebase       Auto-bump version, build release APK, and upload to Firebase"
+	@echo "  make distribute-only       Upload existing $(ANDROID_APK) without rebuilding or bumping"
 	@echo "  make analyze               Run dart analyze across lib and test"
 	@echo "  make clean                 Clean build artifacts and run flutter pub get"
 
@@ -142,11 +146,30 @@ firebase-fetch-config: check-firebase-env
 	$(FIREBASE_CMD) apps:sdkconfig ANDROID "$(FIREBASE_ANDROID_APP_ID)" --project "$(FIREBASE_PROJECT_ID)" -o android/app/google-services.json
 	@echo "=> Saved android/app/google-services.json (gitignored)"
 
+bump:
+	$(BUMP_SCRIPT) -Mode $(BUMP)
+
+bump-patch:
+	$(BUMP_SCRIPT) -Mode patch
+
+bump-minor:
+	$(BUMP_SCRIPT) -Mode minor
+
+bump-major:
+	$(BUMP_SCRIPT) -Mode major
+
+bump-build:
+	$(BUMP_SCRIPT) -Mode build
+
 distribute-only: check-firebase-env
 	$(if $(wildcard $(ANDROID_APK)),,$(error APK not found at $(ANDROID_APK). Run 'make build-apk' or 'make deploy-firebase' first.))
 	@echo "=> Uploading $(ANDROID_APK) to Firebase App Distribution..."
 	$(FIREBASE_CMD) appdistribution:distribute "$(ANDROID_APK)" $(FIREBASE_DISTRIBUTE_FLAGS)
 
-deploy-firebase: check-firebase-env build-apk
+deploy-firebase: check-firebase-env
+	$(BUMP_SCRIPT) -Mode $(BUMP)
+	@echo "=> Building Android release APK ($(APP_ENV) -> $(API_BASE_URL))..."
+	$(FLUTTER) build apk --release $(DART_DEFINES)
+	@echo "=> Built $(ANDROID_APK)"
 	@echo "=> Uploading $(ANDROID_APK) to Firebase App Distribution..."
 	$(FIREBASE_CMD) appdistribution:distribute "$(ANDROID_APK)" $(FIREBASE_DISTRIBUTE_FLAGS)

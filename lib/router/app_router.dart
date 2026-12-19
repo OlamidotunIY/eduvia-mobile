@@ -1,9 +1,12 @@
 ﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/device_verification_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:eduvia_mobile/features/auth/presentation/pages/registration_callback_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/sign_up_page.dart';
+import 'package:eduvia_mobile/features/auth/presentation/pages/verify_email_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classroom_detail_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classrooms_page.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/pages/command_center_page.dart';
@@ -14,6 +17,9 @@ import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
 import 'package:eduvia_mobile/features/messages/presentation/pages/messages_page.dart';
 import 'package:eduvia_mobile/features/messages/presentation/pages/messages_room_page.dart';
+import 'package:eduvia_mobile/features/onboarding/presentation/pages/create_organization_page.dart';
+import 'package:eduvia_mobile/features/onboarding/presentation/pages/organization_choice_page.dart';
+import 'package:eduvia_mobile/features/onboarding/presentation/pages/role_selection_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -26,6 +32,7 @@ import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
+import 'package:eduvia_mobile/router/paths/onboarding_paths.dart';
 import 'package:eduvia_mobile/router/paths/splash_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -64,6 +71,31 @@ class AppRouter {
           path: AuthPaths.deviceVerification,
           name: 'deviceVerification',
           builder: (_, _) => const DeviceVerificationPage(),
+        ),
+        GoRoute(
+          path: AuthPaths.verifyEmail,
+          name: 'verifyEmail',
+          builder: (_, _) => const VerifyEmailPage(),
+        ),
+        GoRoute(
+          path: AuthPaths.registrationCallback,
+          name: 'registrationCallback',
+          builder: (_, _) => const RegistrationCallbackPage(),
+        ),
+        GoRoute(
+          path: OnboardingPaths.roleSelection,
+          name: 'onboarding',
+          builder: (_, _) => const RoleSelectionPage(),
+        ),
+        GoRoute(
+          path: OnboardingPaths.organizationChoice,
+          name: 'onboardingOrganization',
+          builder: (_, _) => const OrganizationChoicePage(),
+        ),
+        GoRoute(
+          path: OnboardingPaths.createOrganization,
+          name: 'onboardingCreateOrganization',
+          builder: (_, _) => const CreateOrganizationPage(),
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) =>
@@ -201,23 +233,73 @@ class AppRouter {
     final isOnSplash = location == SplashPaths.splash;
     final isOnPublicAuth = _publicAuthPaths.contains(location);
     final isOnDeviceVerification = location == AuthPaths.deviceVerification;
+    final isOnVerifyEmail = location == AuthPaths.verifyEmail;
+    final isOnRegistrationCallback = location == AuthPaths.registrationCallback;
 
     return switch (_authBloc.state) {
-      Authenticated() =>
-        isOnSplash || isOnPublicAuth || isOnDeviceVerification
-            ? HomePaths.home
-            : null,
+      Authenticated(:final user) => _redirectAuthenticated(
+        location: location,
+        user: user,
+        isOnSplash: isOnSplash,
+        isOnPublicAuth: isOnPublicAuth,
+        isOnDeviceVerification: isOnDeviceVerification,
+        isOnVerifyEmail: isOnVerifyEmail,
+        isOnRegistrationCallback: isOnRegistrationCallback,
+      ),
       DeviceVerificationPending() =>
         isOnDeviceVerification ? null : AuthPaths.deviceVerification,
+      RegistrationProvisioningPending() =>
+        isOnRegistrationCallback ? null : AuthPaths.registrationCallback,
       RegistrationVerificationPending() =>
-        isOnPublicAuth ? null : AuthPaths.signUp,
+        isOnVerifyEmail ? null : AuthPaths.verifyEmail,
       Unauthenticated() =>
-        isOnPublicAuth
-            ? null
-            : AuthPaths.login,
+        isOnPublicAuth ? null : AuthPaths.login,
       AuthInitial() => isOnSplash ? null : SplashPaths.splash,
       AuthLoading() => null,
     };
+  }
+
+  String? _redirectAuthenticated({
+    required String location,
+    required User user,
+    required bool isOnSplash,
+    required bool isOnPublicAuth,
+    required bool isOnDeviceVerification,
+    required bool isOnVerifyEmail,
+    required bool isOnRegistrationCallback,
+  }) {
+    final hasActiveOrg =
+        user.activeOrganizationId != null &&
+        user.activeOrganizationId!.isNotEmpty;
+
+    if (!user.isOnboardingCompleted) {
+      return location == OnboardingPaths.roleSelection
+          ? null
+          : OnboardingPaths.roleSelection;
+    }
+
+    final isOnTeacherOrgRoute =
+        location == OnboardingPaths.organizationChoice ||
+        location == OnboardingPaths.createOrganization;
+    if (isOnTeacherOrgRoute) {
+      return user.isTeacher && !hasActiveOrg ? null : HomePaths.home;
+    }
+
+    if (location == OnboardingPaths.roleSelection) {
+      return user.isTeacher && !hasActiveOrg
+          ? OnboardingPaths.organizationChoice
+          : HomePaths.home;
+    }
+
+    if (isOnSplash ||
+        isOnPublicAuth ||
+        isOnDeviceVerification ||
+        isOnVerifyEmail ||
+        isOnRegistrationCallback) {
+      return HomePaths.home;
+    }
+
+    return null;
   }
 
   void dispose() {

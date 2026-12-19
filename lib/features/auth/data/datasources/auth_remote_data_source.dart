@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/error/exceptions.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/network/api_exception_mapper.dart';
 import 'package:eduvia_mobile/features/auth/data/models/auth_session_model.dart';
+import 'package:eduvia_mobile/features/auth/data/models/registration_status_model.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/registration_result.dart';
 
@@ -172,6 +173,29 @@ class AuthRemoteDataSource {
       );
     } on ServerException {
       rethrow;
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<RegistrationStatusModel> getRegistrationStatus({
+    required String registrationRequestId,
+    required String registrationContinuation,
+  }) async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/auth/registrations/$registrationRequestId',
+        queryParameters: {'continuation': registrationContinuation},
+      );
+      final data = response.data;
+      if (data == null) {
+        throw const ServerException('Empty response received from server.');
+      }
+      return RegistrationStatusModel.fromJson(data);
+    } on ServerException {
+      rethrow;
+    } on FormatException catch (error) {
+      throw ServerException(error.message);
     } on DioException catch (error) {
       throw mapDioException(error);
     }

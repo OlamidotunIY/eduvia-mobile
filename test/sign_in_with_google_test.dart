@@ -2,7 +2,9 @@ import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/pending_registration.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/registration_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/registration_status.dart';
 import 'package:eduvia_mobile/features/auth/domain/repository/auth_repository.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/sign_in_with_google.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +55,27 @@ class _FakeAuthRepository implements AuthRepository {
     required String country,
     required String role,
   }) => throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, RegistrationStatus>> getRegistrationStatus({
+    required String registrationRequestId,
+    required String registrationContinuation,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<PendingRegistration?> readPendingRegistration() async => null;
+
+  @override
+  Future<void> clearPendingRegistration() async {}
+
+  @override
+  Stream<String> watchRegistrationReady({
+    required String registrationRequestId,
+    required String registrationContinuation,
+  }) => const Stream.empty();
+
+  @override
+  void stopWatchingRegistrationReady() {}
 }
 
 void main() {

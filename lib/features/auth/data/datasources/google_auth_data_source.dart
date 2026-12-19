@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/error/exceptions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Wraps native Google Sign-In (Android Credential Manager / iOS GIDSignIn).
@@ -32,12 +33,18 @@ class GoogleAuthDataSource {
       }
       return idToken;
     } on GoogleSignInException catch (error) {
+      debugPrint(
+        '[GoogleAuth] GoogleSignInException(code=${error.code.name}, description=${error.description})',
+      );
       if (error.code == GoogleSignInExceptionCode.canceled) {
         return null;
       }
       throw ServerException(
         error.description ?? 'Google sign-in failed (${error.code.name}).',
       );
+    } catch (error) {
+      debugPrint('[GoogleAuth] Unexpected error: $error');
+      throw ServerException('Google sign-in failed: $error');
     }
   }
 

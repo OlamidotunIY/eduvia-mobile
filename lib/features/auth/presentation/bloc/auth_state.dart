@@ -42,8 +42,30 @@ final class RegistrationVerificationPending extends AuthState {
   const RegistrationVerificationPending({
     required this.email,
     required this.message,
+    this.registrationRequestId = '',
+    this.registrationContinuation = '',
+    this.isSubmitting = false,
   });
 
   final String email;
   final String message;
+  final String registrationRequestId;
+  final String registrationContinuation;
+  final bool isSubmitting;
+}
+
+final class RegistrationProvisioningPending extends AuthState {
+  const RegistrationProvisioningPending({
+    required this.registrationRequestId,
+    required this.registrationContinuation,
+    this.stepIndex = 1,
+    this.errorMessage,
+  });
+
+  final String registrationRequestId;
+  final String registrationContinuation;
+
+  /// 1 = provisioning Eduvia account, 2 = starting workspace session.
+  final int stepIndex;
+  final String? errorMessage;
 }

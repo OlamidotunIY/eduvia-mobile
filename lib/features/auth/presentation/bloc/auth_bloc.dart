@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/usecase/usecase.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
+import 'package:eduvia_mobile/features/auth/domain/entities/registration_status.dart';
+import 'package:eduvia_mobile/features/auth/domain/repository/auth_repository.dart';
+import 'package:eduvia_mobile/features/auth/domain/usecases/get_registration_status.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/login.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/logout.dart';
 import 'package:eduvia_mobile/features/auth/domain/usecases/register_email.dart';
@@ -26,6 +31,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required ResendOtp resendOtp,
     required Logout logout,
     RegisterEmail? registerEmail,
+    GetRegistrationStatus? getRegistrationStatus,
+    AuthRepository? authRepository,
     required SignInWithGoogle signInWithGoogle,
     required ProfileRepository profileRepository,
     required AppUserCubit appUserCubit,
@@ -36,6 +43,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     resendOtp,
     logout,
     registerEmail,
+    getRegistrationStatus,
+    authRepository,
     signInWithGoogle,
     profileRepository,
     appUserCubit,
@@ -48,6 +57,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this._resendOtp,
     this._logout,
     this._registerEmail,
+    this._getRegistrationStatus,
+    this._authRepository,
     this._signInWithGoogle,
     this._profileRepository,
     this._appUserCubit,
@@ -59,6 +70,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<DeviceOtpResendRequested>(_onDeviceOtpResendRequested);
     on<LogoutRequested>(_onLogoutRequested);
     on<GoogleSignInRequested>(_onGoogleSignInRequested);
+    on<RegistrationCompletionCheckRequested>(
+      _onRegistrationCompletionCheckRequested,
+    );
+    on<RegistrationOtpSubmitted>(_onRegistrationOtpSubmitted);
+    on<RegistrationOtpResendRequested>(_onRegistrationOtpResendRequested);
+    on<RegistrationHandoffCancelled>(_onRegistrationHandoffCancelled);
+    on<AuthUserUpdated>(_onAuthUserUpdated);
   }
 
   final RestoreSession _restoreSession;
@@ -67,9 +85,77 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final ResendOtp _resendOtp;
   final Logout _logout;
   final RegisterEmail? _registerEmail;
+  final GetRegistrationStatus? _getRegistrationStatus;
+  final AuthRepository? _authRepository;
   final SignInWithGoogle _signInWithGoogle;
   final ProfileRepository _profileRepository;
   final AppUserCubit _appUserCubit;
+
+  StreamSubscription<String>? _registrationReadySub;
+  Timer? _registrationPollTimer;
+  int _registrationPollCount = 0;
+  bool _isCheckingRegistration = false;
+
+  @override
+  Future<void> close() async {
+    _stopRegistrationHandoff();
+    await super.close();
+  }
+
+  void _stopRegistrationHandoff() {
+    _registrationReadySub?.cancel();
+    _registrationReadySub = null;
+    _registrationPollTimer?.cancel();
+    _registrationPollTimer = null;
+    _registrationPollCount = 0;
+    _authRepository?.stopWatchingRegistrationReady();
+  }
+
+  void _beginRegistrationHandoff({
+    required String registrationRequestId,
+    required String registrationContinuation,
+  }) {
+    _stopRegistrationHandoff();
+    final stream = _authRepository?.watchRegistrationReady(
+      registrationRequestId: registrationRequestId,
+      registrationContinuation: registrationContinuation,
+    );
+    _registrationReadySub = stream?.listen((readyId) {
+      if (readyId == registrationRequestId && !isClosed) {
+        add(
+          RegistrationCompletionCheckRequested(
+            registrationRequestId: registrationRequestId,
+            registrationContinuation: registrationContinuation,
+          ),
+        );
+      }
+    });
+
+    // Trigger an immediate check plus a 2s fallback poll in case socket delivery
+    // lags behind provisioning completion on mobile connections.
+    if (!isClosed) {
+      add(
+        RegistrationCompletionCheckRequested(
+          registrationRequestId: registrationRequestId,
+          registrationContinuation: registrationContinuation,
+        ),
+      );
+    }
+    _registrationPollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (isClosed) return;
+      _registrationPollCount++;
+      if (_registrationPollCount > 90) {
+        _stopRegistrationHandoff();
+        return;
+      }
+      add(
+        RegistrationCompletionCheckRequested(
+          registrationRequestId: registrationRequestId,
+          registrationContinuation: registrationContinuation,
+        ),
+      );
+    });
+  }
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
     emit(const AuthLoading(source: AuthLoadingSource.sessionRestore));
@@ -77,11 +163,44 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     await result.fold(
       (failure) async => emit(Unauthenticated(message: failure.message)),
       (session) async {
-        if (session == null) {
+        if (session != null) {
+          await _loadCurrentUser(emit);
+          return;
+        }
+        final pending = await _authRepository?.readPendingRegistration();
+        if (pending == null) {
           emit(const Unauthenticated());
           return;
         }
-        await _loadCurrentUser(emit);
+        if (pending.isGoogle) {
+          emit(
+            RegistrationProvisioningPending(
+              registrationRequestId: pending.registrationRequestId,
+              registrationContinuation: pending.registrationContinuation,
+            ),
+          );
+          _beginRegistrationHandoff(
+            registrationRequestId: pending.registrationRequestId,
+            registrationContinuation: pending.registrationContinuation,
+          );
+          return;
+        }
+        final pendingEmail = pending.email;
+        if (pending.isCredentials &&
+            pendingEmail != null &&
+            pendingEmail.isNotEmpty) {
+          emit(
+            RegistrationVerificationPending(
+              email: pendingEmail,
+              registrationRequestId: pending.registrationRequestId,
+              registrationContinuation: pending.registrationContinuation,
+              message:
+                  'Check $pendingEmail for your verification code to finish creating your account.',
+            ),
+          );
+          return;
+        }
+        emit(const Unauthenticated());
       },
     );
   }
@@ -135,9 +254,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
     result.fold(
       (failure) => emit(Unauthenticated(message: failure.message)),
-      (_) => emit(
+      (registration) => emit(
         RegistrationVerificationPending(
           email: event.email,
+          registrationRequestId: registration.registrationRequestId,
+          registrationContinuation: registration.registrationContinuation,
           message:
               'Check ${event.email} for your verification code to finish creating your account.',
         ),
@@ -184,10 +305,67 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
   }
 
+  Future<void> _onRegistrationOtpSubmitted(
+    RegistrationOtpSubmitted event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(
+      RegistrationVerificationPending(
+        email: event.email,
+        registrationRequestId: event.registrationRequestId,
+        registrationContinuation: event.registrationContinuation,
+        message: 'Verifying your email code…',
+        isSubmitting: true,
+      ),
+    );
+    final verification = await _verifyDevice(
+      VerifyDeviceParams(email: event.email, otp: event.otp),
+    );
+    await verification.fold(
+      (failure) async => emit(
+        RegistrationVerificationPending(
+          email: event.email,
+          registrationRequestId: event.registrationRequestId,
+          registrationContinuation: event.registrationContinuation,
+          message: failure.message,
+        ),
+      ),
+      (_) async {
+        await _loadCurrentUser(emit);
+      },
+    );
+  }
+
+  Future<void> _onRegistrationOtpResendRequested(
+    RegistrationOtpResendRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final result = await _resendOtp(event.email);
+    result.fold(
+      (failure) => emit(
+        RegistrationVerificationPending(
+          email: event.email,
+          registrationRequestId: event.registrationRequestId,
+          registrationContinuation: event.registrationContinuation,
+          message: failure.message,
+        ),
+      ),
+      (_) => emit(
+        RegistrationVerificationPending(
+          email: event.email,
+          registrationRequestId: event.registrationRequestId,
+          registrationContinuation: event.registrationContinuation,
+          message: 'A new code has been sent to ${event.email}.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _onLogoutRequested(
     LogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
+    _stopRegistrationHandoff();
     emit(const AuthLoading(source: AuthLoadingSource.logout));
     await _logout(NoParams());
     _appUserCubit.clear();
@@ -208,16 +386,94 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             await _loadCurrentUser(emit);
           case GoogleLoginCancelled():
             emit(const Unauthenticated());
-          case GoogleRegistrationPending():
+          case GoogleRegistrationPending(
+            :final registrationRequestId,
+            :final registrationContinuation,
+          ):
             emit(
-              const Unauthenticated(
-                message:
-                    'Google account verified. Complete onboarding on web or once mobile onboarding is connected.',
+              RegistrationProvisioningPending(
+                registrationRequestId: registrationRequestId,
+                registrationContinuation: registrationContinuation,
               ),
+            );
+            _beginRegistrationHandoff(
+              registrationRequestId: registrationRequestId,
+              registrationContinuation: registrationContinuation,
             );
         }
       },
     );
+  }
+
+  Future<void> _onRegistrationCompletionCheckRequested(
+    RegistrationCompletionCheckRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final getStatus = _getRegistrationStatus;
+    if (getStatus == null || _isCheckingRegistration) return;
+    if (state is! RegistrationProvisioningPending) return;
+
+    _isCheckingRegistration = true;
+    try {
+      final result = await getStatus(
+        GetRegistrationStatusParams(
+          registrationRequestId: event.registrationRequestId,
+          registrationContinuation: event.registrationContinuation,
+        ),
+      );
+      if (state is! RegistrationProvisioningPending) return;
+
+      await result.fold(
+        (failure) async {
+          emit(
+            RegistrationProvisioningPending(
+              registrationRequestId: event.registrationRequestId,
+              registrationContinuation: event.registrationContinuation,
+              errorMessage: failure.message,
+            ),
+          );
+        },
+        (status) async {
+          if (status.session != null) {
+            _stopRegistrationHandoff();
+            emit(
+              RegistrationProvisioningPending(
+                registrationRequestId: event.registrationRequestId,
+                registrationContinuation: event.registrationContinuation,
+                stepIndex: 2,
+              ),
+            );
+            await _loadCurrentUser(emit);
+            return;
+          }
+          if (status.nextAction == RegistrationNextAction.signIn) {
+            _stopRegistrationHandoff();
+            emit(
+              const Unauthenticated(
+                message:
+                    'This Google sign-up session has already completed or expired. Sign in with Google to continue.',
+              ),
+            );
+          }
+        },
+      );
+    } finally {
+      _isCheckingRegistration = false;
+    }
+  }
+
+  Future<void> _onRegistrationHandoffCancelled(
+    RegistrationHandoffCancelled event,
+    Emitter<AuthState> emit,
+  ) async {
+    _stopRegistrationHandoff();
+    await _authRepository?.clearPendingRegistration();
+    emit(const Unauthenticated());
+  }
+
+  void _onAuthUserUpdated(AuthUserUpdated event, Emitter<AuthState> emit) {
+    _appUserCubit.setUser(event.user);
+    emit(Authenticated(event.user));
   }
 
   Future<void> _loadCurrentUser(Emitter<AuthState> emit) async {

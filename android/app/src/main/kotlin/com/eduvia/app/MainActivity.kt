@@ -1,4 +1,4 @@
-package com.eduvia.eduvia_mobile
+package com.eduvia.app
 
 import io.flutter.embedding.android.FlutterActivity
 

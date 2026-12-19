@@ -59,3 +59,4 @@ android/app/google-services.json
 android/key.properties
 **/*.jks
 **/*.keystore
+.firebase-last-bump-sha
