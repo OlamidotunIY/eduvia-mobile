@@ -27,6 +27,18 @@ class SecureStorageService {
 
   Future<String?> readRefreshToken() => _storage.read(key: _refreshTokenKey);
 
+  Future<DateTime?> readAccessTokenExpiry() async {
+    final raw = await _storage.read(key: _accessTokenExpiryKey);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  Future<DateTime?> readRefreshTokenExpiry() async {
+    final raw = await _storage.read(key: _refreshTokenExpiryKey);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
   Future<String?> readDeviceFingerprint() =>
       _storage.read(key: _deviceFingerprintKey);
 

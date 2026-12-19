@@ -34,4 +34,24 @@ class ProfileRemoteDataSource {
       throw mapDioException(error);
     }
   }
+
+  Future<UserProfileModel> updateProfile({
+    required String firstName,
+    required String lastName,
+  }) async {
+    try {
+      await _client.dio.patch<void>(
+        '/users/me',
+        data: {
+          'firstName': firstName,
+          'lastName': lastName,
+        },
+      );
+      return await getCurrentUser();
+    } on ServerException {
+      rethrow;
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
 }

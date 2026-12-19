@@ -28,4 +28,18 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return left(Failure(error.message));
     }
   }
+
+  @override
+  Future<Either<Failure, User>> updateProfile({
+    required String firstName,
+    required String lastName,
+  }) async {
+    try {
+      return right(
+        await _remote.updateProfile(firstName: firstName, lastName: lastName),
+      );
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
 }

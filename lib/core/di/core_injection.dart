@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
@@ -13,5 +14,6 @@ void setupCoreDependencies() {
     ..registerLazySingleton(() => const Uuid())
     ..registerLazySingleton(() => DeviceFingerprintService(sl(), sl()))
     ..registerLazySingleton(() => ApiClient(sl()))
-    ..registerLazySingleton(AppUserCubit.new);
+    ..registerLazySingleton(AppUserCubit.new)
+    ..registerLazySingleton(AppWorkspaceModeCubit.new);
 }

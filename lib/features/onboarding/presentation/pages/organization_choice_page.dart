@@ -39,10 +39,10 @@ class OrganizationChoicePage extends StatelessWidget {
               );
 
               final exploreCard = OnboardingChoiceCard(
-                icon: Icons.dashboard_outlined,
-                title: 'Continue to dashboard',
+                icon: Icons.storefront_outlined,
+                title: 'Explore the marketplace',
                 description:
-                    'Go to your home workspace now and connect or create an academy anytime.',
+                    'Browse academies hiring tutors, explore subjects, and create an academy anytime.',
                 onTap: () => context.go(HomePaths.home),
               );
 

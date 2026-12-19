@@ -1,6 +1,6 @@
 ﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
-import 'package:eduvia_mobile/core/common/widgets/app_logo.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
@@ -25,7 +25,52 @@ class AppNavigationShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  List<_ShellNavItem> _itemsForRole(UserRole role) {
+  AppWorkspaceMode _watchMode(BuildContext context, User? user) {
+    try {
+      return context.watch<AppWorkspaceModeCubit>().effectiveModeFor(user);
+    } on Object {
+      return AppWorkspaceModeCubit.hasActiveOrganization(user) ||
+              (user != null && (user.isStudent || user.isAdmin))
+          ? AppWorkspaceMode.dashboard
+          : AppWorkspaceMode.marketplace;
+    }
+  }
+
+  List<_ShellNavItem> _itemsForMode(UserRole role, AppWorkspaceMode mode) {
+    if (mode == AppWorkspaceMode.marketplace) {
+      return [
+        const _ShellNavItem(
+          icon: Icons.storefront_outlined,
+          selectedIcon: Icons.storefront_rounded,
+          label: 'Home',
+        ),
+        _ShellNavItem(
+          icon: role == UserRole.parent
+              ? Icons.family_restroom_outlined
+              : Icons.assignment_turned_in_outlined,
+          selectedIcon: role == UserRole.parent
+              ? Icons.family_restroom_rounded
+              : Icons.assignment_turned_in_rounded,
+          label: role == UserRole.parent ? 'Children' : 'Applications',
+        ),
+        const _ShellNavItem(
+          icon: Icons.chat_bubble_outline_rounded,
+          selectedIcon: Icons.chat_bubble_rounded,
+          label: 'Messages',
+        ),
+        const _ShellNavItem(
+          icon: Icons.notifications_outlined,
+          selectedIcon: Icons.notifications_rounded,
+          label: 'Notifications',
+        ),
+        const _ShellNavItem(
+          icon: Icons.person_outline_rounded,
+          selectedIcon: Icons.person_rounded,
+          label: 'Account',
+        ),
+      ];
+    }
+
     const firstLabel = 'Home';
     const firstIcon = Icons.home_outlined;
     const firstSelectedIcon = Icons.home_rounded;
@@ -86,76 +131,27 @@ class AppNavigationShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userState = context.watch<AppUserCubit>().state;
-    final role = userState is AppUserAuthenticated
-        ? userState.user.role
-        : UserRole.pending;
-    final items = _itemsForRole(role);
+    final user = userState is AppUserAuthenticated ? userState.user : null;
+    final role = user?.role ?? UserRole.pending;
+    final mode = _watchMode(context, user);
+    final items = _itemsForMode(role, mode);
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final selectedIndex = navigationShell.currentIndex;
-    final useRail = !context.isCompact; // >= 600dp (portrait & landscape tablets)
-    final isExtendedRail = context.screenWidth >= AppBreakpoints.largeTabletMin;
+    final useSidebar = !context.isCompact;
 
-    if (useRail) {
+    if (useSidebar) {
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
+            _TabletSidebar(
+              items: items,
               selectedIndex: selectedIndex,
-              extended: isExtendedRail,
-              minWidth: 72,
-              minExtendedWidth: 210,
-              onDestinationSelected: (index) => navigationShell.goBranch(
+              pallet: pallet,
+              onSelect: (index) => navigationShell.goBranch(
                 index,
                 initialLocation: index == selectedIndex,
               ),
-              backgroundColor: pallet.card,
-              indicatorColor: pallet.primary.withValues(alpha: 0.14),
-              labelType: isExtendedRail
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.all,
-              leading: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  isExtendedRail ? 14 : 0,
-                  14,
-                  isExtendedRail ? 14 : 0,
-                  18,
-                ),
-                child: isExtendedRail
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AppLogo(size: 30),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Eduvia',
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: pallet.foreground,
-                            ),
-                          ),
-                        ],
-                      )
-                    : const AppLogo(size: 32),
-              ),
-              selectedIconTheme: IconThemeData(color: pallet.primary),
-              unselectedIconTheme: IconThemeData(color: pallet.mutedForeground),
-              selectedLabelTextStyle: textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: pallet.primary,
-              ),
-              unselectedLabelTextStyle: textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: pallet.mutedForeground,
-              ),
-              destinations: [
-                for (final item in items)
-                  NavigationRailDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.selectedIcon),
-                    label: Text(item.label),
-                  ),
-              ],
             ),
             Container(width: 1, color: pallet.surfaceSubtle),
             Expanded(child: navigationShell),
@@ -192,6 +188,110 @@ class AppNavigationShell extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-height, logo-free, icon-only tablet sidebar with generous circular hit
+/// targets and a fully rounded circular active indicator.
+class _TabletSidebar extends StatelessWidget {
+  const _TabletSidebar({
+    required this.items,
+    required this.selectedIndex,
+    required this.pallet,
+    required this.onSelect,
+  });
+
+  final List<_ShellNavItem> items;
+  final int selectedIndex;
+  final AppPallet pallet;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+
+    return ColoredBox(
+      color: pallet.card,
+      child: SafeArea(
+        right: false,
+        child: SizedBox(
+          width: 80,
+          height: double.infinity,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var index = 0; index < items.length; index++) ...[
+                if (index > 0) const SizedBox(height: 12),
+                _SidebarIconButton(
+                  item: items[index],
+                  selected: selectedIndex == index,
+                  pallet: pallet,
+                  duration: duration,
+                  onTap: () => onSelect(index),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarIconButton extends StatelessWidget {
+  const _SidebarIconButton({
+    required this.item,
+    required this.selected,
+    required this.pallet,
+    required this.duration,
+    required this.onTap,
+  });
+
+  final _ShellNavItem item;
+  final bool selected;
+  final AppPallet pallet;
+  final Duration duration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: Tooltip(
+        message: item.label,
+        child: Material(
+          color: AppPallet.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: EduviaMotion.easeOut,
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? pallet.primary : AppPallet.transparent,
+              ),
+              child: Icon(
+                selected ? item.selectedIcon : item.icon,
+                size: 26,
+                color: selected
+                    ? pallet.primaryForeground
+                    : pallet.mutedForeground,
               ),
             ),
           ),
@@ -250,15 +350,13 @@ class _DockNavTab extends StatelessWidget {
               size: 22,
               color: color,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               item.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
               style: textTheme.bodySmall?.copyWith(
                 fontSize: 11,
-                height: 1.05,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: color,
               ),

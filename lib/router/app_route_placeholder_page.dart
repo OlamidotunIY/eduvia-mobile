@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
@@ -12,6 +13,7 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
+import 'package:eduvia_mobile/router/paths/onboarding_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -237,18 +239,7 @@ class AppRoutePlaceholderPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const EduviaInfoBanner(
-                    title: 'Web & Mobile Scope',
-                    message:
-                        'Organization settings, classroom creation, and billing are managed on Eduvia Web. Switch active organizations anytime from the Home header.',
-                  ),
-                  const SizedBox(height: 20),
-                  EduviaButton(
-                    label: 'Go to Today\'s Schedule',
-                    icon: Icons.home_outlined,
-                    variant: EduviaButtonVariant.secondary,
-                    onPressed: () => context.go(HomePaths.home),
-                  ),
+                  _buildModeSection(context, user),
                   if (authBloc != null) ...[
                     const SizedBox(height: 10),
                     EduviaButton(
@@ -263,6 +254,81 @@ class AppRoutePlaceholderPage extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildModeSection(BuildContext context, User user) {
+    AppWorkspaceModeCubit? modeCubit;
+    try {
+      modeCubit = context.watch<AppWorkspaceModeCubit>();
+    } on Object {
+      modeCubit = null;
+    }
+
+    final hasActiveOrg = AppWorkspaceModeCubit.hasActiveOrganization(user);
+    final activeMode =
+        modeCubit?.effectiveModeFor(user) ??
+        (hasActiveOrg || user.isStudent || user.isAdmin
+            ? AppWorkspaceMode.dashboard
+            : AppWorkspaceMode.marketplace);
+
+    if (!hasActiveOrg && AppWorkspaceModeCubit.canAccessMarketplace(user)) {
+      return Column(
+        children: [
+          const EduviaInfoBanner(
+            title: 'Locked to Marketplace Mode',
+            message:
+                'You need at least one active organization before switching to Dashboard Mode.',
+          ),
+          if (user.isTeacher) ...[
+            const SizedBox(height: 14),
+            EduviaButton(
+              label: 'Create an Academy',
+              icon: Icons.add_business_outlined,
+              variant: EduviaButtonVariant.secondary,
+              onPressed: () => context.push(OnboardingPaths.createOrganization),
+            ),
+          ],
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        EduviaInfoBanner(
+          title: activeMode == AppWorkspaceMode.marketplace
+              ? 'Marketplace Mode Active'
+              : 'Dashboard Mode Active',
+          message: activeMode == AppWorkspaceMode.marketplace
+              ? 'Browsing public academies and applications. Switch to Dashboard Mode anytime.'
+              : 'Working inside ${user.activeOrganizationName ?? 'your workspace'}. Switch to Marketplace Mode anytime.',
+        ),
+        if (AppWorkspaceModeCubit.canAccessMarketplace(user) &&
+            modeCubit != null) ...[
+          const SizedBox(height: 14),
+          if (activeMode == AppWorkspaceMode.dashboard)
+            EduviaButton(
+              label: 'Switch to Marketplace Mode',
+              icon: Icons.storefront_outlined,
+              variant: EduviaButtonVariant.secondary,
+              onPressed: () {
+                modeCubit!.switchToMarketplace();
+                context.go(HomePaths.home);
+              },
+            )
+          else
+            EduviaButton(
+              label: 'Switch to Dashboard Mode',
+              icon: Icons.dashboard_outlined,
+              variant: EduviaButtonVariant.secondary,
+              onPressed: () {
+                if (modeCubit!.switchToDashboard(user)) {
+                  context.go(HomePaths.home);
+                }
+              },
+            ),
+        ],
       ],
     );
   }

@@ -129,6 +129,7 @@ class _EduviaErrorStateState extends State<EduviaErrorState> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: EduviaCard(
+            borderless: true,
             radius: widget.compact ? 20 : 24,
             padding: EdgeInsets.symmetric(
               horizontal: widget.compact ? 22 : 28,

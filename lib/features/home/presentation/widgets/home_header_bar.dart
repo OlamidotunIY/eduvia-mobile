@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
@@ -72,6 +73,18 @@ class HomeHeaderBar extends StatelessWidget {
             icon: Icons.auto_awesome_rounded,
             tooltip: 'Command Center',
             onPressed: () => context.push(CommandCenterPaths.commandCenter),
+          ),
+        if (AppWorkspaceModeCubit.canAccessMarketplace(user))
+          EduviaHeaderIconAction(
+            icon: Icons.storefront_outlined,
+            tooltip: 'Marketplace Mode',
+            onPressed: () {
+              try {
+                context.read<AppWorkspaceModeCubit>().switchToMarketplace();
+              } on Object {
+                // Ignore in isolated widget tests without AppWorkspaceModeCubit.
+              }
+            },
           ),
         EduviaHeaderIconAction(
           icon: Icons.notifications_none_rounded,

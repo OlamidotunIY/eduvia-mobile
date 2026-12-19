@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
@@ -8,6 +9,7 @@ import 'package:eduvia_mobile/features/classrooms/di/classrooms_injection.dart';
 import 'package:eduvia_mobile/features/command_center/di/command_center_injection.dart';
 import 'package:eduvia_mobile/features/home/di/home_injection.dart';
 import 'package:eduvia_mobile/features/lessons/di/lessons_injection.dart';
+import 'package:eduvia_mobile/features/marketplace/di/marketplace_injection.dart';
 import 'package:eduvia_mobile/features/messages/di/messages_injection.dart';
 import 'package:eduvia_mobile/features/notifications/di/notifications_injection.dart';
 import 'package:eduvia_mobile/features/onboarding/di/onboarding_injection.dart';
@@ -22,6 +24,7 @@ void main() {
   setupProfileDependencies();
   setupAuthDependencies();
   setupOnboardingDependencies();
+  setupMarketplaceDependencies();
   setupLessonsDependencies();
   setupClassroomsDependencies();
   setupMessagesDependencies();
@@ -61,15 +64,22 @@ class _EduviaAppState extends State<EduviaApp> {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: sl<AppUserCubit>()),
+        BlocProvider.value(value: sl<AppWorkspaceModeCubit>()),
         BlocProvider.value(value: _authBloc),
       ],
-      child: MaterialApp.router(
-        title: 'Eduvia',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightThemeMode,
-        darkTheme: AppTheme.darkThemeMode,
-        themeMode: ThemeMode.system,
-        routerConfig: _appRouter.router,
+      child: BlocListener<AppUserCubit, AppUserState>(
+        listener: (_, state) {
+          final user = state is AppUserAuthenticated ? state.user : null;
+          sl<AppWorkspaceModeCubit>().syncForUser(user);
+        },
+        child: MaterialApp.router(
+          title: 'Eduvia',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightThemeMode,
+          darkTheme: AppTheme.darkThemeMode,
+          themeMode: ThemeMode.system,
+          routerConfig: _appRouter.router,
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 ﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/device_verification_page.dart';
@@ -14,12 +15,17 @@ import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/calendar_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_page.dart';
+import 'package:eduvia_mobile/features/marketplace/presentation/pages/academy_detail_page.dart';
+import 'package:eduvia_mobile/features/marketplace/presentation/pages/marketplace_page.dart';
+import 'package:eduvia_mobile/features/marketplace/presentation/pages/my_applications_page.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
 import 'package:eduvia_mobile/features/messages/presentation/pages/messages_page.dart';
 import 'package:eduvia_mobile/features/messages/presentation/pages/messages_room_page.dart';
+import 'package:eduvia_mobile/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/create_organization_page.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/organization_choice_page.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/role_selection_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/profile_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -30,6 +36,7 @@ import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
 import 'package:eduvia_mobile/router/paths/command_center_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
+import 'package:eduvia_mobile/router/paths/marketplace_paths.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
 import 'package:eduvia_mobile/router/paths/onboarding_paths.dart';
@@ -107,7 +114,13 @@ class AppRouter {
                 GoRoute(
                   path: HomePaths.home,
                   name: 'home',
-                  builder: (_, _) => const HomePage(),
+                  builder: (context, _) {
+                    final user = _watchUser(context);
+                    final mode = _watchMode(context, user);
+                    return mode == AppWorkspaceMode.marketplace
+                        ? const MarketplacePage()
+                        : const HomePage();
+                  },
                 ),
               ],
             ),
@@ -117,7 +130,15 @@ class AppRouter {
                 GoRoute(
                   path: ClassroomsPaths.classrooms,
                   name: 'classrooms',
-                  builder: (_, _) => const ClassroomsPage(),
+                  builder: (context, _) {
+                    final user = _watchUser(context);
+                    final mode = _watchMode(context, user);
+                    if (mode == AppWorkspaceMode.marketplace &&
+                        (user?.isTeacher ?? true)) {
+                      return const MyApplicationsPage();
+                    }
+                    return const ClassroomsPage();
+                  },
                   routes: [
                     GoRoute(
                       path: ClassroomsRouteSegments.classroomDetail,
@@ -147,9 +168,12 @@ class AppRouter {
                   path: CalendarPaths.calendar,
                   name: 'calendar',
                   builder: (context, _) {
-                    final userState = context.watch<AppUserCubit>().state;
-                    final isParent = userState is AppUserAuthenticated &&
-                        userState.user.isParent;
+                    final user = _watchUser(context);
+                    final mode = _watchMode(context, user);
+                    if (mode == AppWorkspaceMode.marketplace) {
+                      return const NotificationsPage();
+                    }
+                    final isParent = user?.isParent ?? false;
                     return isParent
                         ? const AppRoutePlaceholderPage(
                             title: 'Reports & Progress',
@@ -166,14 +190,18 @@ class AppRouter {
                 GoRoute(
                   path: MorePaths.more,
                   name: 'more',
-                  builder: (_, _) => const AppRoutePlaceholderPage(
-                    title: 'More',
-                    kind: AppShellPlaceholderKind.more,
-                  ),
+                  builder: (_, _) => const ProfilePage(),
                 ),
               ],
             ),
           ],
+        ),
+        GoRoute(
+          path: MarketplacePaths.academyDetailPattern,
+          name: 'academyDetail',
+          builder: (_, state) => AcademyDetailPage(
+            slugOrId: state.pathParameters['slugOrId'] ?? '',
+          ),
         ),
         GoRoute(
           path: CommandCenterPaths.commandCenter,
@@ -299,7 +327,28 @@ class AppRouter {
       return HomePaths.home;
     }
 
+    if (location == CommandCenterPaths.commandCenter &&
+        !AppWorkspaceModeCubit.canAccessDashboard(user)) {
+      return HomePaths.home;
+    }
+
     return null;
+  }
+
+  static User? _watchUser(BuildContext context) {
+    final userState = context.watch<AppUserCubit>().state;
+    return userState is AppUserAuthenticated ? userState.user : null;
+  }
+
+  static AppWorkspaceMode _watchMode(BuildContext context, User? user) {
+    try {
+      return context.watch<AppWorkspaceModeCubit>().effectiveModeFor(user);
+    } on Object {
+      return AppWorkspaceModeCubit.hasActiveOrganization(user) ||
+              (user != null && (user.isStudent || user.isAdmin))
+          ? AppWorkspaceMode.dashboard
+          : AppWorkspaceMode.marketplace;
+    }
   }
 
   void dispose() {

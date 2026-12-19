@@ -1,11 +1,19 @@
+import 'package:dio/dio.dart';
 import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 class ApiClient {
-  ApiClient(SecureStorageService storage)
+  ApiClient(this._storage)
     : dio = Dio(
+        BaseOptions(
+          baseUrl: AppConfig.apiBaseUrl,
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 20),
+          headers: const {'Content-Type': 'application/json'},
+        ),
+      ),
+      _refreshDio = Dio(
         BaseOptions(
           baseUrl: AppConfig.apiBaseUrl,
           connectTimeout: const Duration(seconds: 20),
@@ -17,11 +25,12 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           _logRequest(options);
-          final token = await storage.readAccessToken();
-          if (token != null &&
-              token.isNotEmpty &&
+          if (!_isAuthBypassPath(options.path) &&
               !options.headers.containsKey('Authorization')) {
-            options.headers['Authorization'] = 'Bearer $token';
+            final token = await _resolveValidAccessToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
           }
           handler.next(options);
         },
@@ -29,15 +38,172 @@ class ApiClient {
           _logResponse(response);
           handler.next(response);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
           _logError(error);
+          if (_shouldRetryUnauthorized(error)) {
+            final refreshedToken = await _refreshAccessToken();
+            if (refreshedToken != null && refreshedToken.isNotEmpty) {
+              final request = error.requestOptions;
+              request.headers['Authorization'] = 'Bearer $refreshedToken';
+              request.extra['_authRetried'] = true;
+              try {
+                final retryResponse = await dio.fetch<dynamic>(request);
+                return handler.resolve(retryResponse);
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
+              }
+            }
+          }
           handler.next(error);
         },
       ),
     );
   }
 
+  final SecureStorageService _storage;
   final Dio dio;
+  final Dio _refreshDio;
+  Future<String?>? _refreshInFlight;
+
+  static const _refreshLeeway = Duration(seconds: 60);
+
+  static const _authBypassPrefixes = [
+    '/auth/login',
+    '/auth/refresh',
+    '/auth/verify-otp',
+    '/auth/resend-otp',
+    '/auth/register/',
+    '/auth/registrations/',
+    '/auth/request-password-reset',
+    '/auth/change-password',
+    '/auth/google/',
+  ];
+
+  bool _isAuthBypassPath(String path) {
+    return _authBypassPrefixes.any((prefix) => path.startsWith(prefix));
+  }
+
+  bool _shouldRetryUnauthorized(DioException error) {
+    if (error.response?.statusCode != 401) return false;
+    final options = error.requestOptions;
+    if (_isAuthBypassPath(options.path)) return false;
+    if (options.extra['_authRetried'] == true) return false;
+    return true;
+  }
+
+  Future<String?> _resolveValidAccessToken() async {
+    final token = await _storage.readAccessToken();
+    final expiry = await _storage.readAccessTokenExpiry();
+    final nowWithLeeway = DateTime.now().toUtc().add(_refreshLeeway);
+
+    final needsRefresh =
+        token == null ||
+        token.isEmpty ||
+        expiry == null ||
+        expiry.isBefore(nowWithLeeway);
+
+    if (!needsRefresh) return token;
+
+    final sessionId = await _storage.readSessionId();
+    final refreshToken = await _storage.readRefreshToken();
+    if (sessionId == null ||
+        sessionId.isEmpty ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
+      return token;
+    }
+
+    final refreshed = await _refreshAccessToken();
+    return refreshed ?? token;
+  }
+
+  Future<String?> _refreshAccessToken() {
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) return inFlight;
+
+    final future = _performRefresh();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+  }
+
+  Future<String?> _performRefresh() async {
+    final sessionId = await _storage.readSessionId();
+    final refreshToken = await _storage.readRefreshToken();
+    if (sessionId == null ||
+        sessionId.isEmpty ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
+      return null;
+    }
+
+    try {
+      final response = await _refreshDio.post<Map<String, dynamic>>(
+        '/auth/refresh',
+        data: {
+          'sessionId': sessionId,
+          'refreshToken': refreshToken,
+        },
+      );
+      final data = response.data;
+      if (data == null) return null;
+
+      final nextSessionId = data['sessionId'] as String?;
+      final nextAccessToken = data['accessToken'] as String?;
+      final nextRefreshToken = data['refreshToken'] as String?;
+      final accessExpiry = _parseExpiry(data['accessTokenExpiresAt']);
+      final refreshExpiry = _parseExpiry(data['refreshTokenExpiresAt']);
+
+      if (nextSessionId == null ||
+          nextSessionId.isEmpty ||
+          nextAccessToken == null ||
+          nextAccessToken.isEmpty ||
+          nextRefreshToken == null ||
+          nextRefreshToken.isEmpty ||
+          accessExpiry == null ||
+          refreshExpiry == null) {
+        return null;
+      }
+
+      await _storage.writeSession(
+        sessionId: nextSessionId,
+        accessToken: nextAccessToken,
+        refreshToken: nextRefreshToken,
+        accessTokenExpiresAt: accessExpiry,
+        refreshTokenExpiresAt: refreshExpiry,
+      );
+      return nextAccessToken;
+    } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      if (code == 401 || code == 403) {
+        await _storage.clearSession();
+      }
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
+  static DateTime? _parseExpiry(Object? value) {
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null) return parsed.toUtc();
+      final numVal = num.tryParse(value);
+      if (numVal != null) return _fromUnixEpoch(numVal);
+    }
+    if (value is num) return _fromUnixEpoch(value);
+    return null;
+  }
+
+  static DateTime _fromUnixEpoch(num value) {
+    final milliseconds = value.abs() >= 100000000000
+        ? value.round()
+        : (value * Duration.millisecondsPerSecond).round();
+    return DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true);
+  }
 
   static const _sensitiveKeys = {
     'accesstoken',

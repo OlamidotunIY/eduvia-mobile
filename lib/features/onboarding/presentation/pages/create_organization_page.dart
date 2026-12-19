@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_country_picker_field.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_unauth_scaffold.dart';
@@ -120,6 +121,11 @@ class _CreateOrganizationViewState extends State<_CreateOrganizationView> {
             setState(() => _selectedCountry = state.signupCountry!);
           }
           if (state is OnboardingOrganizationCreated) {
+            try {
+              context.read<AppWorkspaceModeCubit>().switchToDashboard(state.user);
+            } on Object {
+              // Isolated widget tests may omit AppWorkspaceModeCubit.
+            }
             context.read<AuthBloc>().add(AuthUserUpdated(state.user));
           }
         },

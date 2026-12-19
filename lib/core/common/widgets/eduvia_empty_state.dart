@@ -31,6 +31,7 @@ class EduviaEmptyState extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: EduviaCard(
+          borderless: true,
           radius: compact ? 20 : 24,
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 22 : 28,
