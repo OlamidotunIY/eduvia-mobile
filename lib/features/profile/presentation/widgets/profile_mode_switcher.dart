@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 
 /// Clean segmented pill toggle between Marketplace Mode and Dashboard Mode
@@ -135,6 +136,7 @@ class ProfileActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
     final iconColor = destructive
         ? pallet.destructive
@@ -150,7 +152,7 @@ class ProfileActionRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: density.actionRowPadding,
         child: Row(
           children: [
             Container(
