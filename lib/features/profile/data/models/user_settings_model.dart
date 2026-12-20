@@ -12,6 +12,9 @@ class UserSettingsModel extends UserSettings {
     super.defaultCurrency,
     super.appearance,
     super.notifications,
+    super.learningBoard,
+    super.audioVideo,
+    super.teaching,
     super.catalog,
   });
 
@@ -20,6 +23,12 @@ class UserSettingsModel extends UserSettings {
         (json['appearance'] as Map?)?.cast<String, dynamic>() ?? const {};
     final notificationsJson =
         (json['notifications'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final learningBoardJson =
+        (json['learningBoard'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final audioVideoJson =
+        (json['audioVideo'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final teachingJson =
+        (json['teaching'] as Map?)?.cast<String, dynamic>() ?? const {};
     final paymentMethodsJson =
         (json['paymentMethods'] as Map?)?.cast<String, dynamic>() ?? const {};
     final catalogJson =
@@ -37,8 +46,20 @@ class UserSettingsModel extends UserSettings {
           .toList(growable: false);
     }
 
+    int parseInt(dynamic raw, int fallback) {
+      if (raw is num) return raw.toInt();
+      return int.tryParse(raw?.toString() ?? '') ?? fallback;
+    }
+
     final activePushDeviceCount =
         (json['activePushDeviceCount'] as num?)?.toInt() ?? 0;
+
+    final availabilityDays = teachingJson['availabilityDays'] is List
+        ? (teachingJson['availabilityDays'] as List)
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList(growable: false)
+        : const <String>[];
 
     return UserSettingsModel(
       userId: json['userId']?.toString() ?? '',
@@ -66,10 +87,47 @@ class UserSettingsModel extends UserSettings {
         billingNotices: notificationsJson['billingNotices'] == true,
         marketingNews: notificationsJson['marketingNews'] == true,
       ),
+      learningBoard: LearningBoardSettings(
+        defaultSurface:
+            learningBoardJson['defaultSurface']?.toString() ?? 'whiteboard',
+        smoothingLevel:
+            learningBoardJson['smoothingLevel']?.toString() ?? 'medium',
+        autoSaveInterval:
+            learningBoardJson['autoSaveInterval']?.toString() ?? '30',
+        penWidth: (learningBoardJson['penWidth'] as num?) ?? 2,
+        showGrid: (learningBoardJson['showGrid'] ?? true) == true,
+        smartInk: (learningBoardJson['smartInk'] ?? true) == true,
+        hardwareAcceleration:
+            (learningBoardJson['hardwareAcceleration'] ?? true) == true,
+      ),
+      audioVideo: AudioVideoSettings(
+        autoJoinAudio: (audioVideoJson['autoJoinAudio'] ?? true) == true,
+        noiseSuppression: (audioVideoJson['noiseSuppression'] ?? true) == true,
+        echoCancellation: (audioVideoJson['echoCancellation'] ?? true) == true,
+        autoGain: (audioVideoJson['autoGain'] ?? true) == true,
+      ),
+      teaching: TeachingSettings(
+        defaultDurationMins: parseInt(teachingJson['defaultDurationMins'], 60),
+        bufferMins: parseInt(teachingJson['bufferMins'], 10),
+        autoRecord: teachingJson['autoRecord'] == true,
+        aiNoteDrafting: (teachingJson['aiNoteDrafting'] ?? true) == true,
+        instantBooking: teachingJson['instantBooking'] == true,
+        payoutSchedule:
+            teachingJson['payoutSchedule']?.toString() ?? 'weekly',
+        bankAccount: teachingJson['bankAccount']?.toString(),
+        availabilityDays: availabilityDays,
+        startHour: teachingJson['startHour']?.toString() ?? '09:00',
+        endHour: teachingJson['endHour']?.toString() ?? '17:00',
+      ),
       catalog: UserSettingsCatalog(
         timezones: parseOptions(catalogJson['timezones']),
         languages: parseOptions(catalogJson['languages']),
         currencies: parseOptions(catalogJson['currencies']),
+        autoSaveIntervals: parseOptions(catalogJson['autoSaveIntervals']),
+        smoothingLevels: parseOptions(catalogJson['smoothingLevels']),
+        lessonDurations: parseOptions(catalogJson['lessonDurations']),
+        bufferTimes: parseOptions(catalogJson['bufferTimes']),
+        payoutSchedules: parseOptions(catalogJson['payoutSchedules']),
       ),
     );
   }

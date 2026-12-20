@@ -10,6 +10,7 @@ import 'package:eduvia_mobile/features/profile/domain/usecases/select_active_org
 import 'package:eduvia_mobile/features/profile/domain/usecases/update_profile.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/security_sessions_cubit.dart';
+import 'package:eduvia_mobile/features/profile/presentation/bloc/teacher_portfolio_cubit.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 
 void setupProfileDependencies() {
@@ -35,5 +36,6 @@ void setupProfileDependencies() {
         pushService: sl<PushNotificationService>(),
       ),
     )
-    ..registerFactory(() => SecuritySessionsCubit(sl()));
+    ..registerFactory(() => SecuritySessionsCubit(sl()))
+    ..registerFactory(() => TeacherPortfolioCubit(sl()));
 }

@@ -2,6 +2,7 @@ import 'package:eduvia_mobile/core/error/exceptions.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/features/profile/data/datasources/profile_remote_data_source.dart';
+import 'package:eduvia_mobile/features/profile/domain/entities/teacher_portfolio.dart';
 import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:eduvia_mobile/features/profile/domain/repositories/profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
@@ -78,6 +79,35 @@ class ProfileRepositoryImpl implements ProfileRepository {
     try {
       await _remote.revokeSession(sessionId);
       return right(null);
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, TeacherPortfolio>> getMyTeacherProfile() async {
+    try {
+      return right(await _remote.getMyTeacherProfile());
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, TeacherPortfolio>> updateMyTeacherProfile(
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      return right(await _remote.updateMyTeacherProfile(patch));
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<String>>> listPlatformSubjects() async {
+    try {
+      return right(await _remote.listPlatformSubjects());
     } on ServerException catch (error) {
       return left(Failure(error.message));
     }

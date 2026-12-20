@@ -96,16 +96,179 @@ class AppearanceSettings {
       };
 }
 
+class LearningBoardSettings {
+  const LearningBoardSettings({
+    this.defaultSurface = 'whiteboard',
+    this.smoothingLevel = 'medium',
+    this.autoSaveInterval = '30',
+    this.penWidth = 2,
+    this.showGrid = true,
+    this.smartInk = true,
+    this.hardwareAcceleration = true,
+  });
+
+  final String defaultSurface;
+  final String smoothingLevel;
+  final String autoSaveInterval;
+  final num penWidth;
+  final bool showGrid;
+  final bool smartInk;
+  final bool hardwareAcceleration;
+
+  LearningBoardSettings copyWith({
+    String? defaultSurface,
+    String? smoothingLevel,
+    String? autoSaveInterval,
+    num? penWidth,
+    bool? showGrid,
+    bool? smartInk,
+    bool? hardwareAcceleration,
+  }) {
+    return LearningBoardSettings(
+      defaultSurface: defaultSurface ?? this.defaultSurface,
+      smoothingLevel: smoothingLevel ?? this.smoothingLevel,
+      autoSaveInterval: autoSaveInterval ?? this.autoSaveInterval,
+      penWidth: penWidth ?? this.penWidth,
+      showGrid: showGrid ?? this.showGrid,
+      smartInk: smartInk ?? this.smartInk,
+      hardwareAcceleration: hardwareAcceleration ?? this.hardwareAcceleration,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'defaultSurface': defaultSurface,
+        'smoothingLevel': smoothingLevel,
+        'autoSaveInterval': autoSaveInterval,
+        'penWidth': penWidth,
+        'showGrid': showGrid,
+        'smartInk': smartInk,
+        'hardwareAcceleration': hardwareAcceleration,
+      };
+}
+
+class AudioVideoSettings {
+  const AudioVideoSettings({
+    this.autoJoinAudio = true,
+    this.noiseSuppression = true,
+    this.echoCancellation = true,
+    this.autoGain = true,
+  });
+
+  final bool autoJoinAudio;
+  final bool noiseSuppression;
+  final bool echoCancellation;
+  final bool autoGain;
+
+  AudioVideoSettings copyWith({
+    bool? autoJoinAudio,
+    bool? noiseSuppression,
+    bool? echoCancellation,
+    bool? autoGain,
+  }) {
+    return AudioVideoSettings(
+      autoJoinAudio: autoJoinAudio ?? this.autoJoinAudio,
+      noiseSuppression: noiseSuppression ?? this.noiseSuppression,
+      echoCancellation: echoCancellation ?? this.echoCancellation,
+      autoGain: autoGain ?? this.autoGain,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'autoJoinAudio': autoJoinAudio,
+        'noiseSuppression': noiseSuppression,
+        'echoCancellation': echoCancellation,
+        'autoGain': autoGain,
+      };
+}
+
+class TeachingSettings {
+  const TeachingSettings({
+    this.defaultDurationMins = 60,
+    this.bufferMins = 10,
+    this.autoRecord = false,
+    this.aiNoteDrafting = true,
+    this.instantBooking = false,
+    this.payoutSchedule = 'weekly',
+    this.bankAccount,
+    this.availabilityDays = const [],
+    this.startHour = '09:00',
+    this.endHour = '17:00',
+  });
+
+  final int defaultDurationMins;
+  final int bufferMins;
+  final bool autoRecord;
+  final bool aiNoteDrafting;
+  final bool instantBooking;
+  final String payoutSchedule;
+  final String? bankAccount;
+  final List<String> availabilityDays;
+  final String startHour;
+  final String endHour;
+
+  TeachingSettings copyWith({
+    int? defaultDurationMins,
+    int? bufferMins,
+    bool? autoRecord,
+    bool? aiNoteDrafting,
+    bool? instantBooking,
+    String? payoutSchedule,
+    String? bankAccount,
+    bool clearBankAccount = false,
+    List<String>? availabilityDays,
+    String? startHour,
+    String? endHour,
+  }) {
+    return TeachingSettings(
+      defaultDurationMins: defaultDurationMins ?? this.defaultDurationMins,
+      bufferMins: bufferMins ?? this.bufferMins,
+      autoRecord: autoRecord ?? this.autoRecord,
+      aiNoteDrafting: aiNoteDrafting ?? this.aiNoteDrafting,
+      instantBooking: instantBooking ?? this.instantBooking,
+      payoutSchedule: payoutSchedule ?? this.payoutSchedule,
+      bankAccount:
+          clearBankAccount ? null : (bankAccount ?? this.bankAccount),
+      availabilityDays: availabilityDays ?? this.availabilityDays,
+      startHour: startHour ?? this.startHour,
+      endHour: endHour ?? this.endHour,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'defaultDurationMins': defaultDurationMins,
+        'bufferMins': bufferMins,
+        'autoRecord': autoRecord,
+        'aiNoteDrafting': aiNoteDrafting,
+        'instantBooking': instantBooking,
+        'payoutSchedule': payoutSchedule,
+        if (bankAccount != null && bankAccount!.trim().isNotEmpty)
+          'bankAccount': bankAccount!.trim(),
+        if (availabilityDays.isNotEmpty) 'availabilityDays': availabilityDays,
+        'startHour': startHour,
+        'endHour': endHour,
+      };
+}
+
 class UserSettingsCatalog {
   const UserSettingsCatalog({
     this.timezones = const [],
     this.languages = const [],
     this.currencies = const [],
+    this.autoSaveIntervals = const [],
+    this.smoothingLevels = const [],
+    this.lessonDurations = const [],
+    this.bufferTimes = const [],
+    this.payoutSchedules = const [],
   });
 
   final List<SettingsCatalogOption> timezones;
   final List<SettingsCatalogOption> languages;
   final List<SettingsCatalogOption> currencies;
+  final List<SettingsCatalogOption> autoSaveIntervals;
+  final List<SettingsCatalogOption> smoothingLevels;
+  final List<SettingsCatalogOption> lessonDurations;
+  final List<SettingsCatalogOption> bufferTimes;
+  final List<SettingsCatalogOption> payoutSchedules;
 }
 
 class UserSettings {
@@ -120,6 +283,9 @@ class UserSettings {
     this.defaultCurrency = 'NGN',
     this.appearance = const AppearanceSettings(),
     this.notifications = const NotificationSettings(),
+    this.learningBoard = const LearningBoardSettings(),
+    this.audioVideo = const AudioVideoSettings(),
+    this.teaching = const TeachingSettings(),
     this.catalog = const UserSettingsCatalog(),
   });
 
@@ -133,6 +299,9 @@ class UserSettings {
   final String defaultCurrency;
   final AppearanceSettings appearance;
   final NotificationSettings notifications;
+  final LearningBoardSettings learningBoard;
+  final AudioVideoSettings audioVideo;
+  final TeachingSettings teaching;
   final UserSettingsCatalog catalog;
 
   UserSettings copyWith({
@@ -145,6 +314,9 @@ class UserSettings {
     String? defaultCurrency,
     AppearanceSettings? appearance,
     NotificationSettings? notifications,
+    LearningBoardSettings? learningBoard,
+    AudioVideoSettings? audioVideo,
+    TeachingSettings? teaching,
     UserSettingsCatalog? catalog,
   }) {
     return UserSettings(
@@ -159,6 +331,9 @@ class UserSettings {
       defaultCurrency: defaultCurrency ?? this.defaultCurrency,
       appearance: appearance ?? this.appearance,
       notifications: notifications ?? this.notifications,
+      learningBoard: learningBoard ?? this.learningBoard,
+      audioVideo: audioVideo ?? this.audioVideo,
+      teaching: teaching ?? this.teaching,
       catalog: catalog ?? this.catalog,
     );
   }
