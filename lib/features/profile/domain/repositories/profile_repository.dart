@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:fpdart/fpdart.dart';
 
 abstract interface class ProfileRepository {
@@ -11,4 +12,14 @@ abstract interface class ProfileRepository {
     required String firstName,
     required String lastName,
   });
+
+  Future<Either<Failure, UserSettings>> getSettings();
+
+  Future<Either<Failure, UserSettings>> updateSettings(
+    Map<String, dynamic> patch,
+  );
+
+  Future<Either<Failure, List<AuthSessionItem>>> listSessions();
+
+  Future<Either<Failure, void>> revokeSession(String sessionId);
 }

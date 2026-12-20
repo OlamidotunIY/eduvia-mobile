@@ -2,6 +2,7 @@ import 'package:eduvia_mobile/core/error/exceptions.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/features/profile/data/datasources/profile_remote_data_source.dart';
+import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:eduvia_mobile/features/profile/domain/repositories/profile_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -38,6 +39,45 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return right(
         await _remote.updateProfile(firstName: firstName, lastName: lastName),
       );
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserSettings>> getSettings() async {
+    try {
+      return right(await _remote.getSettings());
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserSettings>> updateSettings(
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      return right(await _remote.updateSettings(patch));
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<AuthSessionItem>>> listSessions() async {
+    try {
+      return right(await _remote.listSessions());
+    } on ServerException catch (error) {
+      return left(Failure(error.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> revokeSession(String sessionId) async {
+    try {
+      await _remote.revokeSession(sessionId);
+      return right(null);
     } on ServerException catch (error) {
       return left(Failure(error.message));
     }
