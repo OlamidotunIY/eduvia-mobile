@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:eduvia_mobile/features/auth/data/datasources/google_auth_data_source.dart';
@@ -47,6 +48,7 @@ void setupAuthDependencies() {
         signInWithGoogle: sl(),
         profileRepository: sl<ProfileRepository>(),
         appUserCubit: sl<AppUserCubit>(),
+        pushService: sl<PushNotificationService>(),
       ),
     );
 }

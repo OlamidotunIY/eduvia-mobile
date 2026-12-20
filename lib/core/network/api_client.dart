@@ -1,11 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:eduvia_mobile/core/config/app_config.dart';
+import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
 import 'package:flutter/foundation.dart';
 
 class ApiClient {
-  ApiClient(this._storage)
-    : dio = Dio(
+  ApiClient(
+    this._storage, {
+    DeviceFingerprintService? deviceFingerprint,
+  }) : _deviceFingerprint = deviceFingerprint,
+       dio = Dio(
         BaseOptions(
           baseUrl: AppConfig.apiBaseUrl,
           connectTimeout: const Duration(seconds: 20),
@@ -24,6 +28,7 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          await _attachDeviceHeaders(options.headers);
           _logRequest(options);
           if (!_isAuthBypassPath(options.path) &&
               !options.headers.containsKey('Authorization')) {
@@ -61,9 +66,25 @@ class ApiClient {
   }
 
   final SecureStorageService _storage;
+  final DeviceFingerprintService? _deviceFingerprint;
   final Dio dio;
   final Dio _refreshDio;
   Future<String?>? _refreshInFlight;
+
+  Future<void> _attachDeviceHeaders(Map<String, dynamic> headers) async {
+    final fp = _deviceFingerprint;
+    if (fp == null) return;
+    try {
+      final deviceId = await fp.getOrCreate();
+      final deviceName = await fp.getDeviceName();
+      final userAgent = await fp.getUserAgent();
+      headers['X-Device-Id'] = deviceId;
+      headers['X-Device-Name'] = deviceName;
+      headers['User-Agent'] = userAgent;
+    } on Object {
+      // Non-fatal: continue request without device metadata.
+    }
+  }
 
   static const _refreshLeeway = Duration(seconds: 60);
 
@@ -141,12 +162,15 @@ class ApiClient {
     }
 
     try {
+      final refreshHeaders = <String, dynamic>{};
+      await _attachDeviceHeaders(refreshHeaders);
       final response = await _refreshDio.post<Map<String, dynamic>>(
         '/auth/refresh',
         data: {
           'sessionId': sessionId,
           'refreshToken': refreshToken,
         },
+        options: Options(headers: refreshHeaders),
       );
       final data = response.data;
       if (data == null) return null;

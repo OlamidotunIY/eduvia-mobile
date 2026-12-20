@@ -12,31 +12,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-/// Full-tab notifications feed displayed in Marketplace Mode.
+/// Full-screen or tab notifications feed.
+///
+/// When [standalone] is `true` (e.g. pushed at `/notifications` from Dashboard
+/// Mode or Profile Settings), renders with a Scaffold, back button, and no
+/// bottom navigation bar.
 class NotificationsPage extends StatelessWidget {
-  const NotificationsPage({super.key, this.bloc});
+  const NotificationsPage({
+    super.key,
+    this.bloc,
+    this.standalone = false,
+  });
 
   final NotificationsBloc? bloc;
+  final bool standalone;
 
   @override
   Widget build(BuildContext context) {
+    final content = _NotificationsView(standalone: standalone);
     final provided = bloc;
     if (provided != null) {
       return BlocProvider.value(
         value: provided,
-        child: const _NotificationsView(),
+        child: content,
       );
     }
     return BlocProvider(
       create: (_) =>
           sl<NotificationsBloc>()..add(const NotificationsLoadRequested()),
-      child: const _NotificationsView(),
+      child: content,
     );
   }
 }
 
 class _NotificationsView extends StatelessWidget {
-  const _NotificationsView();
+  const _NotificationsView({required this.standalone});
+
+  final bool standalone;
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +56,12 @@ class _NotificationsView extends StatelessWidget {
       builder: (context, state) {
         final unreadCount = state is NotificationsLoaded ? state.unreadCount : 0;
 
-        return Column(
+        final body = Column(
           children: [
             EduviaHeader(
               title: 'Notifications',
               subtitle: 'Application updates, invitations & workspace alerts',
+              showBackButton: standalone,
               actions: [
                 if (unreadCount > 0)
                   TextButton(
@@ -80,6 +93,8 @@ class _NotificationsView extends StatelessWidget {
             ),
           ],
         );
+
+        return standalone ? Scaffold(body: body) : body;
       },
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/usecase/usecase.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/login_result.dart';
@@ -36,6 +37,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required SignInWithGoogle signInWithGoogle,
     required ProfileRepository profileRepository,
     required AppUserCubit appUserCubit,
+    PushNotificationService? pushService,
   }) => AuthBloc._(
     restoreSession,
     login,
@@ -48,6 +50,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     signInWithGoogle,
     profileRepository,
     appUserCubit,
+    pushService,
   );
 
   AuthBloc._(
@@ -62,6 +65,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this._signInWithGoogle,
     this._profileRepository,
     this._appUserCubit,
+    this._pushService,
   ) : super(AuthInitial()) {
     on<AuthStarted>(_onStarted);
     on<LoginSubmitted>(_onLoginSubmitted);
@@ -90,6 +94,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final SignInWithGoogle _signInWithGoogle;
   final ProfileRepository _profileRepository;
   final AppUserCubit _appUserCubit;
+  final PushNotificationService? _pushService;
 
   StreamSubscription<String>? _registrationReadySub;
   Timer? _registrationPollTimer;
@@ -367,6 +372,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     _stopRegistrationHandoff();
     emit(const AuthLoading(source: AuthLoadingSource.logout));
+    await _pushService?.unregisterCurrentDeviceToken();
     await _logout(NoParams());
     _appUserCubit.clear();
     emit(const Unauthenticated());

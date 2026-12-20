@@ -7,6 +7,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/lesson_status_badge.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/notifications/domain/entities/app_notification.dart';
+import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +61,14 @@ void showHomeNotificationsSheet(
                     variant: EduviaBadgeVariant.primarySoft,
                     compact: true,
                   ),
+                const SizedBox(width: 4),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push(HomePaths.notifications);
+                  },
+                  child: const Text('View all'),
+                ),
               ],
             ),
             const SizedBox(height: 4),
