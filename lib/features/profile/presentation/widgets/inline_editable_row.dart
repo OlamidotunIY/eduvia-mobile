@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/theme/app_input_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 
 /// Information row with an inline editor toggle.
@@ -17,6 +18,8 @@ class InlineEditableRow extends StatefulWidget {
     this.placeholder = 'Not set',
     this.hintText,
     this.keyboardType,
+    this.maxLines = 1,
+    this.minLines,
     this.validator,
     this.saving = false,
   });
@@ -28,6 +31,8 @@ class InlineEditableRow extends StatefulWidget {
   final String placeholder;
   final String? hintText;
   final TextInputType? keyboardType;
+  final int maxLines;
+  final int? minLines;
   final String? Function(String?)? validator;
   final bool saving;
 
@@ -86,17 +91,19 @@ class _InlineEditableRowState extends State<InlineEditableRow> {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: density.actionRowPadding,
       child: Row(
-        crossAxisAlignment:
-            _editing ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        crossAxisAlignment: _editing || widget.maxLines > 1
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: density.rowIconSize,
+            height: density.rowIconSize,
             decoration: BoxDecoration(
               color: pallet.muted,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -122,6 +129,8 @@ class _InlineEditableRowState extends State<InlineEditableRow> {
                           controller: _controller,
                           autofocus: true,
                           keyboardType: widget.keyboardType,
+                          maxLines: widget.maxLines,
+                          minLines: widget.minLines,
                           validator: widget.validator,
                           style: textTheme.bodyMedium?.copyWith(
                             color: pallet.foreground,
@@ -130,7 +139,8 @@ class _InlineEditableRowState extends State<InlineEditableRow> {
                             hintText: widget.hintText ?? widget.label,
                             isDense: true,
                           ).applyDefaults(context.inputStyles.outlined),
-                          onFieldSubmitted: (_) => _submit(),
+                          onFieldSubmitted:
+                              widget.maxLines == 1 ? (_) => _submit() : null,
                         ),
                         const SizedBox(height: 8),
                         Row(

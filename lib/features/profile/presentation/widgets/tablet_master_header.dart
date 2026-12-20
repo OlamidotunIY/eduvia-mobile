@@ -2,11 +2,10 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
-import 'package:eduvia_mobile/router/paths/more_paths.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-/// Compact identity header at the top of the Tablet Master rail.
+/// Centered identity header at the top of the Tablet Master rail.
 class TabletMasterHeader extends StatelessWidget {
   const TabletMasterHeader({
     super.key,
@@ -20,65 +19,66 @@ class TabletMasterHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
     final name = user.displayName.isEmpty ? user.email : user.displayName;
+    final effectiveRole = user.activeOrganizationRoleName ?? roleLabel;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
-      child: Row(
+      padding: EdgeInsets.fromLTRB(
+        density.compactMode ? 14 : 16,
+        density.compactMode ? 16 : 22,
+        density.compactMode ? 14 : 16,
+        density.compactMode ? 14 : 18,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          EduviaAvatar(name: name, size: EduviaAvatarSize.md),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        style: textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (user.emailVerified) ...[
-                      const SizedBox(width: 5),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 15,
-                        color: pallet.primary,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  user.email,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: pallet.mutedForeground,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                EduviaBadge(
-                  label: user.activeOrganizationRoleName ?? roleLabel,
-                  variant: EduviaBadgeVariant.primarySoft,
-                  compact: true,
-                ),
-              ],
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: pallet.primary.withValues(alpha: 0.28),
+                width: 2.5,
+              ),
+            ),
+            child: EduviaAvatar(
+              name: name,
+              size: EduviaAvatarSize.xl,
             ),
           ),
-          IconButton(
-            tooltip: 'Open General profile',
-            onPressed: () => context.push(MorePaths.generalProfile),
-            icon: Icon(
-              Icons.open_in_new_rounded,
-              size: 17,
+          SizedBox(height: density.compactMode ? 10 : 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: textTheme.titleLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              EduviaBadge(
+                label: effectiveRole,
+                icon: user.emailVerified ? Icons.verified_rounded : null,
+                variant: EduviaBadgeVariant.primarySoft,
+                compact: true,
+              ),
+            ],
+          ),
+          SizedBox(height: density.compactMode ? 3 : 5),
+          Text(
+            user.email,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
               color: pallet.mutedForeground,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

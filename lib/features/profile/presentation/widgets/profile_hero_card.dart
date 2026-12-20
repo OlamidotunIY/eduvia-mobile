@@ -58,30 +58,16 @@ class ProfileHeroCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        style: textTheme.headlineSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (user.emailVerified) ...[
-                      const SizedBox(width: 5),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 18,
-                        color: pallet.primary,
-                      ),
-                    ],
-                  ],
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 EduviaBadge(
                   label: effectiveRole,
+                  icon: user.emailVerified ? Icons.verified_rounded : null,
                   variant: EduviaBadgeVariant.primarySoft,
                   compact: true,
                 ),
