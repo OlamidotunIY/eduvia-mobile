@@ -156,8 +156,8 @@ class ProfileActionRow extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: density.rowIconSize,
+              height: density.rowIconSize,
               decoration: BoxDecoration(
                 color: bgColor,
                 borderRadius: BorderRadius.circular(AppRadius.lg),

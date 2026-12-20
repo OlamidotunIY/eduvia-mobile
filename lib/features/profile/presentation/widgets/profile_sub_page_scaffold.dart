@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 
 /// Shared responsive wrapper for dedicated Profile sub-pages.
@@ -26,17 +27,13 @@ class ProfileSubPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = context.visualDensity;
     final content = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: embedded ? 780 : 740),
         child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            embedded ? 28 : 20,
-            embedded ? 16 : 8,
-            embedded ? 28 : 20,
-            40,
-          ),
+          padding: density.pagePadding(embedded: embedded),
           children: [child],
         ),
       ),

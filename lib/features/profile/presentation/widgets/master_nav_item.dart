@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ class MasterNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return Material(
@@ -27,7 +29,9 @@ class MasterNavItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: density.compactMode
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               Icon(

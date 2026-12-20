@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/appearance_page.dart';
@@ -52,6 +53,7 @@ class TabletProfileShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
     final roleLabel = profileRoleLabel(user.role);
     final descriptor = describeProfileSection(selectedSection, user: user);
@@ -60,11 +62,16 @@ class TabletProfileShell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          width: 316,
+          width: density.sidebarWidth,
           decoration: BoxDecoration(
             color: pallet.card,
             border: Border(
-              right: BorderSide(color: pallet.border.withValues(alpha: 0.6)),
+              right: BorderSide(
+                width: density.borderWidth,
+                color: density.highContrast
+                    ? pallet.border
+                    : pallet.border.withValues(alpha: 0.6),
+              ),
             ),
           ),
           child: SafeArea(
@@ -97,14 +104,19 @@ class TabletProfileShell extends StatelessWidget {
                   ),
                 Divider(
                   height: 1,
-                  color: pallet.border.withValues(alpha: 0.5),
+                  thickness: density.dividerThickness,
+                  color: density.highContrast
+                      ? pallet.border
+                      : pallet.border.withValues(alpha: 0.45),
                 ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                    padding: density.compactMode
+                        ? const EdgeInsets.fromLTRB(10, 8, 10, 10)
+                        : const EdgeInsets.fromLTRB(12, 12, 12, 16),
                     children: [
                       for (var gi = 0; gi < groups.length; gi++) ...[
-                        if (gi > 0) const SizedBox(height: 16),
+                        if (gi > 0) SizedBox(height: density.compactMode ? 10 : 16),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -136,7 +148,10 @@ class TabletProfileShell extends StatelessWidget {
                 ),
                 Divider(
                   height: 1,
-                  color: pallet.border.withValues(alpha: 0.5),
+                  thickness: density.dividerThickness,
+                  color: density.highContrast
+                      ? pallet.border
+                      : pallet.border.withValues(alpha: 0.45),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(10),

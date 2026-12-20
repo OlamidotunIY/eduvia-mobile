@@ -8,6 +8,7 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_page_scaffold.dart';
@@ -122,6 +123,7 @@ class _NotificationPreferencesPageState
   }
 
   Widget _buildContent(UserSettings settings) {
+    final density = context.visualDensity;
     final n = settings.notifications;
     final pushActiveOnThisDevice = n.push && _deviceTokenRegistered;
 
@@ -132,7 +134,7 @@ class _NotificationPreferencesPageState
           title: 'Delivery channels',
           subtitle: 'Choose how Eduvia notifies you about workspace updates',
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
           children: [
             _SwitchPreferenceRow(
@@ -170,12 +172,12 @@ class _NotificationPreferencesPageState
             ),
           ],
         ),
-        const SizedBox(height: 26),
+        SizedBox(height: density.sectionGap),
         const EduviaSectionHeader(
           title: 'Activity & alert triggers',
           subtitle: 'Control which classroom and billing events generate alerts',
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
           children: [
             _SwitchPreferenceRow(
@@ -247,17 +249,18 @@ class _SwitchPreferenceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
       onTap: loading ? null : () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: density.actionRowPadding,
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: density.rowIconSize,
+              height: density.rowIconSize,
               decoration: BoxDecoration(
                 color: value ? pallet.accent : pallet.muted,
                 borderRadius: BorderRadius.circular(AppRadius.lg),

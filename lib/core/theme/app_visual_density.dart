@@ -19,13 +19,32 @@ class AppVisualDensity extends ThemeExtension<AppVisualDensity> {
   double get dividerThickness => highContrast ? 1.2 : 0.7;
 
   EdgeInsets get cardPadding =>
-      compactMode ? const EdgeInsets.all(11) : const EdgeInsets.all(16);
+      compactMode ? const EdgeInsets.all(10) : const EdgeInsets.all(16);
 
   EdgeInsets get actionRowPadding => compactMode
-      ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9)
+      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
       : const EdgeInsets.symmetric(horizontal: 16, vertical: 14);
 
+  EdgeInsets pagePadding({required bool embedded}) => compactMode
+      ? EdgeInsets.fromLTRB(embedded ? 20 : 14, 8, embedded ? 20 : 14, 24)
+      : EdgeInsets.fromLTRB(
+          embedded ? 28 : 20,
+          embedded ? 16 : 8,
+          embedded ? 28 : 20,
+          40,
+        );
+
+  double get sectionGap => compactMode ? 14 : 24;
+
+  double get itemGap => compactMode ? 6 : 12;
+
   double get headerVerticalPadding => compactMode ? 6 : 12;
+
+  double get sidebarWidth => compactMode ? 276 : 316;
+
+  double get bottomNavHeight => compactMode ? 54 : 64;
+
+  double get rowIconSize => compactMode ? 30 : 36;
 
   @override
   AppVisualDensity copyWith({

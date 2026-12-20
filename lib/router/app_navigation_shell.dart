@@ -4,6 +4,7 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -137,6 +138,7 @@ class AppNavigationShell extends StatelessWidget {
     final mode = _watchMode(context, user);
     final items = _itemsForMode(role, mode);
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
     final selectedIndex = navigationShell.currentIndex;
     final useSidebar = !context.isCompact;
@@ -154,7 +156,12 @@ class AppNavigationShell extends StatelessWidget {
                 initialLocation: index == selectedIndex,
               ),
             ),
-            Container(width: 1, color: pallet.surfaceSubtle),
+            Container(
+              width: density.borderWidth,
+              color: density.highContrast
+                  ? pallet.border
+                  : pallet.border.withValues(alpha: 0.6),
+            ),
             Expanded(child: navigationShell),
           ],
         ),
@@ -168,7 +175,7 @@ class AppNavigationShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64,
+            height: density.bottomNavHeight,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(

@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_section_header.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_page_scaffold.dart';
@@ -72,6 +73,7 @@ class _AppearancePageState extends State<AppearancePage> {
   @override
   Widget build(BuildContext context) {
     final visual = context.watch<AppThemeCubit>().state;
+    final density = context.visualDensity;
     final activeTheme = visual.themeMode;
     final appearance = AppearanceSettings(
       theme: AppThemeCubit.wireName(activeTheme),
@@ -91,10 +93,11 @@ class _AppearancePageState extends State<AppearancePage> {
             title: 'Theme',
             subtitle: 'Select how Eduvia looks across classrooms and workspace',
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: density.compactMode ? 10 : 14),
           LayoutBuilder(
             builder: (context, constraints) {
               final useRow = constraints.maxWidth >= 340;
+              final gap = density.itemGap;
               final cards = [
                 _ThemePreviewCard(
                   mode: ThemeMode.light,
@@ -123,7 +126,7 @@ class _AppearancePageState extends State<AppearancePage> {
                 return Row(
                   children: [
                     for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 12),
+                      if (i > 0) SizedBox(width: gap),
                       Expanded(child: cards[i]),
                     ],
                   ],
@@ -133,19 +136,19 @@ class _AppearancePageState extends State<AppearancePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < cards.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
+                    if (i > 0) SizedBox(height: gap),
                     cards[i],
                   ],
                 ],
               );
             },
           ),
-          const SizedBox(height: 28),
+          SizedBox(height: density.sectionGap + 2),
           const EduviaSectionHeader(
             title: 'Accessibility',
             subtitle: 'Visual clarity, layout density & animation comfort',
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: density.compactMode ? 8 : 10),
           EduviaGroupedCard(
             children: [
               _AccessibilitySwitchRow(
@@ -201,18 +204,21 @@ class _ThemePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return EduviaPressable(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: density.reducedMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
         decoration: BoxDecoration(
           color: selected ? pallet.accent : pallet.card,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected ? pallet.primary : pallet.border,
-            width: selected ? 2 : 1,
+            width: selected ? 2 : density.borderWidth,
           ),
           boxShadow: selected
               ? [
@@ -228,18 +234,18 @@ class _ThemePreviewCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(density.compactMode ? 9 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AspectRatio(
-                  aspectRatio: 1.35,
+                  aspectRatio: density.compactMode ? 1.55 : 1.35,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(11),
                     child: _MiniThemeMock(mode: mode),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: density.compactMode ? 8 : 12),
                 Row(
                   children: [
                     Expanded(
@@ -433,17 +439,18 @@ class _AccessibilitySwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: density.actionRowPadding,
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: density.rowIconSize,
+              height: density.rowIconSize,
               decoration: BoxDecoration(
                 color: value ? pallet.accent : pallet.muted,
                 borderRadius: BorderRadius.circular(AppRadius.lg),

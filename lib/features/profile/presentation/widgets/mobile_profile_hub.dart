@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_section_header.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_context_card.dart';
@@ -32,6 +33,7 @@ class MobileProfileHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final roleLabel = profileRoleLabel(user.role);
+    final density = context.visualDensity;
 
     return Column(
       children: [
@@ -50,7 +52,7 @@ class MobileProfileHub extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 660),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+                padding: density.pagePadding(embedded: false),
                 children: [
                   ProfileHeroCard(
                     user: user,
@@ -60,7 +62,7 @@ class MobileProfileHub extends StatelessWidget {
                   if (((user.isTeacher || user.isAdmin) &&
                           AppWorkspaceModeCubit.hasActiveOrganization(user)) ||
                       user.organizations.isNotEmpty) ...[
-                    const SizedBox(height: 20),
+                    SizedBox(height: density.sectionGap),
                     ProfileContextCard(
                       user: user,
                       activeMode: activeMode,
@@ -68,9 +70,9 @@ class MobileProfileHub extends StatelessWidget {
                     ),
                   ],
                   for (final group in groups) ...[
-                    const SizedBox(height: 24),
+                    SizedBox(height: density.sectionGap),
                     EduviaSectionHeader(title: group.title),
-                    const SizedBox(height: 10),
+                    SizedBox(height: density.compactMode ? 7 : 10),
                     EduviaGroupedCard(
                       children: [
                         for (final item in group.items)
@@ -83,7 +85,7 @@ class MobileProfileHub extends StatelessWidget {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  SizedBox(height: density.sectionGap),
                   EduviaGroupedCard(
                     children: [
                       ProfileActionRow(

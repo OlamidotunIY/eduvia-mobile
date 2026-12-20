@@ -119,8 +119,8 @@ class AppPallet extends ThemeExtension<AppPallet> {
     success: Color(0xFF34D399),
     successSoft: Color(0xFF0A3324),
     surfaceSubtle: Color(0xFF192023),
-    border: Color(0x18FFFFFF),
-    input: Color(0x26FFFFFF),
+    border: Color(0xFF1F2629),
+    input: Color(0xFF2B3438),
     ring: Color(0xFF67787C),
     brightness: Brightness.dark,
   );
@@ -131,8 +131,8 @@ class AppPallet extends ThemeExtension<AppPallet> {
     if (isDark) {
       return copyWith(
         mutedForeground: const Color(0xFFE2E8F0),
-        border: const Color(0xAA94A3B8),
-        input: const Color(0xCCCBD5E1),
+        border: const Color(0xFF64748B),
+        input: const Color(0xFF94A3B8),
         surfaceSubtle: const Color(0xFF283236),
         ring: const Color(0xFFE2E8F0),
       );

@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
 import 'package:flutter/material.dart';
 
@@ -15,14 +16,22 @@ class TabletDetailTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(28, 18, 28, 14),
+      padding: density.compactMode
+          ? const EdgeInsets.fromLTRB(20, 11, 20, 9)
+          : const EdgeInsets.fromLTRB(28, 18, 28, 14),
       decoration: BoxDecoration(
         color: pallet.background,
         border: Border(
-          bottom: BorderSide(color: pallet.border.withValues(alpha: 0.45)),
+          bottom: BorderSide(
+            width: density.borderWidth,
+            color: density.highContrast
+                ? pallet.border
+                : pallet.border.withValues(alpha: 0.45),
+          ),
         ),
       ),
       child: Row(

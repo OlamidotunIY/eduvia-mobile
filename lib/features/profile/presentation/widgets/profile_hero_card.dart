@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 
 /// Centered identity hero card for [ProfilePage] featuring a large standalone
@@ -22,13 +23,16 @@ class ProfileHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
     final name = user.displayName.isEmpty ? user.email : user.displayName;
     final effectiveRole = user.activeOrganizationRoleName ?? roleLabel;
 
     return EduviaCard(
       onTap: onEditTap,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: density.compactMode
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       radius: 20,
       child: SizedBox(
         width: double.infinity,

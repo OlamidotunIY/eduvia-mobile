@@ -64,7 +64,10 @@ class EduviaHeader extends StatelessWidget {
           border: hasHeaderBorder
               ? Border(
                   bottom: BorderSide(
-                    color: pallet.border.withValues(alpha: 0.55),
+                    width: density.borderWidth,
+                    color: density.highContrast
+                        ? pallet.border
+                        : pallet.border.withValues(alpha: 0.55),
                   ),
                 )
               : null,
