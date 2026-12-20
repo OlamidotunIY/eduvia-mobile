@@ -166,18 +166,6 @@ ProfileSectionDescriptor describeProfileSection(
         title: 'Learning board & A/V',
         subtitle: 'Canvas surface defaults & camera/mic preferences',
         icon: Icons.tune_rounded,
-        subTabs: [
-          ProfileSubTabItem(
-            id: 'board',
-            label: 'Learning board',
-            icon: Icons.draw_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'audio_video',
-            label: 'Audio & video',
-            icon: Icons.videocam_outlined,
-          ),
-        ],
       ),
     ProfileSectionId.educatorPortfolio => const ProfileSectionDescriptor(
         id: ProfileSectionId.educatorPortfolio,
