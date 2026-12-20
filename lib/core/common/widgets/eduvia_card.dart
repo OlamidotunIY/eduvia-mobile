@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 
 /// Surface card with clean border separation by default, or [borderless] mode
@@ -36,10 +37,11 @@ class EduviaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final borderRadius = BorderRadius.circular(radius);
 
     final effectivePadding =
-        padding ?? (borderless ? EdgeInsets.zero : const EdgeInsets.all(16));
+        padding ?? (borderless ? EdgeInsets.zero : density.cardPadding);
 
     final resolvedColor =
         backgroundColor ??
@@ -50,16 +52,17 @@ class EduviaCard extends StatelessWidget {
             : pallet.card);
 
     final BorderSide side;
-    if (borderless || tonal) {
+    if (borderless || (tonal && !density.highContrast)) {
       side = borderColor != null
-          ? BorderSide(color: borderColor!)
+          ? BorderSide(color: borderColor!, width: density.borderWidth)
           : BorderSide.none;
     } else {
       side = BorderSide(
+        width: density.borderWidth,
         color:
             borderColor ??
             (highlighted
-                ? pallet.primary.withValues(alpha: 0.45)
+                ? pallet.primary.withValues(alpha: density.highContrast ? 0.9 : 0.45)
                 : pallet.border),
       );
     }
@@ -120,6 +123,7 @@ class EduviaGroupedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
 
     return EduviaCard(
       borderless: borderless,
@@ -132,10 +136,12 @@ class EduviaGroupedCard extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                thickness: 0.7,
+                thickness: density.dividerThickness,
                 indent: borderless ? 0 : 16,
                 endIndent: borderless ? 0 : 16,
-                color: pallet.border.withValues(alpha: 0.6),
+                color: density.highContrast
+                    ? pallet.border
+                    : pallet.border.withValues(alpha: 0.6),
               ),
             children[i],
           ],

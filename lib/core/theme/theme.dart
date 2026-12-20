@@ -1,7 +1,9 @@
+import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/theme/app_button_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_input_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -82,14 +84,36 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build(AppPallet pallet) {
+  static ThemeData _build(
+    AppPallet basePallet, {
+    AppVisualSettings visual = const AppVisualSettings(),
+  }) {
+    final pallet =
+        visual.highContrast ? basePallet.withHighContrast() : basePallet;
     final textTheme = _textTheme(pallet);
     final buttonStyles = AppButtonStyles.fromPallet(textTheme, pallet);
     final inputStyles = AppInputStyles.fromPallet(textTheme, pallet);
+    final density = AppVisualDensity(
+      compactMode: visual.compactMode,
+      highContrast: visual.highContrast,
+      reducedMotion: visual.reducedMotion,
+    );
+
+    const noAnimTransitions = PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _NoAnimPageTransitionsBuilder(),
+        TargetPlatform.iOS: _NoAnimPageTransitionsBuilder(),
+        TargetPlatform.macOS: _NoAnimPageTransitionsBuilder(),
+        TargetPlatform.windows: _NoAnimPageTransitionsBuilder(),
+        TargetPlatform.linux: _NoAnimPageTransitionsBuilder(),
+      },
+    );
 
     return ThemeData(
       brightness: pallet.brightness,
       useMaterial3: true,
+      visualDensity:
+          visual.compactMode ? VisualDensity.compact : VisualDensity.standard,
       colorScheme: ColorScheme(
         brightness: pallet.brightness,
         primary: pallet.primary,
@@ -105,23 +129,29 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: pallet.background,
       canvasColor: pallet.background,
-      dividerColor: pallet.border.withValues(alpha: 0.45),
+      dividerColor: visual.highContrast
+          ? pallet.border
+          : pallet.border.withValues(alpha: 0.45),
       dividerTheme: DividerThemeData(
-        color: pallet.border.withValues(alpha: 0.45),
+        color: visual.highContrast
+            ? pallet.border
+            : pallet.border.withValues(alpha: 0.45),
         space: 1,
-        thickness: 0.7,
+        thickness: density.dividerThickness,
       ),
       textTheme: textTheme,
-      extensions: [pallet, inputStyles, buttonStyles],
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
-        },
-      ),
+      extensions: [pallet, inputStyles, buttonStyles, density],
+      pageTransitionsTheme: visual.reducedMotion
+          ? noAnimTransitions
+          : const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+                TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+              },
+            ),
       inputDecorationTheme: inputStyles.outlined,
       appBarTheme: AppBarTheme(
         backgroundColor: pallet.background,
@@ -190,4 +220,23 @@ class AppTheme {
 
   static final lightThemeMode = _build(AppPallet.light);
   static final darkThemeMode = _build(AppPallet.dark);
+
+  static ThemeData light(AppVisualSettings visual) =>
+      _build(AppPallet.light, visual: visual);
+
+  static ThemeData dark(AppVisualSettings visual) =>
+      _build(AppPallet.dark, visual: visual);
+}
+
+class _NoAnimPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoAnimPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

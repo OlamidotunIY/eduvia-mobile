@@ -127,6 +127,25 @@ class AppPallet extends ThemeExtension<AppPallet> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  AppPallet withHighContrast() {
+    if (isDark) {
+      return copyWith(
+        mutedForeground: const Color(0xFFE2E8F0),
+        border: const Color(0xAA94A3B8),
+        input: const Color(0xCCCBD5E1),
+        surfaceSubtle: const Color(0xFF283236),
+        ring: const Color(0xFFE2E8F0),
+      );
+    }
+    return copyWith(
+      mutedForeground: const Color(0xFF243236),
+      border: const Color(0xFF475559),
+      input: const Color(0xFF334145),
+      surfaceSubtle: const Color(0xFFC8D3D0),
+      ring: const Color(0xFF1E293B),
+    );
+  }
+
   @override
   AppPallet copyWith({
     Color? background,

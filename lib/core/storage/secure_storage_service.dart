@@ -16,10 +16,96 @@ class SecureStorageService {
       'auth.pending_registration_email';
   static const _preferredOnboardingRoleKey = 'onboarding.preferred_role';
   static const _signupCountryKey = 'onboarding.signup_country';
+  static const _themeModeKey = 'app.theme_mode';
+  static const _compactModeKey = 'app.compact_mode';
+  static const _reducedMotionKey = 'app.reduced_motion';
+  static const _highContrastKey = 'app.high_contrast';
+  static const _regionCountryKey = 'profile.region_country';
+  static const _regionStateKey = 'profile.region_state';
+  static const _pushTokenKey = 'notifications.push_token';
+  static const _pushUserIdKey = 'notifications.push_user_id';
+  static const _pushPromptedKey = 'notifications.push_prompted';
 
   final FlutterSecureStorage _storage;
 
   const SecureStorageService(this._storage);
+
+  Future<String?> readThemeMode() => _storage.read(key: _themeModeKey);
+
+  Future<void> writeThemeMode(String mode) =>
+      _storage.write(key: _themeModeKey, value: mode);
+
+  Future<bool?> readCompactMode() async =>
+      _parseBool(await _storage.read(key: _compactModeKey));
+
+  Future<bool?> readReducedMotion() async =>
+      _parseBool(await _storage.read(key: _reducedMotionKey));
+
+  Future<bool?> readHighContrast() async =>
+      _parseBool(await _storage.read(key: _highContrastKey));
+
+  Future<void> writeAccessibility({
+    required bool compactMode,
+    required bool reducedMotion,
+    required bool highContrast,
+  }) async {
+    await _storage.write(
+      key: _compactModeKey,
+      value: compactMode ? '1' : '0',
+    );
+    await _storage.write(
+      key: _reducedMotionKey,
+      value: reducedMotion ? '1' : '0',
+    );
+    await _storage.write(
+      key: _highContrastKey,
+      value: highContrast ? '1' : '0',
+    );
+  }
+
+  Future<String?> readPushToken() => _storage.read(key: _pushTokenKey);
+
+  Future<String?> readPushUserId() => _storage.read(key: _pushUserIdKey);
+
+  Future<bool> readPushPrompted() async =>
+      await _storage.read(key: _pushPromptedKey) == '1';
+
+  Future<void> writePushRegistration({
+    required String token,
+    required String userId,
+  }) async {
+    await _storage.write(key: _pushTokenKey, value: token);
+    await _storage.write(key: _pushUserIdKey, value: userId);
+  }
+
+  Future<void> markPushPrompted() =>
+      _storage.write(key: _pushPromptedKey, value: '1');
+
+  Future<void> clearPushRegistration() async {
+    await _storage.delete(key: _pushTokenKey);
+    await _storage.delete(key: _pushUserIdKey);
+  }
+
+  static bool? _parseBool(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    return raw == '1' || raw == 'true';
+  }
+
+  Future<String?> readRegionCountry() => _storage.read(key: _regionCountryKey);
+
+  Future<String?> readRegionState() => _storage.read(key: _regionStateKey);
+
+  Future<void> writeRegionLocation({
+    required String countryCode,
+    String? stateName,
+  }) async {
+    await _storage.write(key: _regionCountryKey, value: countryCode);
+    if (stateName != null && stateName.isNotEmpty) {
+      await _storage.write(key: _regionStateKey, value: stateName);
+    } else {
+      await _storage.delete(key: _regionStateKey);
+    }
+  }
 
   Future<String?> readSessionId() => _storage.read(key: _sessionIdKey);
 

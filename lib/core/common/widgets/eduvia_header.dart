@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -38,8 +39,10 @@ class EduviaHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final density = context.visualDensity;
     final textTheme = Theme.of(context).textTheme;
-    final hasHeaderBorder = showBottomBorder && bottom == null;
+    final hasHeaderBorder =
+        (showBottomBorder || density.highContrast) && bottom == null;
     final bgColor = backgroundColor ?? pallet.background;
     final bgBrightness = ThemeData.estimateBrightnessForColor(bgColor);
     final overlayStyle = (bgBrightness == Brightness.dark
@@ -75,9 +78,9 @@ class EduviaHeader extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   (showBackButton || leadingAction != null) ? 12 : 20,
-                  12,
+                  density.headerVerticalPadding,
                   16,
-                  bottom == null ? 10 : 8,
+                  bottom == null ? density.headerVerticalPadding - 2 : 8,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,

@@ -1,7 +1,7 @@
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:flutter/material.dart';
 
-enum EduviaAvatarSize { sm, md, lg }
+enum EduviaAvatarSize { sm, md, lg, xl }
 
 /// Reusable circular initials avatar for headers, learner lists, and profiles.
 class EduviaAvatar extends StatelessWidget {
@@ -36,11 +36,13 @@ class EduviaAvatar extends StatelessWidget {
       EduviaAvatarSize.sm => 16.0,
       EduviaAvatarSize.md => 19.0,
       EduviaAvatarSize.lg => 24.0,
+      EduviaAvatarSize.xl => 44.0,
     };
     final fontSize = switch (size) {
       EduviaAvatarSize.sm => 11.0,
       EduviaAvatarSize.md => 13.0,
       EduviaAvatarSize.lg => 16.0,
+      EduviaAvatarSize.xl => 28.0,
     };
 
     return CircleAvatar(
