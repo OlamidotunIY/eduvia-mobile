@@ -265,6 +265,7 @@ class ApiClient {
       '[API ERROR] ${request.method} ${request.uri} '
       '→ ${response?.statusCode ?? 'No response'}\n'
       'Type: ${error.type}\n'
+      'Error: ${error.error}\n'
       'Message: ${error.message}\n'
       'Response: ${_redact(response?.data)}',
     );
