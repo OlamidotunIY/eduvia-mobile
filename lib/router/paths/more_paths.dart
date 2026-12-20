@@ -3,4 +3,30 @@
   static const profile = '$more/profile';
   static const settings = '$more/settings';
   static const support = '$more/support';
+
+  // Universal Profile & Settings sub-pages
+  static const generalProfile = '$more/general-profile';
+  static const security = '$more/security';
+  static const notifications = '$more/notifications';
+  static const appearance = '$more/appearance';
+
+  // Parent sub-pages
+  static const children = '$more/children';
+  static const familyControls = '$more/family-controls';
+  static const billing = '$more/billing';
+
+  // Student sub-pages
+  static const academics = '$more/academics';
+
+  // Classroom & Teacher personal sub-pages
+  static const classroomMedia = '$more/classroom-media';
+  static const educatorPortfolio = '$more/educator-portfolio';
+  static const teachingPreferences = '$more/teaching-preferences';
+  static const applications = '$more/applications';
+
+  // Organization Settings sub-pages
+  static const orgIdentity = '$more/organization/identity';
+  static const orgTeam = '$more/organization/team';
+  static const orgPolicies = '$more/organization/policies';
+  static const orgPlan = '$more/organization/plan';
 }

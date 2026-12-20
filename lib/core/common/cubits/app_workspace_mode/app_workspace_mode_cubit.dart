@@ -17,7 +17,7 @@ class AppWorkspaceModeCubit extends Cubit<AppWorkspaceMode> {
   }
 
   static bool canAccessDashboard(User? user) {
-    if (user == null) return false;
+    if (user == null || user.isParent) return false;
     if (user.isStudent || user.isAdmin) return true;
     return hasActiveOrganization(user);
   }
@@ -28,7 +28,7 @@ class AppWorkspaceModeCubit extends Cubit<AppWorkspaceMode> {
   }
 
   AppWorkspaceMode effectiveModeFor(User? user) {
-    if (user == null) return AppWorkspaceMode.marketplace;
+    if (user == null || user.isParent) return AppWorkspaceMode.marketplace;
     if (user.isStudent || user.isAdmin) return AppWorkspaceMode.dashboard;
     if (!hasActiveOrganization(user)) return AppWorkspaceMode.marketplace;
     return state;

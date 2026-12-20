@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
@@ -14,6 +15,7 @@ import 'package:eduvia_mobile/features/messages/di/messages_injection.dart';
 import 'package:eduvia_mobile/features/notifications/di/notifications_injection.dart';
 import 'package:eduvia_mobile/features/onboarding/di/onboarding_injection.dart';
 import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
+import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -65,20 +67,44 @@ class _EduviaAppState extends State<EduviaApp> {
       providers: [
         BlocProvider.value(value: sl<AppUserCubit>()),
         BlocProvider.value(value: sl<AppWorkspaceModeCubit>()),
+        BlocProvider.value(value: sl<AppThemeCubit>()),
+        BlocProvider.value(value: sl<UserSettingsCubit>()),
         BlocProvider.value(value: _authBloc),
       ],
       child: BlocListener<AppUserCubit, AppUserState>(
         listener: (_, state) {
           final user = state is AppUserAuthenticated ? state.user : null;
           sl<AppWorkspaceModeCubit>().syncForUser(user);
+          if (user != null) {
+            sl<UserSettingsCubit>().load();
+          } else {
+            sl<UserSettingsCubit>().reset();
+          }
         },
-        child: MaterialApp.router(
-          title: 'Eduvia',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightThemeMode,
-          darkTheme: AppTheme.darkThemeMode,
-          themeMode: ThemeMode.system,
-          routerConfig: _appRouter.router,
+        child: BlocBuilder<AppThemeCubit, AppVisualSettings>(
+          builder: (context, visual) => MaterialApp.router(
+            title: 'Eduvia',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(visual),
+            darkTheme: AppTheme.dark(visual),
+            themeMode: visual.themeMode,
+            themeAnimationDuration: visual.reducedMotion
+                ? Duration.zero
+                : kThemeAnimationDuration,
+            builder: (context, child) {
+              if (child == null) return const SizedBox.shrink();
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  disableAnimations:
+                      visual.reducedMotion || media.disableAnimations,
+                  highContrast: visual.highContrast || media.highContrast,
+                ),
+                child: child,
+              );
+            },
+            routerConfig: _appRouter.router,
+          ),
         ),
       ),
     );

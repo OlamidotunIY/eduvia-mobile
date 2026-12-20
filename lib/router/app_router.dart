@@ -25,7 +25,24 @@ import 'package:eduvia_mobile/features/notifications/presentation/pages/notifica
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/create_organization_page.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/organization_choice_page.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/pages/role_selection_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/appearance_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/classroom_media_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/educator_portfolio_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/family_oversight_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/general_profile_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/help_support_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/notification_preferences_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_identity_marketplace_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_plan_wallet_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_ai_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_team_admissions_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/parent_children_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/profile_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/security_sessions_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/student_academics_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_applications_section_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teaching_preferences_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -209,6 +226,96 @@ class AppRouter {
           builder: (_, _) => const CommandCenterPage(),
         ),
         GoRoute(
+          path: HomePaths.notifications,
+          name: 'notifications',
+          builder: (_, _) => const NotificationsPage(standalone: true),
+        ),
+        GoRoute(
+          path: MorePaths.generalProfile,
+          name: 'generalProfile',
+          builder: (_, _) => const GeneralProfilePage(),
+        ),
+        GoRoute(
+          path: MorePaths.security,
+          name: 'securitySessions',
+          builder: (_, _) => const SecuritySessionsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.notifications,
+          name: 'notificationPreferences',
+          builder: (_, _) => const NotificationPreferencesPage(),
+        ),
+        GoRoute(
+          path: MorePaths.appearance,
+          name: 'appearance',
+          builder: (_, _) => const AppearancePage(),
+        ),
+        GoRoute(
+          path: MorePaths.children,
+          name: 'parentChildren',
+          builder: (_, _) => const ParentChildrenPage(),
+        ),
+        GoRoute(
+          path: MorePaths.familyControls,
+          name: 'familyOversight',
+          builder: (_, _) => const FamilyOversightPage(),
+        ),
+        GoRoute(
+          path: MorePaths.billing,
+          name: 'tuitionBilling',
+          builder: (_, _) => const TuitionBillingPage(),
+        ),
+        GoRoute(
+          path: MorePaths.academics,
+          name: 'studentAcademics',
+          builder: (_, _) => const StudentAcademicsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.classroomMedia,
+          name: 'classroomMedia',
+          builder: (_, _) => const ClassroomMediaPage(),
+        ),
+        GoRoute(
+          path: MorePaths.educatorPortfolio,
+          name: 'educatorPortfolio',
+          builder: (_, _) => const EducatorPortfolioPage(),
+        ),
+        GoRoute(
+          path: MorePaths.teachingPreferences,
+          name: 'teachingPreferences',
+          builder: (_, _) => const TeachingPreferencesPage(),
+        ),
+        GoRoute(
+          path: MorePaths.applications,
+          name: 'teacherApplicationsSection',
+          builder: (_, _) => const TeacherApplicationsSectionPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgIdentity,
+          name: 'orgIdentityMarketplace',
+          builder: (_, _) => const OrgIdentityMarketplacePage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgTeam,
+          name: 'orgTeamAdmissions',
+          builder: (_, _) => const OrgTeamAdmissionsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgPolicies,
+          name: 'orgPoliciesAi',
+          builder: (_, _) => const OrgPoliciesAiPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgPlan,
+          name: 'orgPlanWallet',
+          builder: (_, _) => const OrgPlanWalletPage(),
+        ),
+        GoRoute(
+          path: MorePaths.support,
+          name: 'helpSupport',
+          builder: (_, _) => const HelpSupportPage(),
+        ),
+        GoRoute(
           path: MessagesPaths.roomPattern,
           name: 'messageRoom',
           builder: (_, state) {
@@ -341,11 +448,12 @@ class AppRouter {
   }
 
   static AppWorkspaceMode _watchMode(BuildContext context, User? user) {
+    if (user == null || user.isParent) return AppWorkspaceMode.marketplace;
     try {
       return context.watch<AppWorkspaceModeCubit>().effectiveModeFor(user);
     } on Object {
       return AppWorkspaceModeCubit.hasActiveOrganization(user) ||
-              (user != null && (user.isStudent || user.isAdmin))
+              (user.isStudent || user.isAdmin)
           ? AppWorkspaceMode.dashboard
           : AppWorkspaceMode.marketplace;
     }

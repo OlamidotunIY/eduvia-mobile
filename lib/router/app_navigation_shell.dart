@@ -26,11 +26,12 @@ class AppNavigationShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   AppWorkspaceMode _watchMode(BuildContext context, User? user) {
+    if (user == null || user.isParent) return AppWorkspaceMode.marketplace;
     try {
       return context.watch<AppWorkspaceModeCubit>().effectiveModeFor(user);
     } on Object {
       return AppWorkspaceModeCubit.hasActiveOrganization(user) ||
-              (user != null && (user.isStudent || user.isAdmin))
+              (user.isStudent || user.isAdmin)
           ? AppWorkspaceMode.dashboard
           : AppWorkspaceMode.marketplace;
     }
