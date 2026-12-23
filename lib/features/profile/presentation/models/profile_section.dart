@@ -129,24 +129,29 @@ ProfileSectionDescriptor describeProfileSection(
         subtitle: 'Booking approval, recordings & digest schedule',
         icon: Icons.shield_outlined,
       ),
-    ProfileSectionId.parentBilling => const ProfileSectionDescriptor(
+    ProfileSectionId.parentBilling => ProfileSectionDescriptor(
         id: ProfileSectionId.parentBilling,
         routePath: MorePaths.billing,
-        title: 'Tuition & billing',
-        subtitle: 'Subscriptions, payment methods, invoices & refunds',
+        title: user != null && !user.isParent
+            ? 'Billing & payment'
+            : 'Tuition & billing',
+        subtitle: user != null && !user.isParent
+            ? 'Saved cards & payment preferences'
+            : 'Subscriptions, payment methods, invoices & refunds',
         icon: Icons.receipt_long_outlined,
         subTabs: [
-          ProfileSubTabItem(
-            id: 'subscriptions',
-            label: 'Subscriptions',
-            icon: Icons.autorenew_rounded,
-          ),
-          ProfileSubTabItem(
+          if (user == null || user.isParent)
+            const ProfileSubTabItem(
+              id: 'subscriptions',
+              label: 'Subscriptions',
+              icon: Icons.autorenew_rounded,
+            ),
+          const ProfileSubTabItem(
             id: 'payment_methods',
             label: 'Payment methods',
             icon: Icons.credit_card_outlined,
           ),
-          ProfileSubTabItem(
+          const ProfileSubTabItem(
             id: 'invoices',
             label: 'Invoices & refunds',
             icon: Icons.description_outlined,
@@ -283,6 +288,11 @@ ProfileSectionDescriptor describeProfileSection(
             icon: Icons.workspace_premium_outlined,
           ),
           ProfileSubTabItem(
+            id: 'payment_methods',
+            label: 'Payment methods',
+            icon: Icons.credit_card_outlined,
+          ),
+          ProfileSubTabItem(
             id: 'tuition_plans',
             label: 'Tuition plans',
             icon: Icons.sell_outlined,
@@ -372,6 +382,7 @@ List<ProfileNavGroup> buildProfileNavGroups(
             user: user,
           ),
           describeProfileSection(ProfileSectionId.classroomMedia, user: user),
+          describeProfileSection(ProfileSectionId.parentBilling, user: user),
           if (!hasActiveOrg || activeMode == AppWorkspaceMode.marketplace)
             describeProfileSection(
               ProfileSectionId.teacherApplications,
@@ -386,6 +397,7 @@ List<ProfileNavGroup> buildProfileNavGroups(
         title: 'Classroom & Tools',
         items: [
           describeProfileSection(ProfileSectionId.classroomMedia, user: user),
+          describeProfileSection(ProfileSectionId.parentBilling, user: user),
         ],
       ),
     );
