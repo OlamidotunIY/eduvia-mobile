@@ -1,4 +1,6 @@
-﻿import 'package:eduvia_mobile/core/theme/app_button_styles.dart';
+﻿import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
+import 'package:eduvia_mobile/core/theme/app_button_styles.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/validators/auth_validators.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_button.dart';
@@ -9,6 +11,7 @@ import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_footer_lin
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_form_header.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_google_button.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:eduvia_mobile/features/auth/presentation/widgets/pending_invite_context_banner.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,7 +47,17 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _handleGoogleSignIn() {
-    context.read<AuthBloc>().add(const GoogleSignInRequested(intent: 'login'));
+    final pendingRoute = sl.isRegistered<PendingDeepLinkCoordinator>()
+        ? sl<PendingDeepLinkCoordinator>().pendingRoute
+        : null;
+    final parsed = PendingDeepLinkCoordinator.parseInviteRoute(pendingRoute);
+    context.read<AuthBloc>().add(
+      GoogleSignInRequested(
+        intent: parsed != null ? 'signup' : 'login',
+        inviteToken: parsed?.token,
+        inviteKind: parsed?.kind,
+      ),
+    );
   }
 
   @override
@@ -70,6 +83,7 @@ class _LoginPageState extends State<LoginPage> {
                   title: 'Welcome back',
                   description: 'Sign in to continue learning with Eduvia.',
                 ),
+                const PendingInviteContextBanner(),
                 AuthField(
                   label: 'Email address',
                   hintText: 'name@example.com',

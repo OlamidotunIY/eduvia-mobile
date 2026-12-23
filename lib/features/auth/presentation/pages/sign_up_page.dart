@@ -1,4 +1,6 @@
 ﻿import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
+import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/validators/auth_validators.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_button.dart';
@@ -11,6 +13,7 @@ import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_form_heade
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_google_button.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_layout.dart';
 import 'package:eduvia_mobile/features/auth/presentation/widgets/auth_role_selector.dart';
+import 'package:eduvia_mobile/features/auth/presentation/widgets/pending_invite_context_banner.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,6 +36,14 @@ class _SignUpPageState extends State<SignUpPage> {
   final _passwordController = TextEditingController();
   String _selectedCountry = 'NG';
   String _selectedRole = 'teacher';
+  ResolvedMobileInviteContext? _inviteContext;
+
+  ({String kind, String token})? get _parsedInvite {
+    if (!sl.isRegistered<PendingDeepLinkCoordinator>()) return null;
+    return PendingDeepLinkCoordinator.parseInviteRoute(
+      sl<PendingDeepLinkCoordinator>().pendingRoute,
+    );
+  }
 
   @override
   void dispose() {
@@ -45,6 +56,10 @@ class _SignUpPageState extends State<SignUpPage> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final parsed = _parsedInvite;
+    final lockedRole =
+        _inviteContext?.role ??
+        (parsed?.kind == 'parent' ? 'parent' : null);
     context.read<AuthBloc>().add(
       RegisterSubmitted(
         firstName: _firstNameController.text.trim(),
@@ -53,13 +68,22 @@ class _SignUpPageState extends State<SignUpPage> {
         password: _passwordController.text,
         timezone: DateTime.now().timeZoneName,
         country: _selectedCountry,
-        role: _selectedRole,
+        role: lockedRole ?? _selectedRole,
+        inviteToken: parsed?.token,
+        inviteKind: parsed?.kind,
       ),
     );
   }
 
   void _handleGoogleSignIn() {
-    context.read<AuthBloc>().add(const GoogleSignInRequested(intent: 'signup'));
+    final parsed = _parsedInvite;
+    context.read<AuthBloc>().add(
+      GoogleSignInRequested(
+        intent: 'signup',
+        inviteToken: parsed?.token,
+        inviteKind: parsed?.kind,
+      ),
+    );
   }
 
   @override
@@ -89,6 +113,17 @@ class _SignUpPageState extends State<SignUpPage> {
                   title: 'Create your Eduvia account',
                   description:
                       'Enter your details, country, and role to get started.',
+                ),
+                PendingInviteContextBanner(
+                  onResolved: (ctx) {
+                    if (!mounted) return;
+                    setState(() {
+                      _inviteContext = ctx;
+                      if (ctx != null) {
+                        _selectedRole = ctx.role;
+                      }
+                    });
+                  },
                 ),
                 AuthField(
                   label: 'First name',
@@ -144,12 +179,14 @@ class _SignUpPageState extends State<SignUpPage> {
                   enabled: !isAnyLoading,
                   onChanged: (code) => setState(() => _selectedCountry = code),
                 ),
-                const SizedBox(height: 20),
-                AuthRoleSelector(
-                  selectedRole: _selectedRole,
-                  enabled: !isAnyLoading,
-                  onChanged: (role) => setState(() => _selectedRole = role),
-                ),
+                if (_parsedInvite == null) ...[
+                  const SizedBox(height: 20),
+                  AuthRoleSelector(
+                    selectedRole: _selectedRole,
+                    enabled: !isAnyLoading,
+                    onChanged: (role) => setState(() => _selectedRole = role),
+                  ),
+                ],
                 if (error != null) ...[
                   const SizedBox(height: 20),
                   AuthErrorBanner(message: error),

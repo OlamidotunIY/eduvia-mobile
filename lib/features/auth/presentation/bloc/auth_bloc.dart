@@ -255,6 +255,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         timezone: event.timezone,
         country: event.country,
         role: event.role,
+        inviteToken: event.inviteToken,
+        inviteKind: event.inviteKind,
       ),
     );
     result.fold(
@@ -383,7 +385,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(const AuthLoading(source: AuthLoadingSource.google));
-    final result = await _signInWithGoogle(event.intent);
+    final result = await _signInWithGoogle(
+      SignInWithGoogleParams(
+        intent: event.intent,
+        inviteToken: event.inviteToken,
+        inviteKind: event.inviteKind,
+      ),
+    );
     await result.fold(
       (failure) async => emit(Unauthenticated(message: failure.message)),
       (googleResult) async {

@@ -7,6 +7,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/billing/data/datasources/billing_remote_data_source.dart';
@@ -154,6 +155,19 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
     );
   }
 
+  String get _selfRoute =>
+      '/invite/parent/${Uri.encodeComponent(widget.token)}';
+
+  Future<void> _markInviteHandled() async {
+    await sl<PendingDeepLinkCoordinator>().markHandledAndClear(_selfRoute);
+  }
+
+  Future<void> _exitToHome() async {
+    await _markInviteHandled();
+    if (!mounted) return;
+    context.go(HomePaths.home);
+  }
+
   Future<void> _proceed() async {
     final preview = _preview;
     if (preview == null || _selections.isEmpty || _submitting) return;
@@ -176,6 +190,7 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
           selections: selectionList,
           checkoutItems: batch.items,
         );
+        await _markInviteHandled();
         await _handleRefreshUserRole();
         if (!mounted) return;
         setState(() {
@@ -243,6 +258,7 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
     );
 
     if (paid == true && mounted) {
+      await _markInviteHandled();
       await _handleRefreshUserRole();
       if (mounted) {
         setState(() => _completed = true);
@@ -277,6 +293,7 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
     setState(() => _submitting = true);
     try {
       await _invitesRemote.declineParentInvite(widget.token);
+      await _markInviteHandled();
       if (!mounted) return;
       setState(() {
         _declined = true;
@@ -406,7 +423,7 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
             const SizedBox(height: 18),
             EduviaButton(
               label: 'Return home',
-              onPressed: () => context.go(HomePaths.home),
+              onPressed: _exitToHome,
             ),
           ],
         ),

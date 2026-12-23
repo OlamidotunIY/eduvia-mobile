@@ -2,10 +2,12 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_step_progress_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_unauth_scaffold.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/theme/app_button_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:eduvia_mobile/features/invitations/data/datasources/invitations_remote_data_source.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/widgets/onboarding_choice_card.dart';
 import 'package:eduvia_mobile/features/onboarding/presentation/widgets/onboarding_header.dart';
@@ -21,7 +23,7 @@ class RoleSelectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final child = _RoleSelectionView();
+    final child = const _RoleSelectionView();
     final providedBloc = onboardingBloc;
     if (providedBloc != null) {
       return BlocProvider.value(value: providedBloc, child: child);
@@ -33,7 +35,52 @@ class RoleSelectionPage extends StatelessWidget {
   }
 }
 
-class _RoleSelectionView extends StatelessWidget {
+class _RoleSelectionView extends StatefulWidget {
+  const _RoleSelectionView();
+
+  @override
+  State<_RoleSelectionView> createState() => _RoleSelectionViewState();
+}
+
+class _RoleSelectionViewState extends State<_RoleSelectionView> {
+  bool _autoCompletingInvite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoCompleteInvite());
+  }
+
+  Future<void> _maybeAutoCompleteInvite() async {
+    if (_autoCompletingInvite || !mounted) return;
+    if (!sl.isRegistered<PendingDeepLinkCoordinator>()) return;
+    final pendingRoute = sl<PendingDeepLinkCoordinator>().pendingRoute;
+    final parsed = PendingDeepLinkCoordinator.parseInviteRoute(pendingRoute);
+    if (parsed == null) return;
+
+    final authState = context.read<AuthBloc>().state;
+    final user = authState is Authenticated ? authState.user : null;
+    if (user == null || user.isOnboardingCompleted) return;
+
+    setState(() => _autoCompletingInvite = true);
+    var resolvedRole = parsed.kind == 'parent' ? 'parent' : 'teacher';
+    try {
+      if (parsed.kind == 'organization' &&
+          sl.isRegistered<InvitationsRemoteDataSource>()) {
+        final preview = await sl<InvitationsRemoteDataSource>()
+            .getOrganizationInvitePreview(parsed.token);
+        if (preview.role.toLowerCase() == 'parent') {
+          resolvedRole = 'parent';
+        }
+      }
+    } on Object {
+      // Fallback to route kind if preview lookup fails.
+    }
+
+    if (!mounted) return;
+    _complete(context, user, resolvedRole);
+  }
+
   void _complete(BuildContext context, User user, String userType) {
     final timezone = user.timezone.isNotEmpty
         ? user.timezone

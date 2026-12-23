@@ -112,6 +112,8 @@ class AuthRemoteDataSource {
   Future<GoogleLoginResult> authenticateGoogleNative({
     required String idToken,
     required String intent,
+    String? inviteToken,
+    String? inviteKind,
   }) async {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
@@ -119,6 +121,10 @@ class AuthRemoteDataSource {
         data: {
           'idToken': idToken,
           'intent': intent,
+          if (inviteToken != null && inviteToken.isNotEmpty)
+            'inviteToken': inviteToken,
+          if (inviteKind != null && inviteKind.isNotEmpty)
+            'inviteKind': inviteKind,
         },
       );
       final data = response.data;
@@ -149,6 +155,8 @@ class AuthRemoteDataSource {
     required String email,
     required String password,
     required String timezone,
+    String? inviteToken,
+    String? inviteKind,
   }) async {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
@@ -159,6 +167,10 @@ class AuthRemoteDataSource {
           'email': email,
           'password': password,
           'timezone': timezone,
+          if (inviteToken != null && inviteToken.isNotEmpty)
+            'inviteToken': inviteToken,
+          if (inviteKind != null && inviteKind.isNotEmpty)
+            'inviteKind': inviteKind,
         },
       );
       final data = response.data;

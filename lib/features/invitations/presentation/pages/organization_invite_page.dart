@@ -3,11 +3,11 @@ import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/invitations/data/datasources/invitations_remote_data_source.dart';
@@ -63,6 +63,19 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
     }
   }
 
+  String get _selfRoute =>
+      '/invite/organization/${Uri.encodeComponent(widget.token)}';
+
+  Future<void> _markInviteHandled() async {
+    await sl<PendingDeepLinkCoordinator>().markHandledAndClear(_selfRoute);
+  }
+
+  Future<void> _exitToHome() async {
+    await _markInviteHandled();
+    if (!mounted) return;
+    context.go(HomePaths.home);
+  }
+
   Future<void> _accept() async {
     if (_submitting) return;
     setState(() {
@@ -71,6 +84,7 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
     });
     try {
       final orgId = await _remote.acceptOrganizationInvite(widget.token);
+      await _markInviteHandled();
       final profileRepo = sl<ProfileRepository>();
       if (orgId.isNotEmpty) {
         await profileRepo.selectActiveOrganization(orgId);
@@ -128,6 +142,7 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
     });
     try {
       await _remote.declineOrganizationInvite(widget.token);
+      await _markInviteHandled();
       if (!mounted) return;
       setState(() {
         _declined = true;
@@ -157,7 +172,7 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
               title: 'Academy invitation',
               subtitle: preview?.orgName,
               showBackButton: true,
-              onBackPressed: () => context.go(HomePaths.home),
+              onBackPressed: _exitToHome,
             ),
             Expanded(
               child: _loading
@@ -172,9 +187,29 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
                         ),
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                      child: _buildBody(context, pallet, textTheme, preview!),
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 48).clamp(
+                              0,
+                              double.infinity,
+                            ),
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: _buildBody(
+                                context,
+                                pallet,
+                                textTheme,
+                                preview!,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
             ),
           ],
@@ -190,122 +225,112 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
     OrganizationInvitePreview preview,
   ) {
     if (_declined) {
-      return EduviaCard(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: [
-            Icon(Icons.cancel_outlined, size: 46, color: pallet.mutedForeground),
-            const SizedBox(height: 12),
-            Text('Invitation declined', style: textTheme.headlineSmall),
-            const SizedBox(height: 6),
-            Text(
-              'You turned down the invitation from ${preview.orgName}. Contact them if you want a new link.',
-              style: textTheme.bodyMedium?.copyWith(color: pallet.mutedForeground),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            EduviaButton(
-              label: 'Return home',
-              onPressed: () => context.go(HomePaths.home),
-            ),
-          ],
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cancel_outlined, size: 48, color: pallet.mutedForeground),
+          const SizedBox(height: 14),
+          Text(
+            'Invitation declined',
+            style: textTheme.headlineSmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'You turned down the invitation from ${preview.orgName}. Contact them if you want a new link.',
+            style: textTheme.bodyMedium?.copyWith(color: pallet.mutedForeground),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 22),
+          EduviaButton(
+            label: 'Return home',
+            onPressed: _exitToHome,
+          ),
+        ],
       );
     }
 
     if (preview.status != 'pending') {
-      return EduviaCard(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: [
-            Icon(Icons.info_outline_rounded, size: 44, color: pallet.primary),
-            const SizedBox(height: 12),
-            Text(
-              'Invitation ${preview.status}',
-              style: textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'This invitation is ${preview.status} and cannot be accepted.',
-              style: textTheme.bodyMedium?.copyWith(color: pallet.mutedForeground),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            EduviaButton(
-              label: 'Return home',
-              onPressed: () => context.go(HomePaths.home),
-            ),
-          ],
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 48, color: pallet.primary),
+          const SizedBox(height: 14),
+          Text(
+            'Invitation ${preview.status}',
+            style: textTheme.headlineSmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'This invitation is ${preview.status} and cannot be accepted.',
+            style: textTheme.bodyMedium?.copyWith(color: pallet.mutedForeground),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 22),
+          EduviaButton(
+            label: 'Return home',
+            onPressed: _exitToHome,
+          ),
+        ],
       );
     }
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        EduviaCard(
-          highlighted: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  EduviaAvatar(
-                    name: preview.orgName,
-                    size: EduviaAvatarSize.lg,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const EduviaBadge(
-                          label: 'Team Invitation',
-                          variant: EduviaBadgeVariant.primarySoft,
-                          compact: true,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(preview.orgName, style: textTheme.headlineSmall),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _MetaRow(label: 'Invited role', value: preview.role),
-              _MetaRow(label: 'Invited email', value: preview.inviteeEmailMasked),
-              if (preview.inviterName != null)
-                _MetaRow(label: 'Invited by', value: preview.inviterName!),
-              if (preview.subjects.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: preview.subjects
-                      .map(
-                        (s) => EduviaBadge(
-                          label: s,
-                          variant: EduviaBadgeVariant.outline,
-                          compact: true,
-                        ),
-                      )
-                      .toList(growable: false),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: 14),
-          EduviaCard(
-            borderColor: pallet.destructive.withValues(alpha: 0.5),
-            child: Text(
-              _error!,
-              style: textTheme.bodySmall?.copyWith(color: pallet.destructive),
+        Column(
+          children: [
+            EduviaAvatar(
+              name: preview.orgName,
+              size: EduviaAvatarSize.xl,
             ),
+            const SizedBox(height: 14),
+            const EduviaBadge(
+              label: 'Team Invitation',
+              variant: EduviaBadgeVariant.primarySoft,
+              compact: true,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              preview.orgName,
+              style: textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _MetaRow(label: 'Invited role', value: preview.role),
+        _MetaRow(label: 'Invited email', value: preview.inviteeEmailMasked),
+        if (preview.inviterName != null)
+          _MetaRow(label: 'Invited by', value: preview.inviterName!),
+        if (preview.subjects.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: preview.subjects
+                .map(
+                  (s) => EduviaBadge(
+                    label: s,
+                    variant: EduviaBadgeVariant.outline,
+                    compact: true,
+                  ),
+                )
+                .toList(growable: false),
           ),
         ],
-        const SizedBox(height: 22),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(color: pallet.destructive),
+          ),
+        ],
+        const SizedBox(height: 28),
         EduviaButton(
           label: 'Accept invitation & join',
           loadingLabel: 'Joining academy…',

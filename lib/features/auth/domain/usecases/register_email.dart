@@ -21,6 +21,8 @@ class RegisterEmail implements Usecase<RegistrationResult, RegisterEmailParams> 
       timezone: params.timezone,
       country: params.country,
       role: params.role,
+      inviteToken: params.inviteToken,
+      inviteKind: params.inviteKind,
     );
   }
 }
@@ -34,6 +36,8 @@ class RegisterEmailParams {
     required this.timezone,
     required this.country,
     required this.role,
+    this.inviteToken,
+    this.inviteKind,
   });
 
   final String firstName;
@@ -43,4 +47,6 @@ class RegisterEmailParams {
   final String timezone;
   final String country;
   final String role;
+  final String? inviteToken;
+  final String? inviteKind;
 }

@@ -25,6 +25,8 @@ final class RegisterSubmitted extends AuthEvent {
     required this.timezone,
     required this.country,
     required this.role,
+    this.inviteToken,
+    this.inviteKind,
   });
 
   final String firstName;
@@ -34,6 +36,8 @@ final class RegisterSubmitted extends AuthEvent {
   final String timezone;
   final String country;
   final String role;
+  final String? inviteToken;
+  final String? inviteKind;
 }
 
 final class DeviceOtpSubmitted extends AuthEvent {
@@ -54,9 +58,15 @@ final class LogoutRequested extends AuthEvent {
 }
 
 final class GoogleSignInRequested extends AuthEvent {
-  const GoogleSignInRequested({this.intent = 'login'});
+  const GoogleSignInRequested({
+    this.intent = 'login',
+    this.inviteToken,
+    this.inviteKind,
+  });
 
   final String intent;
+  final String? inviteToken;
+  final String? inviteKind;
 }
 
 final class RegistrationCompletionCheckRequested extends AuthEvent {

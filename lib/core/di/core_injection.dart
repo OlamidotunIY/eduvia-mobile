@@ -25,5 +25,5 @@ void setupCoreDependencies() {
     ..registerLazySingleton(() => AppThemeCubit(sl()))
     ..registerLazySingleton(AppUserCubit.new)
     ..registerLazySingleton(AppWorkspaceModeCubit.new)
-    ..registerLazySingleton(PendingDeepLinkCoordinator.new);
+    ..registerLazySingleton(() => PendingDeepLinkCoordinator(storage: sl()));
 }

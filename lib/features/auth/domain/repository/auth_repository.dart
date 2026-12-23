@@ -28,6 +28,8 @@ abstract interface class AuthRepository {
 
   Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
     required String intent,
+    String? inviteToken,
+    String? inviteKind,
   });
 
   Future<Either<Failure, RegistrationResult>> registerEmail({
@@ -38,6 +40,8 @@ abstract interface class AuthRepository {
     required String timezone,
     required String country,
     required String role,
+    String? inviteToken,
+    String? inviteKind,
   });
 
   Future<Either<Failure, RegistrationStatus>> getRegistrationStatus({

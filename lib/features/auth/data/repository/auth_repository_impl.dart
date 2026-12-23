@@ -114,6 +114,8 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
     required String intent,
+    String? inviteToken,
+    String? inviteKind,
   }) async {
     try {
       final idToken = await _google.requestIdToken();
@@ -123,6 +125,8 @@ class AuthRepositoryImpl implements AuthRepository {
       final result = await _remote.authenticateGoogleNative(
         idToken: idToken,
         intent: intent,
+        inviteToken: inviteToken,
+        inviteKind: inviteKind,
       );
       if (result case GoogleLoginSucceeded(:final session)) {
         await _local.saveSession(session);
@@ -154,6 +158,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String timezone,
     required String country,
     required String role,
+    String? inviteToken,
+    String? inviteKind,
   }) async {
     try {
       final result = await _remote.startEmailRegistration(
@@ -162,6 +168,8 @@ class AuthRepositoryImpl implements AuthRepository {
         email: email,
         password: password,
         timezone: timezone,
+        inviteToken: inviteToken,
+        inviteKind: inviteKind,
       );
       await _local.saveSignupOnboardingContext(role: role, country: country);
       await _local.savePendingRegistration(

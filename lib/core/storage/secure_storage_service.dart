@@ -25,6 +25,7 @@ class SecureStorageService {
   static const _pushTokenKey = 'notifications.push_token';
   static const _pushUserIdKey = 'notifications.push_user_id';
   static const _pushPromptedKey = 'notifications.push_prompted';
+  static const _handledInvitesKey = 'deep_links.handled_invites';
 
   final FlutterSecureStorage _storage;
 
@@ -85,6 +86,12 @@ class SecureStorageService {
     await _storage.delete(key: _pushTokenKey);
     await _storage.delete(key: _pushUserIdKey);
   }
+
+  Future<String?> readHandledInvitesRaw() =>
+      _storage.read(key: _handledInvitesKey);
+
+  Future<void> writeHandledInvitesRaw(String encoded) =>
+      _storage.write(key: _handledInvitesKey, value: encoded);
 
   static bool? _parseBool(String? raw) {
     if (raw == null || raw.isEmpty) return null;
