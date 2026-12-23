@@ -18,4 +18,11 @@ abstract final class AppConfig {
     defaultValue:
         '648812928641-434njirpiufp058512o0hbcc55qpc793.apps.googleusercontent.com',
   );
+
+  /// Stripe publishable key supplied at build/run time via
+  /// `--dart-define=STRIPE_PUBLISHABLE_KEY=pk_...`.
+  static const stripePublishableKey = String.fromEnvironment(
+    'STRIPE_PUBLISHABLE_KEY',
+    defaultValue: '',
+  );
 }

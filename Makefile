@@ -4,6 +4,7 @@ APP_ENV ?= testing
 API_BASE_URL ?= https://api.eduvia.name.ng
 LOCAL_API_URL ?= https://api.eduvia.name.ng
 GOOGLE_WEB_CLIENT_ID ?= 648812928641-434njirpiufp058512o0hbcc55qpc793.apps.googleusercontent.com
+STRIPE_PUBLISHABLE_KEY ?=
 BUMP ?= auto
 BUMP_SCRIPT = powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/bump-version.ps1
 
@@ -15,8 +16,8 @@ FIREBASE_CLI ?= npx -y firebase-tools@latest
 FLUTTER ?= flutter
 DART ?= dart
 
-DART_DEFINES = --dart-define=APP_ENV=$(APP_ENV) --dart-define=API_BASE_URL=$(API_BASE_URL) --dart-define=GOOGLE_WEB_CLIENT_ID=$(GOOGLE_WEB_CLIENT_ID)
-LOCAL_DART_DEFINES = --dart-define=APP_ENV=local --dart-define=API_BASE_URL=$(LOCAL_API_URL) --dart-define=GOOGLE_WEB_CLIENT_ID=$(GOOGLE_WEB_CLIENT_ID)
+DART_DEFINES = --dart-define=APP_ENV=$(APP_ENV) --dart-define=API_BASE_URL=$(API_BASE_URL) --dart-define=GOOGLE_WEB_CLIENT_ID=$(GOOGLE_WEB_CLIENT_ID) --dart-define=STRIPE_PUBLISHABLE_KEY=$(STRIPE_PUBLISHABLE_KEY)
+LOCAL_DART_DEFINES = --dart-define=APP_ENV=local --dart-define=API_BASE_URL=$(LOCAL_API_URL) --dart-define=GOOGLE_WEB_CLIENT_ID=$(GOOGLE_WEB_CLIENT_ID) --dart-define=STRIPE_PUBLISHABLE_KEY=$(STRIPE_PUBLISHABLE_KEY)
 
 FIREBASE_DISTRIBUTE_FLAGS = --app "$(FIREBASE_ANDROID_APP_ID)"
 ifneq ($(strip $(FIREBASE_TESTER_GROUPS)),)
