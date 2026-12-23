@@ -16,9 +16,12 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/marketplace/domain/entities/marketplace_entities.dart';
 import 'package:eduvia_mobile/features/marketplace/presentation/bloc/academy_detail_bloc.dart';
+import 'package:eduvia_mobile/features/marketplace/presentation/pages/academy_enroll_sheet.dart';
 import 'package:eduvia_mobile/features/marketplace/presentation/widgets/marketplace_currency_formatter.dart';
+import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 /// Public academy marketplace detail page mirroring `eduvia-web`'s
 /// `AcademyDetailPage`.
@@ -100,6 +103,8 @@ class _AcademyDetailView extends StatelessWidget {
                     context,
                     state,
                     isTeacher: user?.isTeacher ?? false,
+                    canEnrollChildren: user == null || user.isParent,
+                    isAuthenticated: user != null,
                   ),
                 },
               ),
@@ -114,6 +119,8 @@ class _AcademyDetailView extends StatelessWidget {
     BuildContext context,
     AcademyDetailLoaded state, {
     required bool isTeacher,
+    required bool canEnrollChildren,
+    required bool isAuthenticated,
   }) {
     final detail = state.detail;
     final pallet = context.pallet;
@@ -288,6 +295,36 @@ class _AcademyDetailView extends StatelessWidget {
                   ),
                 ),
               ],
+              if (canEnrollChildren && detail.plans.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                EduviaCard(
+                  highlighted: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Enroll children',
+                        style: textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Select one or more children, pick a tailored tuition plan per child, and pay securely.',
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 14),
+                      EduviaButton(
+                        label: isAuthenticated
+                            ? 'Choose plans & enroll'
+                            : 'Sign in to enroll',
+                        icon: Icons.school_outlined,
+                        onPressed: isAuthenticated
+                            ? () => _openEnrollSheet(context, detail)
+                            : () => context.push(AuthPaths.login),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (detail.plans.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const EduviaSectionHeader(title: 'Tuition plans'),
@@ -356,6 +393,18 @@ class _AcademyDetailView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _openEnrollSheet(
+    BuildContext context,
+    MarketplaceOrganizationDetail detail,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AcademyEnrollSheet(detail: detail),
     );
   }
 

@@ -129,6 +129,9 @@ class MarketplaceModels {
       id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? 'Plan',
       description: json['description'] as String?,
+      subjectId: json['subjectId']?.toString(),
+      appliesToAllSubjects: json['appliesToAllSubjects'] == true,
+      subjectIds: _stringList(json['subjectIds']),
       subjectName: json['subjectName'] as String? ?? 'All subjects',
       priceAmount: (json['priceAmount'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? 'USD',
@@ -136,6 +139,12 @@ class MarketplaceModels {
       lessonsPerWeek: (json['lessonsPerWeek'] as num?)?.toInt() ?? 0,
       lessonsPerInterval: (json['lessonsPerInterval'] as num?)?.toInt() ?? 0,
       defaultFormat: json['defaultFormat'] as String? ?? 'group',
+      allowOneOnOneUpgrade: json['allowOneOnOneUpgrade'] == true,
+      oneOnOneUpgradeAmount:
+          (json['oneOnOneUpgradeAmount'] as num?)?.toInt() ?? 0,
+      allowExtraLessons: json['allowExtraLessons'] != false,
+      maxExtraLessonsPerWeek:
+          (json['maxExtraLessonsPerWeek'] as num?)?.toInt() ?? 3,
     );
   }
 

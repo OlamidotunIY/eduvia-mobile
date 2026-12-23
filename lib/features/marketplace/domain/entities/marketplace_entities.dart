@@ -117,6 +117,9 @@ class MarketplacePlan {
     required this.id,
     required this.name,
     this.description,
+    this.subjectId,
+    this.appliesToAllSubjects = false,
+    this.subjectIds = const [],
     required this.subjectName,
     required this.priceAmount,
     required this.currency,
@@ -124,11 +127,18 @@ class MarketplacePlan {
     required this.lessonsPerWeek,
     required this.lessonsPerInterval,
     required this.defaultFormat,
+    this.allowOneOnOneUpgrade = false,
+    this.oneOnOneUpgradeAmount = 0,
+    this.allowExtraLessons = true,
+    this.maxExtraLessonsPerWeek = 3,
   });
 
   final String id;
   final String name;
   final String? description;
+  final String? subjectId;
+  final bool appliesToAllSubjects;
+  final List<String> subjectIds;
   final String subjectName;
   final int priceAmount;
   final String currency;
@@ -136,6 +146,10 @@ class MarketplacePlan {
   final int lessonsPerWeek;
   final int lessonsPerInterval;
   final String defaultFormat;
+  final bool allowOneOnOneUpgrade;
+  final int oneOnOneUpgradeAmount;
+  final bool allowExtraLessons;
+  final int maxExtraLessonsPerWeek;
 }
 
 class MarketplaceFaq {
