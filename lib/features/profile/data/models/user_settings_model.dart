@@ -6,6 +6,7 @@ class UserSettingsModel extends UserSettings {
     required super.timezone,
     required super.twoFactorEnabled,
     super.hasActivePushDevice,
+    super.currentDeviceRegistered,
     super.activePushDeviceCount,
     super.phoneNumber,
     super.locale,
@@ -66,6 +67,8 @@ class UserSettingsModel extends UserSettings {
       timezone: json['timezone']?.toString() ?? 'UTC',
       twoFactorEnabled: json['twoFactorEnabled'] == true,
       hasActivePushDevice: json['hasActivePushDevice'] == true,
+      currentDeviceRegistered:
+          json['currentDeviceRegistered'] == true,
       activePushDeviceCount: activePushDeviceCount,
       phoneNumber: json['phoneNumber']?.toString(),
       locale: json['locale']?.toString() ?? 'en-US',

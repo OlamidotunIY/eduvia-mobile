@@ -57,10 +57,14 @@ class ProfileRemoteDataSource {
     }
   }
 
-  Future<UserSettingsModel> getSettings() async {
+  Future<UserSettingsModel> getSettings({String? pushToken}) async {
     try {
-      final response =
-          await _client.dio.get<Map<String, dynamic>>('/users/me/settings');
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/users/me/settings',
+        options: pushToken != null && pushToken.isNotEmpty
+            ? Options(headers: {'x-push-token': pushToken})
+            : null,
+      );
       final data = response.data;
       if (data == null) {
         throw const ServerException('Empty response received from server.');

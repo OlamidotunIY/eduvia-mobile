@@ -277,6 +277,7 @@ class UserSettings {
     required this.timezone,
     required this.twoFactorEnabled,
     this.hasActivePushDevice = false,
+    this.currentDeviceRegistered = false,
     this.activePushDeviceCount = 0,
     this.phoneNumber,
     this.locale = 'en-US',
@@ -293,6 +294,7 @@ class UserSettings {
   final String timezone;
   final bool twoFactorEnabled;
   final bool hasActivePushDevice;
+  final bool currentDeviceRegistered;
   final int activePushDeviceCount;
   final String? phoneNumber;
   final String locale;
@@ -308,6 +310,7 @@ class UserSettings {
     String? timezone,
     bool? twoFactorEnabled,
     bool? hasActivePushDevice,
+    bool? currentDeviceRegistered,
     int? activePushDeviceCount,
     String? phoneNumber,
     String? locale,
@@ -324,6 +327,8 @@ class UserSettings {
       timezone: timezone ?? this.timezone,
       twoFactorEnabled: twoFactorEnabled ?? this.twoFactorEnabled,
       hasActivePushDevice: hasActivePushDevice ?? this.hasActivePushDevice,
+      currentDeviceRegistered:
+          currentDeviceRegistered ?? this.currentDeviceRegistered,
       activePushDeviceCount:
           activePushDeviceCount ?? this.activePushDeviceCount,
       phoneNumber: phoneNumber ?? this.phoneNumber,

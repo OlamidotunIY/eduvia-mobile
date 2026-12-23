@@ -46,9 +46,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
-  Future<Either<Failure, UserSettings>> getSettings() async {
+  Future<Either<Failure, UserSettings>> getSettings({String? pushToken}) async {
     try {
-      return right(await _remote.getSettings());
+      return right(await _remote.getSettings(pushToken: pushToken));
     } on ServerException catch (error) {
       return left(Failure(error.message));
     }

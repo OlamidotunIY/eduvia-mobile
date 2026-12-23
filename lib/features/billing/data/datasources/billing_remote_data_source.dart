@@ -13,6 +13,19 @@ class BillingRemoteDataSource {
       ? '/billing/payment-methods'
       : '/orgs/$orgId/billing/payment-methods';
 
+  Future<String> fetchStripePublishableKey() async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/billing/payment-methods/config',
+      );
+      return response.data?['publishableKey']?.toString().trim() ?? '';
+    } on ServerException {
+      rethrow;
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
   Future<PaymentMethodsSnapshot> listPaymentMethods({String? orgId}) async {
     try {
       final response = await _client.dio.get<Map<String, dynamic>>(

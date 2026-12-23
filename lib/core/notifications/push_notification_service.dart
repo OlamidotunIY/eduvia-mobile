@@ -42,30 +42,53 @@ class PushNotificationService {
     }
   }
 
+  Future<String?> readCurrentDeviceToken() async {
+    if (await _ensureInitialized()) {
+      try {
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token != null && token.trim().isNotEmpty) {
+          return token.trim();
+        }
+      } on Object {
+        // Fallback to cached token below.
+      }
+    }
+    return _storage.readPushToken();
+  }
+
   /// Registers the current physical device's FCM token with `/devices/tokens`
   /// if permission is granted (or requested on first setup).
   ///
-  /// Returns `true` when this device now has an active registered push token.
-  Future<bool> ensureRegisteredForUser({
+  /// Returns `registered` (true when synced with backend) and
+  /// `promptedAndGranted` (true only if the interactive OS prompt ran now
+  /// and the user granted permission).
+  Future<({bool registered, bool promptedAndGranted})> ensureRegisteredForUser({
     required String userId,
     bool promptOnFirstLaunch = true,
     bool forcePrompt = false,
+    bool forceSync = false,
+    bool registerIfAlreadyAuthorized = true,
   }) async {
     _activeUserId = userId;
-    if (!await _ensureInitialized()) return false;
+    if (!await _ensureInitialized()) {
+      return (registered: false, promptedAndGranted: false);
+    }
 
     try {
       final messaging = FirebaseMessaging.instance;
       var settings = await messaging.getNotificationSettings();
 
       final alreadyPrompted = await _storage.readPushPrompted();
+      final notAuthorizedYet =
+          settings.authorizationStatus != AuthorizationStatus.authorized &&
+          settings.authorizationStatus != AuthorizationStatus.provisional;
       final shouldRequest =
           forcePrompt ||
-          (promptOnFirstLaunch &&
-              !alreadyPrompted &&
-              settings.authorizationStatus == AuthorizationStatus.notDetermined);
+          (promptOnFirstLaunch && !alreadyPrompted && notAuthorizedYet);
 
-      if (shouldRequest) {
+      var promptedNow = false;
+      if (shouldRequest && notAuthorizedYet) {
+        promptedNow = true;
         await _storage.markPushPrompted();
         settings = await messaging.requestPermission(
           alert: true,
@@ -78,27 +101,38 @@ class PushNotificationService {
           settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
       if (!authorized) {
-        return false;
+        return (registered: false, promptedAndGranted: false);
+      }
+
+      if (!promptedNow && !forcePrompt && !registerIfAlreadyAuthorized) {
+        return (registered: false, promptedAndGranted: false);
       }
 
       final token = await messaging.getToken();
-      if (token == null || token.trim().isEmpty) return false;
+      if (token == null || token.trim().isEmpty) {
+        return (registered: false, promptedAndGranted: false);
+      }
 
-      await _syncTokenIfNeeded(userId: userId, token: token.trim());
+      await _syncTokenIfNeeded(
+        userId: userId,
+        token: token.trim(),
+        forceSync: forceSync || promptedNow || forcePrompt,
+      );
       _listenForTokenRefresh();
-      return true;
+      return (registered: true, promptedAndGranted: promptedNow);
     } on Object {
-      return false;
+      return (registered: false, promptedAndGranted: false);
     }
   }
 
   Future<void> _syncTokenIfNeeded({
     required String userId,
     required String token,
+    bool forceSync = false,
   }) async {
     final storedToken = await _storage.readPushToken();
     final storedUserId = await _storage.readPushUserId();
-    if (storedToken == token && storedUserId == userId) {
+    if (!forceSync && storedToken == token && storedUserId == userId) {
       return;
     }
 

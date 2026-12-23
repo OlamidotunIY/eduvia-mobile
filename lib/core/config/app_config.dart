@@ -25,4 +25,19 @@ abstract final class AppConfig {
     'STRIPE_PUBLISHABLE_KEY',
     defaultValue: '',
   );
+
+  static String? _runtimeStripePublishableKey;
+
+  static String get effectiveStripePublishableKey {
+    final compileTime = stripePublishableKey.trim();
+    if (compileTime.isNotEmpty) return compileTime;
+    return _runtimeStripePublishableKey?.trim() ?? '';
+  }
+
+  static void setRuntimeStripePublishableKey(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      _runtimeStripePublishableKey = trimmed;
+    }
+  }
 }

@@ -42,17 +42,23 @@ class _NotificationPreferencesPageState
   Future<void> _checkDevicePushStatus() async {
     final state = context.read<UserSettingsCubit>().state;
     if (state is! UserSettingsLoaded) return;
-    if (!sl.isRegistered<PushNotificationService>()) return;
-    final registered = await sl<PushNotificationService>()
-        .hasRegisteredCurrentDevice(state.settings.userId);
-    if (mounted) {
-      setState(() => _deviceTokenRegistered = registered);
-    }
+    if (!mounted) return;
+    setState(
+      () => _deviceTokenRegistered = state.settings.currentDeviceRegistered,
+    );
   }
 
   Future<void> _togglePush(UserSettings settings, bool enable) async {
     if (!enable) {
-      await _updateNotif(settings, settings.notifications.copyWith(push: false));
+      if (sl.isRegistered<PushNotificationService>()) {
+        await sl<PushNotificationService>().unregisterCurrentDeviceToken();
+      }
+      if (!mounted) return;
+      setState(() => _deviceTokenRegistered = false);
+      await _updateNotif(
+        settings.copyWith(currentDeviceRegistered: false),
+        settings.notifications.copyWith(push: false),
+      );
       return;
     }
 
@@ -62,18 +68,19 @@ class _NotificationPreferencesPageState
     }
 
     setState(() => _registeringPush = true);
-    final registered = await sl<PushNotificationService>()
+    final outcome = await sl<PushNotificationService>()
         .ensureRegisteredForUser(
           userId: settings.userId,
           forcePrompt: true,
+          forceSync: true,
         );
     if (!mounted) return;
     setState(() {
       _registeringPush = false;
-      _deviceTokenRegistered = registered;
+      _deviceTokenRegistered = outcome.registered;
     });
 
-    if (!registered) {
+    if (!outcome.registered) {
       showSnackBar(
         context,
         'Allow notifications in your device settings to receive push alerts.',
@@ -81,7 +88,13 @@ class _NotificationPreferencesPageState
       return;
     }
 
-    await _updateNotif(settings, settings.notifications.copyWith(push: true));
+    await _updateNotif(
+      settings.copyWith(
+        hasActivePushDevice: true,
+        currentDeviceRegistered: true,
+      ),
+      settings.notifications.copyWith(push: true),
+    );
   }
 
   Future<void> _updateNotif(
@@ -125,7 +138,8 @@ class _NotificationPreferencesPageState
   Widget _buildContent(UserSettings settings) {
     final density = context.visualDensity;
     final n = settings.notifications;
-    final pushActiveOnThisDevice = n.push && _deviceTokenRegistered;
+    final pushActiveOnThisDevice =
+        n.push && (settings.currentDeviceRegistered || _deviceTokenRegistered);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,6 +150,7 @@ class _NotificationPreferencesPageState
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             _SwitchPreferenceRow(
               icon: Icons.mail_outline_rounded,
@@ -179,6 +194,7 @@ class _NotificationPreferencesPageState
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             _SwitchPreferenceRow(
               icon: Icons.alarm_outlined,

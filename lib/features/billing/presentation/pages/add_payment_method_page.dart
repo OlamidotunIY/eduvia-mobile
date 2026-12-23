@@ -48,6 +48,7 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
 
   String _countryCode = 'NG';
   bool _setDefault = true;
+  bool _resolvingStripeKey = false;
   CardFieldInputDetails? _cardDetails;
 
   @override
@@ -57,6 +58,24 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
       sl<BillingRemoteDataSource>(),
       orgId: widget.args?.orgId,
     );
+    _ensureStripePublishableKey();
+  }
+
+  Future<void> _ensureStripePublishableKey() async {
+    if (AppConfig.effectiveStripePublishableKey.isNotEmpty) return;
+    if (mounted) setState(() => _resolvingStripeKey = true);
+    try {
+      final key = await sl<BillingRemoteDataSource>().fetchStripePublishableKey();
+      if (key.isNotEmpty) {
+        AppConfig.setRuntimeStripePublishableKey(key);
+        Stripe.publishableKey = key;
+        await Stripe.instance.applySettings();
+      }
+    } on Object {
+      // Fall back cleanly to missing-key banner if config endpoint is unavailable.
+    } finally {
+      if (mounted) setState(() => _resolvingStripeKey = false);
+    }
   }
 
   @override
@@ -96,7 +115,9 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final inputStyles = Theme.of(context).extension<AppInputStyles>();
-    final stripeMissing = AppConfig.stripePublishableKey.trim().isEmpty;
+    final stripeMissing =
+        !_resolvingStripeKey &&
+        AppConfig.effectiveStripePublishableKey.isEmpty;
 
     return BlocProvider.value(
       value: _cubit,
@@ -229,7 +250,20 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                                       : pallet.border,
                                 ),
                               ),
-                              child: stripeMissing
+                              child: _resolvingStripeKey
+                                  ? const SizedBox(
+                                      height: 44,
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : stripeMissing
                                   ? SizedBox(
                                       height: 44,
                                       child: Center(
@@ -332,7 +366,10 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                               loadingLabel: 'Securing card…',
                               icon: Icons.lock_outline_rounded,
                               isLoading: state.mutating,
-                              onPressed: stripeMissing ? null : _submit,
+                              onPressed:
+                                  (_resolvingStripeKey || stripeMissing)
+                                  ? null
+                                  : _submit,
                             ),
                           ],
                         ),

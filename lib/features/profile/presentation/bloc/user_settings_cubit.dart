@@ -81,7 +81,8 @@ class UserSettingsCubit extends Cubit<UserSettingsState> {
       return;
     }
     emit(const UserSettingsLoading());
-    final result = await repository.getSettings();
+    final currentPushToken = await pushService?.readCurrentDeviceToken();
+    final result = await repository.getSettings(pushToken: currentPushToken);
     final savedCountry = await storage.readRegionCountry();
     final savedState = await storage.readRegionState();
 
@@ -100,22 +101,30 @@ class UserSettingsCubit extends Cubit<UserSettingsState> {
 
         final push = pushService;
         if (push != null && settings.userId.isNotEmpty) {
-          final alreadyOnThisDevice =
-              await push.hasRegisteredCurrentDevice(settings.userId);
-          if (!settings.hasActivePushDevice || !alreadyOnThisDevice) {
-            final registered = await push.ensureRegisteredForUser(
-              userId: settings.userId,
-              promptOnFirstLaunch: true,
+          // Only auto-prompt on true first launch and only flip push=true
+          // when the user explicitly grants that OS permission prompt right now.
+          final outcome = await push.ensureRegisteredForUser(
+            userId: settings.userId,
+            promptOnFirstLaunch: true,
+            forceSync: !settings.currentDeviceRegistered,
+            registerIfAlreadyAuthorized:
+                settings.notifications.push && !settings.currentDeviceRegistered,
+          );
+          if (outcome.promptedAndGranted && !settings.notifications.push) {
+            final nextNotif = settings.notifications.copyWith(push: true);
+            final patchRes = await repository.updateSettings({
+              'notifications': nextNotif.toJson(),
+            });
+            patchRes.fold((_) {}, (updated) {
+              resolvedSettings = updated.copyWith(
+                currentDeviceRegistered: true,
+              );
+            });
+          } else if (outcome.registered && !settings.currentDeviceRegistered) {
+            resolvedSettings = settings.copyWith(
+              currentDeviceRegistered: true,
+              hasActivePushDevice: true,
             );
-            if (registered && !settings.notifications.push) {
-              final nextNotif = settings.notifications.copyWith(push: true);
-              final patchRes = await repository.updateSettings({
-                'notifications': nextNotif.toJson(),
-              });
-              patchRes.fold((_) {}, (updated) {
-                resolvedSettings = updated;
-              });
-            }
           }
         }
 
