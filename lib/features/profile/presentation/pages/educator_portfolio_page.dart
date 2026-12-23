@@ -133,6 +133,7 @@ class _PortfolioBody extends StatelessWidget {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             InlineEditableRow(
               icon: Icons.badge_outlined,
@@ -261,6 +262,7 @@ class _PortfolioBody extends StatelessWidget {
         SizedBox(height: density.compactMode ? 7 : 10),
         if (portfolio.affiliations.isEmpty)
           EduviaGroupedCard(
+            borderless: true,
             children: const [
               ProfileActionRow(
                 icon: Icons.apartment_outlined,
@@ -271,6 +273,7 @@ class _PortfolioBody extends StatelessWidget {
           )
         else
           EduviaGroupedCard(
+            borderless: true,
             children: [
               for (final org in portfolio.affiliations)
                 ProfileActionRow(
@@ -361,6 +364,7 @@ class _SubjectsEditorCardState extends State<_SubjectsEditorCard> {
       ..sort();
 
     return EduviaGroupedCard(
+      borderless: true,
       children: [
         Padding(
           padding: density.cardPadding,
@@ -549,6 +553,7 @@ class _AccomplishmentsCardState extends State<_AccomplishmentsCard> {
     final textTheme = Theme.of(context).textTheme;
 
     return EduviaGroupedCard(
+      borderless: true,
       children: [
         if (widget.accomplishments.isEmpty && !_adding)
           Padding(

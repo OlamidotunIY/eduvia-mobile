@@ -59,10 +59,10 @@ class MobileProfileHub extends StatelessWidget {
                     roleLabel: roleLabel,
                     onEditTap: () => context.push(MorePaths.generalProfile),
                   ),
-                  if (((user.isTeacher || user.isAdmin) &&
-                          AppWorkspaceModeCubit.hasActiveOrganization(user)) ||
-                      user.organizations.isNotEmpty) ...[
-                    SizedBox(height: density.sectionGap),
+                  if ((user.isTeacher || user.isAdmin) &&
+                      AppWorkspaceModeCubit.hasActiveOrganization(user) &&
+                      AppWorkspaceModeCubit.canAccessMarketplace(user)) ...[
+                    const SizedBox(height: 12),
                     ProfileContextCard(
                       user: user,
                       activeMode: activeMode,
@@ -74,6 +74,7 @@ class MobileProfileHub extends StatelessWidget {
                     EduviaSectionHeader(title: group.title),
                     SizedBox(height: density.compactMode ? 7 : 10),
                     EduviaGroupedCard(
+                      borderless: true,
                       children: [
                         for (final item in group.items)
                           ProfileActionRow(
@@ -87,6 +88,7 @@ class MobileProfileHub extends StatelessWidget {
                   ],
                   SizedBox(height: density.sectionGap),
                   EduviaGroupedCard(
+                    borderless: true,
                     children: [
                       ProfileActionRow(
                         icon: Icons.logout_rounded,

@@ -104,6 +104,7 @@ class _ClassroomMediaPageState extends State<ClassroomMediaPage> {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             Padding(
               padding: density.cardPadding,
@@ -199,6 +200,7 @@ class _ClassroomMediaPageState extends State<ClassroomMediaPage> {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             ProfileSwitchRow(
               icon: Icons.headset_mic_outlined,

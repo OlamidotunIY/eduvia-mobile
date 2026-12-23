@@ -88,6 +88,7 @@ class _TeachingPreferencesPageState extends State<TeachingPreferencesPage> {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             if (catalog.lessonDurations.isNotEmpty ||
                 catalog.bufferTimes.isNotEmpty)
@@ -153,6 +154,7 @@ class _TeachingPreferencesPageState extends State<TeachingPreferencesPage> {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             ProfileSwitchRow(
               icon: Icons.auto_awesome_outlined,
@@ -188,6 +190,7 @@ class _TeachingPreferencesPageState extends State<TeachingPreferencesPage> {
         ),
         SizedBox(height: density.compactMode ? 7 : 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             if (catalog.payoutSchedules.isNotEmpty)
               Padding(

@@ -255,6 +255,7 @@ class EduviaHeaderIconAction extends StatelessWidget {
     required this.onPressed,
     this.showDot = false,
     this.badgeCount = 0,
+    this.transparentBackground = false,
   });
 
   final IconData icon;
@@ -262,6 +263,7 @@ class EduviaHeaderIconAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool showDot;
   final int badgeCount;
+  final bool transparentBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +273,7 @@ class EduviaHeaderIconAction extends StatelessWidget {
       button: true,
       label: tooltip,
       child: Material(
-        color: pallet.muted,
+        color: transparentBackground ? AppPallet.transparent : pallet.muted,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

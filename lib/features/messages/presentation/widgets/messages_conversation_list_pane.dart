@@ -38,6 +38,7 @@ class MessagesConversationListPane extends StatelessWidget {
             EduviaHeaderIconAction(
               icon: Icons.refresh_rounded,
               tooltip: 'Refresh conversations',
+              transparentBackground: true,
               onPressed: onRefresh,
             ),
           ],

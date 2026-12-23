@@ -30,10 +30,10 @@ class ProfileHeroCard extends StatelessWidget {
 
     return EduviaCard(
       onTap: onEditTap,
+      borderless: true,
       padding: density.compactMode
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
-          : const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      radius: 20,
+          ? const EdgeInsets.symmetric(vertical: 8)
+          : const EdgeInsets.symmetric(vertical: 12),
       child: SizedBox(
         width: double.infinity,
         child: Column(

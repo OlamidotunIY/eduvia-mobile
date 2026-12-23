@@ -78,6 +78,7 @@ class _SecuritySessionsViewState extends State<_SecuritySessionsView> {
               const EduviaSectionHeader(title: 'Two-factor authentication'),
               const SizedBox(height: 10),
               EduviaGroupedCard(
+                borderless: true,
                 children: [
                   ProfileActionRow(
                     icon: Icons.phonelink_lock_outlined,
@@ -127,6 +128,7 @@ class _SecuritySessionsViewState extends State<_SecuritySessionsView> {
                   ),
                 SecuritySessionsLoaded(:final sessions, :final revokingId) =>
                   EduviaGroupedCard(
+                    borderless: true,
                     children: [
                       for (final session in sessions)
                         _SessionTile(

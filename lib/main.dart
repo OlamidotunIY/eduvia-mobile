@@ -47,6 +47,7 @@ Future<void> main() async {
   setupHomeDependencies();
   setupBillingDependencies();
   setupInvitationsDependencies();
+  await sl<PendingDeepLinkCoordinator>().init();
   runApp(const EduviaApp());
 }
 
@@ -123,6 +124,7 @@ class _EduviaAppState extends State<EduviaApp> {
           builder: (context, visual) => MaterialApp.router(
             title: 'Eduvia',
             debugShowCheckedModeBanner: false,
+            scrollBehavior: const _EduviaScrollBehavior(),
             theme: AppTheme.light(visual),
             darkTheme: AppTheme.dark(visual),
             themeMode: visual.themeMode,
@@ -146,5 +148,25 @@ class _EduviaAppState extends State<EduviaApp> {
         ),
       ),
     );
+  }
+}
+
+class _EduviaScrollBehavior extends MaterialScrollBehavior {
+  const _EduviaScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
   }
 }

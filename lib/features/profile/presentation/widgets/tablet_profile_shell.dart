@@ -21,7 +21,6 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/student_academ
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_applications_section_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/teaching_preferences_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/widgets/compact_org_selector_chip.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/master_nav_item.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_context_card.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_page_scaffold.dart';
@@ -81,25 +80,16 @@ class TabletProfileShell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TabletMasterHeader(user: user, roleLabel: roleLabel),
-                if (((user.isTeacher || user.isAdmin) &&
-                        AppWorkspaceModeCubit.hasActiveOrganization(user)) ||
-                    user.organizations.isNotEmpty)
+                if ((user.isTeacher || user.isAdmin) &&
+                    AppWorkspaceModeCubit.hasActiveOrganization(user) &&
+                    AppWorkspaceModeCubit.canAccessMarketplace(user))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ProfileContextCard(
-                          user: user,
-                          activeMode: activeMode,
-                          switchingOrgId: switchingOrgId,
-                          compact: true,
-                        ),
-                        if (user.organizations.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          CompactOrgSelectorChip(user: user),
-                        ],
-                      ],
+                    child: ProfileContextCard(
+                      user: user,
+                      activeMode: activeMode,
+                      switchingOrgId: switchingOrgId,
+                      compact: true,
                     ),
                   ),
                 Divider(

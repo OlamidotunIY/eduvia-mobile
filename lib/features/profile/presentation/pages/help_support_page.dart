@@ -59,6 +59,7 @@ class HelpSupportPage extends StatelessWidget {
             ),
             SizedBox(height: density.compactMode ? 7 : 10),
             EduviaGroupedCard(
+              borderless: true,
               children: [
                 ProfileActionRow(
                   icon: Icons.mark_email_read_outlined,
@@ -99,6 +100,7 @@ class HelpSupportPage extends StatelessWidget {
           ),
           SizedBox(height: density.compactMode ? 7 : 10),
           EduviaGroupedCard(
+            borderless: true,
             children: [
               ProfileActionRow(
                 icon: Icons.devices_outlined,
@@ -135,6 +137,7 @@ class HelpSupportPage extends StatelessWidget {
           ),
           SizedBox(height: density.compactMode ? 7 : 10),
           EduviaGroupedCard(
+            borderless: true,
             children: [
               ProfileActionRow(
                 icon: Icons.copy_all_outlined,

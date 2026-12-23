@@ -96,8 +96,14 @@ class _AppearancePageState extends State<AppearancePage> {
           SizedBox(height: density.compactMode ? 10 : 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              final useRow = constraints.maxWidth >= 340;
               final gap = density.itemGap;
+              final columns = constraints.maxWidth >= 500
+                  ? 3
+                  : constraints.maxWidth >= 240
+                  ? 2
+                  : 1;
+              final cardWidth =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
               final cards = [
                 _ThemePreviewCard(
                   mode: ThemeMode.light,
@@ -122,23 +128,12 @@ class _AppearancePageState extends State<AppearancePage> {
                 ),
               ];
 
-              if (useRow) {
-                return Row(
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) SizedBox(width: gap),
-                      Expanded(child: cards[i]),
-                    ],
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
                 children: [
-                  for (var i = 0; i < cards.length; i++) ...[
-                    if (i > 0) SizedBox(height: gap),
-                    cards[i],
-                  ],
+                  for (final card in cards)
+                    SizedBox(width: cardWidth, child: card),
                 ],
               );
             },
@@ -150,6 +145,7 @@ class _AppearancePageState extends State<AppearancePage> {
           ),
           SizedBox(height: density.compactMode ? 8 : 10),
           EduviaGroupedCard(
+            borderless: true,
             children: [
               _AccessibilitySwitchRow(
                 icon: Icons.view_compact_outlined,
@@ -234,12 +230,12 @@ class _ThemePreviewCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: EdgeInsets.all(density.compactMode ? 9 : 12),
+            padding: EdgeInsets.all(density.compactMode ? 8 : 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AspectRatio(
-                  aspectRatio: density.compactMode ? 1.55 : 1.35,
+                  aspectRatio: density.compactMode ? 1.8 : 1.6,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(11),
                     child: _MiniThemeMock(mode: mode),

@@ -163,6 +163,7 @@ class _GeneralProfileContentState extends State<_GeneralProfileContent> {
         const EduviaSectionHeader(title: 'Identity'),
         const SizedBox(height: 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             _InlineFullNameRow(
               firstName: user.firstName,
@@ -225,6 +226,7 @@ class _GeneralProfileContentState extends State<_GeneralProfileContent> {
         ),
         const SizedBox(height: 10),
         EduviaGroupedCard(
+          borderless: true,
           children: [
             InlineEditableRow(
               icon: Icons.phone_outlined,

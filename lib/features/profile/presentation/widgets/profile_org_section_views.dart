@@ -168,7 +168,8 @@ class _ActiveAcademySummaryCard extends StatelessWidget {
         .firstOrNull;
 
     return EduviaCard(
-      padding: const EdgeInsets.all(16),
+      borderless: true,
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Container(

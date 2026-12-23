@@ -1,6 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
@@ -98,14 +97,10 @@ class _ClassroomsViewState extends State<_ClassroomsView> {
           subtitle: subtitle,
           showBottomBorder: true,
           actions: [
-            EduviaBadge(
-              label: roleLabel,
-              variant: EduviaBadgeVariant.primarySoft,
-              compact: true,
-            ),
             EduviaHeaderIconAction(
               icon: Icons.refresh_rounded,
               tooltip: 'Refresh classrooms',
+              transparentBackground: true,
               onPressed: () => context.read<ClassroomsBloc>().add(
                 ClassroomsLoadRequested(organizationId: widget.organizationId),
               ),
