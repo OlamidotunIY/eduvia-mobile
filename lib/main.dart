@@ -1,14 +1,21 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
+import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/auth/di/auth_injection.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:eduvia_mobile/features/billing/di/billing_injection.dart';
 import 'package:eduvia_mobile/features/classrooms/di/classrooms_injection.dart';
 import 'package:eduvia_mobile/features/command_center/di/command_center_injection.dart';
 import 'package:eduvia_mobile/features/home/di/home_injection.dart';
+import 'package:eduvia_mobile/features/invitations/di/invitations_injection.dart';
 import 'package:eduvia_mobile/features/lessons/di/lessons_injection.dart';
 import 'package:eduvia_mobile/features/marketplace/di/marketplace_injection.dart';
 import 'package:eduvia_mobile/features/messages/di/messages_injection.dart';
@@ -19,9 +26,14 @@ import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_c
 import 'package:eduvia_mobile/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (AppConfig.stripePublishableKey.isNotEmpty) {
+    Stripe.publishableKey = AppConfig.stripePublishableKey;
+    await Stripe.instance.applySettings();
+  }
   setupCoreDependencies();
   setupProfileDependencies();
   setupAuthDependencies();
@@ -33,6 +45,8 @@ void main() {
   setupCommandCenterDependencies();
   setupNotificationsDependencies();
   setupHomeDependencies();
+  setupBillingDependencies();
+  setupInvitationsDependencies();
   runApp(const EduviaApp());
 }
 
@@ -45,17 +59,41 @@ class EduviaApp extends StatefulWidget {
 
 class _EduviaAppState extends State<EduviaApp> {
   late final AuthBloc _authBloc;
+  late final PendingDeepLinkCoordinator _deepLinkCoordinator;
   late final AppRouter _appRouter;
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSubscription;
 
   @override
   void initState() {
     super.initState();
+    _deepLinkCoordinator = sl<PendingDeepLinkCoordinator>();
     _authBloc = sl<AuthBloc>()..add(const AuthStarted());
-    _appRouter = AppRouter(authBloc: _authBloc);
+    _appRouter = AppRouter(
+      authBloc: _authBloc,
+      deepLinkCoordinator: _deepLinkCoordinator,
+    );
+    unawaited(_initDeepLinks());
+  }
+
+  Future<void> _initDeepLinks() async {
+    try {
+      final initialUri = await _appLinks.getInitialLink();
+      if (initialUri != null) {
+        _deepLinkCoordinator.handleIncomingUri(initialUri);
+      }
+    } on Object {
+      // Ignore malformed initial links safely.
+    }
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      _deepLinkCoordinator.handleIncomingUri,
+      onError: (_) {},
+    );
   }
 
   @override
   void dispose() {
+    _linkSubscription?.cancel();
     _appRouter.dispose();
     _authBloc.close();
     super.dispose();

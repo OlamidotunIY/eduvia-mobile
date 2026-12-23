@@ -1,6 +1,7 @@
 ﻿import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/device_verification_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/forgot_password_page.dart';
@@ -8,10 +9,14 @@ import 'package:eduvia_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/registration_callback_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/sign_up_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/verify_email_page.dart';
+import 'package:eduvia_mobile/features/billing/presentation/pages/add_payment_method_page.dart';
+import 'package:eduvia_mobile/features/billing/presentation/pages/checkout_payment_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classroom_detail_page.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/pages/classrooms_page.dart';
 import 'package:eduvia_mobile/features/command_center/presentation/pages/command_center_page.dart';
 import 'package:eduvia_mobile/features/home/presentation/pages/home_page.dart';
+import 'package:eduvia_mobile/features/invitations/presentation/pages/organization_invite_page.dart';
+import 'package:eduvia_mobile/features/invitations/presentation/pages/parent_invite_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/calendar_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_detail_page.dart';
@@ -48,10 +53,12 @@ import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
 import 'package:eduvia_mobile/router/auth_refresh_notifier.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
+import 'package:eduvia_mobile/router/paths/billing_paths.dart';
 import 'package:eduvia_mobile/router/paths/calendar_paths.dart';
 import 'package:eduvia_mobile/router/paths/classrooms_paths.dart';
 import 'package:eduvia_mobile/router/paths/command_center_paths.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
+import 'package:eduvia_mobile/router/paths/invite_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:eduvia_mobile/router/paths/marketplace_paths.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
@@ -63,12 +70,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouter {
-  AppRouter({required AuthBloc authBloc}) : _authBloc = authBloc {
+  AppRouter({
+    required AuthBloc authBloc,
+    PendingDeepLinkCoordinator? deepLinkCoordinator,
+  })  : _authBloc = authBloc,
+        _deepLinkCoordinator =
+            deepLinkCoordinator ?? PendingDeepLinkCoordinator() {
     _authRefreshNotifier = AuthRefreshNotifier(authBloc);
     router = GoRouter(
       navigatorKey: _rootNavigatorKey,
       initialLocation: SplashPaths.splash,
-      refreshListenable: _authRefreshNotifier,
+      refreshListenable: Listenable.merge([
+        _authRefreshNotifier,
+        _deepLinkCoordinator,
+      ]),
       redirect: _redirect,
       routes: [
         GoRoute(
@@ -316,6 +331,40 @@ class AppRouter {
           builder: (_, _) => const HelpSupportPage(),
         ),
         GoRoute(
+          path: InvitePaths.organizationPattern,
+          name: 'organizationInvite',
+          builder: (_, state) => OrganizationInvitePage(
+            token: state.pathParameters['token'] ?? '',
+          ),
+        ),
+        GoRoute(
+          path: InvitePaths.parentPattern,
+          name: 'parentInvite',
+          builder: (_, state) => ParentInvitePage(
+            token: state.pathParameters['token'] ?? '',
+          ),
+        ),
+        GoRoute(
+          path: BillingPaths.addCard,
+          name: 'addPaymentMethod',
+          builder: (_, state) => AddPaymentMethodPage(
+            args: state.extra is AddPaymentMethodArgs
+                ? state.extra as AddPaymentMethodArgs
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: BillingPaths.checkout,
+          name: 'billingCheckout',
+          builder: (_, state) {
+            final extra = state.extra;
+            if (extra is CheckoutPaymentArgs) {
+              return CheckoutPaymentPage(args: extra);
+            }
+            return const HomePage();
+          },
+        ),
+        GoRoute(
           path: MessagesPaths.roomPattern,
           name: 'messageRoom',
           builder: (_, state) {
@@ -347,6 +396,7 @@ class AppRouter {
   }
 
   final AuthBloc _authBloc;
+  final PendingDeepLinkCoordinator _deepLinkCoordinator;
   final _rootNavigatorKey = GlobalKey<NavigatorState>();
   final _homeNavigatorKey = GlobalKey<NavigatorState>();
   final _classroomsNavigatorKey = GlobalKey<NavigatorState>();
@@ -365,6 +415,10 @@ class AppRouter {
 
   String? _redirect(BuildContext context, GoRouterState state) {
     final location = state.matchedLocation;
+    if (PendingDeepLinkCoordinator.isInviteRoute(location)) {
+      _deepLinkCoordinator.handleIncomingUri(state.uri);
+    }
+
     final isOnSplash = location == SplashPaths.splash;
     final isOnPublicAuth = _publicAuthPaths.contains(location);
     final isOnDeviceVerification = location == AuthPaths.deviceVerification;
@@ -411,6 +465,16 @@ class AppRouter {
       return location == OnboardingPaths.roleSelection
           ? null
           : OnboardingPaths.roleSelection;
+    }
+
+    final pendingInvite = _deepLinkCoordinator.pendingRoute;
+    if (pendingInvite != null && pendingInvite.isNotEmpty) {
+      if (location == pendingInvite) {
+        _deepLinkCoordinator.consumePendingRoute();
+        return null;
+      }
+      _deepLinkCoordinator.consumePendingRoute();
+      return pendingInvite;
     }
 
     final isOnTeacherOrgRoute =

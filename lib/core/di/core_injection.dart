@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
@@ -23,5 +24,6 @@ void setupCoreDependencies() {
     )
     ..registerLazySingleton(() => AppThemeCubit(sl()))
     ..registerLazySingleton(AppUserCubit.new)
-    ..registerLazySingleton(AppWorkspaceModeCubit.new);
+    ..registerLazySingleton(AppWorkspaceModeCubit.new)
+    ..registerLazySingleton(PendingDeepLinkCoordinator.new);
 }
