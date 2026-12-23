@@ -71,7 +71,11 @@ class PaymentMethodsCubit extends Cubit<PaymentMethodsState> {
     }
   }
 
-  Future<SavedPaymentMethod?> saveCardFromField({
+  Future<SavedPaymentMethod?> saveCardDetails({
+    required String cardNumber,
+    required int expirationMonth,
+    required int expirationYear,
+    required String cvc,
     required String cardholderName,
     String? postalCode,
     String? countryCode,
@@ -80,6 +84,14 @@ class PaymentMethodsCubit extends Cubit<PaymentMethodsState> {
     emit(state.copyWith(mutating: true, clearError: true));
     try {
       final ticket = await _remote.createSetupIntent(orgId: orgId);
+      await Stripe.instance.dangerouslyUpdateCardDetails(
+        CardDetails(
+          number: cardNumber.replaceAll(RegExp(r'\D'), ''),
+          expirationMonth: expirationMonth,
+          expirationYear: expirationYear,
+          cvc: cvc.trim(),
+        ),
+      );
       final setupIntent = await Stripe.instance.confirmSetupIntent(
         paymentIntentClientSecret: ticket.clientSecret,
         params: PaymentMethodParams.card(
@@ -121,9 +133,18 @@ class PaymentMethodsCubit extends Cubit<PaymentMethodsState> {
           'Card verification failed. Check your details and try again.';
       emit(state.copyWith(mutating: false, errorMessage: msg));
       return null;
+    } on StripeError catch (err) {
+      emit(state.copyWith(mutating: false, errorMessage: err.message));
+      return null;
     } on Object catch (err) {
       emit(state.copyWith(mutating: false, errorMessage: err.toString()));
       return null;
+    } finally {
+      try {
+        await Stripe.instance.dangerouslyUpdateCardDetails(CardDetails());
+      } on Object {
+        // Ignore cleanup failure when resetting native card state.
+      }
     }
   }
 

@@ -1,5 +1,4 @@
 import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_country_picker_field.dart';
@@ -8,11 +7,12 @@ import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/app_input_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
-import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/billing/data/datasources/billing_remote_data_source.dart';
 import 'package:eduvia_mobile/features/billing/domain/entities/billing_entities.dart';
 import 'package:eduvia_mobile/features/billing/presentation/bloc/payment_methods_cubit.dart';
+import 'package:eduvia_mobile/features/billing/presentation/widgets/card_input_formatters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:go_router/go_router.dart';
@@ -29,8 +29,8 @@ class AddPaymentMethodArgs {
   final String? subtitle;
 }
 
-/// Eduvia-designed card addition page where only the sensitive card number,
-/// expiry, and CVC input fields are hosted via Stripe's [CardField].
+/// Eduvia-designed card addition page with dedicated inputs for cardholder
+/// name, card number, expiry date, and CVV, tokenized through Stripe.
 class AddPaymentMethodPage extends StatefulWidget {
   const AddPaymentMethodPage({super.key, this.args});
 
@@ -43,13 +43,16 @@ class AddPaymentMethodPage extends StatefulWidget {
 class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _cardNumberController = TextEditingController();
+  final _expiryController = TextEditingController();
+  final _cvcController = TextEditingController();
   final _postalController = TextEditingController();
   late final PaymentMethodsCubit _cubit;
 
   String _countryCode = 'NG';
+  String? _detectedBrand;
   bool _setDefault = true;
   bool _resolvingStripeKey = false;
-  CardFieldInputDetails? _cardDetails;
 
   @override
   void initState() {
@@ -81,6 +84,9 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _cardNumberController.dispose();
+    _expiryController.dispose();
+    _cvcController.dispose();
     _postalController.dispose();
     _cubit.close();
     super.dispose();
@@ -88,12 +94,17 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (!(_cardDetails?.complete ?? false)) {
-      showSnackBar(context, 'Please enter your complete card number, expiry, and CVC.');
+    final parsedExpiry = parseCardExpiry(_expiryController.text);
+    if (parsedExpiry == null) {
+      showSnackBar(context, 'Enter a valid expiry date in MM/YY format.');
       return;
     }
 
-    final SavedPaymentMethod? saved = await _cubit.saveCardFromField(
+    final SavedPaymentMethod? saved = await _cubit.saveCardDetails(
+      cardNumber: _cardNumberController.text,
+      expirationMonth: parsedExpiry.month,
+      expirationYear: parsedExpiry.year,
+      cvc: _cvcController.text,
       cardholderName: _nameController.text,
       postalCode: _postalController.text,
       countryCode: _countryCode,
@@ -115,6 +126,8 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final inputStyles = Theme.of(context).extension<AppInputStyles>();
+    final inputDefaults =
+        inputStyles?.outlined ?? Theme.of(context).inputDecorationTheme;
     final stripeMissing =
         !_resolvingStripeKey &&
         AppConfig.effectiveStripePublishableKey.isEmpty;
@@ -142,56 +155,7 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            EduviaCard(
-                              highlighted: true,
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: pallet.primary.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(
-                                      Icons.verified_user_outlined,
-                                      color: pallet.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              'Protected by Stripe',
-                                              style: textTheme.titleSmall,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            const EduviaBadge(
-                                              label: 'TLS Encrypted',
-                                              variant: EduviaBadgeVariant.primarySoft,
-                                              compact: true,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Card digits never touch Eduvia servers and can be reused across tuition and academy plans.',
-                                          style: textTheme.bodySmall?.copyWith(
-                                            color: pallet.mutedForeground,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                             if (stripeMissing) ...[
-                              const SizedBox(height: 16),
                               EduviaCard(
                                 borderColor: pallet.destructive.withValues(alpha: 0.5),
                                 child: Text(
@@ -201,9 +165,9 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 16),
                             ],
                             if (state.errorMessage != null) ...[
-                              const SizedBox(height: 16),
                               EduviaCard(
                                 borderColor: pallet.destructive.withValues(alpha: 0.5),
                                 child: Text(
@@ -213,92 +177,143 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 16),
                             ],
-                            const SizedBox(height: 20),
                             Text('Cardholder name', style: textTheme.labelLarge),
                             const SizedBox(height: 8),
                             TextFormField(
                               controller: _nameController,
                               textCapitalization: TextCapitalization.words,
-                              decoration: InputDecoration(
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.creditCardName],
+                              decoration: const InputDecoration(
                                 hintText: 'Name printed on card',
-                              ).applyDefaults(
-                                inputStyles?.outlined ??
-                                    Theme.of(context).inputDecorationTheme,
-                              ),
+                              ).applyDefaults(inputDefaults),
                               validator: (val) =>
                                   val == null || val.trim().length < 2
                                   ? 'Enter the cardholder name'
                                   : null,
                             ),
                             const SizedBox(height: 18),
-                            Text('Card details', style: textTheme.labelLarge),
+                            Text('Card number', style: textTheme.labelLarge),
                             const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: pallet.isDark
-                                    ? pallet.input.withValues(alpha: 0.35)
-                                    : pallet.card,
-                                borderRadius: BorderRadius.circular(AppRadius.lg),
-                                border: Border.all(
-                                  color: (_cardDetails?.complete ?? false)
-                                      ? pallet.primary
-                                      : pallet.border,
+                            TextFormField(
+                              controller: _cardNumberController,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.creditCardNumber],
+                              inputFormatters: [CardNumberInputFormatter()],
+                              decoration: InputDecoration(
+                                hintText: '1234 5678 9012 3456',
+                                prefixIcon: Icon(
+                                  Icons.credit_card_outlined,
+                                  color: pallet.mutedForeground,
+                                  size: 20,
                                 ),
-                              ),
-                              child: _resolvingStripeKey
-                                  ? const SizedBox(
-                                      height: 44,
-                                      child: Center(
-                                        child: SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
+                                suffix: _detectedBrand != null
+                                    ? Text(
+                                        _detectedBrand!,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: pallet.primary,
+                                          fontWeight: FontWeight.w600,
                                         ),
+                                      )
+                                    : null,
+                              ).applyDefaults(inputDefaults),
+                              onChanged: (value) {
+                                final brand = detectCardBrandLabel(value);
+                                if (brand != _detectedBrand) {
+                                  setState(() => _detectedBrand = brand);
+                                }
+                              },
+                              validator: (val) {
+                                final digits =
+                                    (val ?? '').replaceAll(RegExp(r'\D'), '');
+                                if (digits.isEmpty) {
+                                  return 'Enter your card number';
+                                }
+                                if (!isValidLuhnCardNumber(digits)) {
+                                  return 'Enter a valid card number';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 18),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Expiry date',
+                                        style: textTheme.labelLarge,
                                       ),
-                                    )
-                                  : stripeMissing
-                                  ? SizedBox(
-                                      height: 44,
-                                      child: Center(
-                                        child: Text(
-                                          'Stripe Card Input unavailable',
-                                          style: textTheme.bodySmall?.copyWith(
-                                            color: pallet.mutedForeground,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  : Theme(
-                                      data: Theme.of(context).copyWith(
-                                        inputDecorationTheme:
-                                            InputDecorationTheme(
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          contentPadding: EdgeInsets.zero,
-                                          hintStyle: TextStyle(
-                                            color: pallet.mutedForeground,
-                                          ),
-                                        ),
-                                      ),
-                                      child: CardField(
-                                        enablePostalCode: false,
-                                        style: TextStyle(
-                                          color: pallet.foreground,
-                                          fontSize: 15,
-                                        ),
-                                        onCardChanged: (card) {
-                                          setState(() => _cardDetails = card);
+                                      const SizedBox(height: 8),
+                                      TextFormField(
+                                        controller: _expiryController,
+                                        keyboardType: TextInputType.number,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.creditCardExpirationDate,
+                                        ],
+                                        inputFormatters: [
+                                          CardExpiryInputFormatter(),
+                                        ],
+                                        decoration: const InputDecoration(
+                                          hintText: 'MM/YY',
+                                        ).applyDefaults(inputDefaults),
+                                        validator: (val) {
+                                          final text = (val ?? '').trim();
+                                          if (text.isEmpty) {
+                                            return 'Enter expiry';
+                                          }
+                                          if (parseCardExpiry(text) == null) {
+                                            return 'Invalid MM/YY';
+                                          }
+                                          return null;
                                         },
                                       ),
-                                    ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text('CVV', style: textTheme.labelLarge),
+                                      const SizedBox(height: 8),
+                                      TextFormField(
+                                        controller: _cvcController,
+                                        keyboardType: TextInputType.number,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.creditCardSecurityCode,
+                                        ],
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(4),
+                                        ],
+                                        decoration: const InputDecoration(
+                                          hintText: '123',
+                                        ).applyDefaults(inputDefaults),
+                                        validator: (val) {
+                                          final digits = (val ?? '').trim();
+                                          if (digits.length < 3 ||
+                                              digits.length > 4) {
+                                            return 'Invalid CVV';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 18),
                             Row(
@@ -326,11 +341,7 @@ class _AddPaymentMethodPageState extends State<AddPaymentMethodPage> {
                                         controller: _postalController,
                                         decoration: const InputDecoration(
                                           hintText: 'Optional',
-                                        ).applyDefaults(
-                                          inputStyles?.outlined ??
-                                              Theme.of(context)
-                                                  .inputDecorationTheme,
-                                        ),
+                                        ).applyDefaults(inputDefaults),
                                       ),
                                     ],
                                   ),
