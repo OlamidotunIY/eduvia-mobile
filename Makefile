@@ -1,5 +1,14 @@
 -include .env.firebase
 
+ifeq ($(OS),Windows_NT)
+ifneq ($(wildcard .env.firebase),)
+ifeq ($(strip $(FIREBASE_PROJECT_ID)),)
+$(shell powershell -NoProfile -Command "$$p='.env.firebase'; $$c=[System.IO.File]::ReadAllText($$p); if ($$c.Length -gt 0 -and [int][char]$$c[0] -eq 0xFEFF) { $$c=$$c.Substring(1) }; $$c=$$c -replace \"`r`n\",\"`n\"; [System.IO.File]::WriteAllText((Resolve-Path $$p).Path, $$c, [System.Text.UTF8Encoding]::new($$false))")
+include .env.firebase
+endif
+endif
+endif
+
 APP_ENV ?= testing
 API_BASE_URL ?= https://api.eduvia.name.ng
 LOCAL_API_URL ?= https://api.eduvia.name.ng
