@@ -181,6 +181,48 @@ class AudioVideoSettings {
       };
 }
 
+class TeacherBookingPolicySettings {
+  const TeacherBookingPolicySettings({
+    this.maxLessonsPerDay = 6,
+    this.maxAdvanceBookingDays = 30,
+    this.personalBufferMins = 0,
+    this.requireManualConfirmation = false,
+    this.bookingInstructions = '',
+  });
+
+  final int maxLessonsPerDay;
+  final int maxAdvanceBookingDays;
+  final int personalBufferMins;
+  final bool requireManualConfirmation;
+  final String bookingInstructions;
+
+  TeacherBookingPolicySettings copyWith({
+    int? maxLessonsPerDay,
+    int? maxAdvanceBookingDays,
+    int? personalBufferMins,
+    bool? requireManualConfirmation,
+    String? bookingInstructions,
+  }) {
+    return TeacherBookingPolicySettings(
+      maxLessonsPerDay: maxLessonsPerDay ?? this.maxLessonsPerDay,
+      maxAdvanceBookingDays:
+          maxAdvanceBookingDays ?? this.maxAdvanceBookingDays,
+      personalBufferMins: personalBufferMins ?? this.personalBufferMins,
+      requireManualConfirmation:
+          requireManualConfirmation ?? this.requireManualConfirmation,
+      bookingInstructions: bookingInstructions ?? this.bookingInstructions,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'maxLessonsPerDay': maxLessonsPerDay,
+        'maxAdvanceBookingDays': maxAdvanceBookingDays,
+        'personalBufferMins': personalBufferMins,
+        'requireManualConfirmation': requireManualConfirmation,
+        'bookingInstructions': bookingInstructions,
+      };
+}
+
 class TeachingSettings {
   const TeachingSettings({
     this.defaultDurationMins = 60,
@@ -193,6 +235,7 @@ class TeachingSettings {
     this.availabilityDays = const [],
     this.startHour = '09:00',
     this.endHour = '17:00',
+    this.bookingPolicy = const TeacherBookingPolicySettings(),
   });
 
   final int defaultDurationMins;
@@ -205,6 +248,7 @@ class TeachingSettings {
   final List<String> availabilityDays;
   final String startHour;
   final String endHour;
+  final TeacherBookingPolicySettings bookingPolicy;
 
   TeachingSettings copyWith({
     int? defaultDurationMins,
@@ -218,6 +262,7 @@ class TeachingSettings {
     List<String>? availabilityDays,
     String? startHour,
     String? endHour,
+    TeacherBookingPolicySettings? bookingPolicy,
   }) {
     return TeachingSettings(
       defaultDurationMins: defaultDurationMins ?? this.defaultDurationMins,
@@ -231,6 +276,7 @@ class TeachingSettings {
       availabilityDays: availabilityDays ?? this.availabilityDays,
       startHour: startHour ?? this.startHour,
       endHour: endHour ?? this.endHour,
+      bookingPolicy: bookingPolicy ?? this.bookingPolicy,
     );
   }
 
@@ -246,6 +292,7 @@ class TeachingSettings {
         if (availabilityDays.isNotEmpty) 'availabilityDays': availabilityDays,
         'startHour': startHour,
         'endHour': endHour,
+        'bookingPolicy': bookingPolicy.toJson(),
       };
 }
 

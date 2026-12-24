@@ -1,0 +1,341 @@
+import 'package:eduvia_mobile/core/common/entities/user.dart';
+
+/// Canonical frontend feature identifiers mapped to backend organization
+/// permissions. Mirrors `eduvia-web/src/shared/domain/rbac/feature-registry.ts`.
+enum AppFeature {
+  dashboardHome,
+  aiCommandCenter,
+  aiDelegation,
+  teachingClassrooms,
+  teachingClassroomsCreate,
+  teachingClassroomsEdit,
+  teachingClassroomsStudents,
+  teachingLessons,
+  teachingLessonsSchedule,
+  teachingCurriculum,
+  teachingQuestions,
+  teachingAssessments,
+  teachingReports,
+  learnersProgress,
+  communicationMessages,
+  orgProfileMarketplace,
+  orgTeamAdmissions,
+  orgMembers,
+  orgRoles,
+  orgApplications,
+  orgParents,
+  orgSubjects,
+  orgAnalytics,
+  orgSchedulingAutomation,
+  orgPolicies,
+  orgBillingSubscription,
+  orgBillingPaymentMethods,
+  orgBillingTuitionPlans,
+  orgBillingWalletPayouts,
+  orgBillingInvoicesRefunds,
+}
+
+class FeatureAccessRule {
+  const FeatureAccessRule({
+    required this.feature,
+    required this.label,
+    required this.allowedRoles,
+    this.requiresActiveOrg = true,
+    this.viewPermissions = const <String>{},
+    this.managePermissions = const <String>{},
+    this.bypassOrgPermissionsForNonOrgRoles = false,
+  });
+
+  final AppFeature feature;
+  final String label;
+  final Set<UserRole> allowedRoles;
+  final bool requiresActiveOrg;
+  final Set<String> viewPermissions;
+  final Set<String> managePermissions;
+  final bool bypassOrgPermissionsForNonOrgRoles;
+}
+
+const Map<AppFeature, FeatureAccessRule> kAppFeatureRules = {
+  AppFeature.dashboardHome: FeatureAccessRule(
+    feature: AppFeature.dashboardHome,
+    label: 'Home',
+    allowedRoles: {UserRole.teacher, UserRole.student, UserRole.admin},
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.aiCommandCenter: FeatureAccessRule(
+    feature: AppFeature.aiCommandCenter,
+    label: 'AI Command Center',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'ai:assistant:use'},
+    managePermissions: {'ai:assistant:use'},
+  ),
+  AppFeature.aiDelegation: FeatureAccessRule(
+    feature: AppFeature.aiDelegation,
+    label: 'AI Delegation',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'ai:delegation:manage'},
+    managePermissions: {'ai:delegation:manage'},
+  ),
+  AppFeature.teachingClassrooms: FeatureAccessRule(
+    feature: AppFeature.teachingClassrooms,
+    label: 'Classrooms',
+    allowedRoles: {UserRole.teacher, UserRole.student, UserRole.admin},
+    viewPermissions: {'classrooms:read'},
+    managePermissions: {'classrooms:create', 'classrooms:update'},
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.teachingClassroomsCreate: FeatureAccessRule(
+    feature: AppFeature.teachingClassroomsCreate,
+    label: 'Create Classroom',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'classrooms:create'},
+    managePermissions: {'classrooms:create'},
+  ),
+  AppFeature.teachingClassroomsEdit: FeatureAccessRule(
+    feature: AppFeature.teachingClassroomsEdit,
+    label: 'Edit Classroom',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'classrooms:read'},
+    managePermissions: {'classrooms:update'},
+  ),
+  AppFeature.teachingClassroomsStudents: FeatureAccessRule(
+    feature: AppFeature.teachingClassroomsStudents,
+    label: 'Classroom Learners',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'classrooms:read'},
+    managePermissions: {'classrooms:manage_students'},
+  ),
+  AppFeature.teachingLessons: FeatureAccessRule(
+    feature: AppFeature.teachingLessons,
+    label: 'Calendar & Lessons',
+    allowedRoles: {
+      UserRole.teacher,
+      UserRole.student,
+      UserRole.parent,
+      UserRole.admin,
+    },
+    viewPermissions: {'lessons:read'},
+    managePermissions: {'lessons:manage'},
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.teachingLessonsSchedule: FeatureAccessRule(
+    feature: AppFeature.teachingLessonsSchedule,
+    label: 'Schedule Lessons',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'lessons:schedule'},
+    managePermissions: {'lessons:schedule'},
+  ),
+  AppFeature.teachingCurriculum: FeatureAccessRule(
+    feature: AppFeature.teachingCurriculum,
+    label: 'Curriculum',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'curriculum:read'},
+    managePermissions: {'curriculum:manage'},
+  ),
+  AppFeature.teachingQuestions: FeatureAccessRule(
+    feature: AppFeature.teachingQuestions,
+    label: 'Question Bank',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'questions:read'},
+    managePermissions: {
+      'questions:create',
+      'questions:update',
+      'questions:publish',
+      'questions:delete',
+    },
+  ),
+  AppFeature.teachingAssessments: FeatureAccessRule(
+    feature: AppFeature.teachingAssessments,
+    label: 'Assessments',
+    allowedRoles: {UserRole.teacher, UserRole.student, UserRole.admin},
+    viewPermissions: {'assessments:read'},
+    managePermissions: {
+      'assessments:create',
+      'assessments:mark',
+      'assessments:finalize',
+    },
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.teachingReports: FeatureAccessRule(
+    feature: AppFeature.teachingReports,
+    label: 'Lesson Reports',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'reports:read'},
+    managePermissions: {
+      'reports:create',
+      'reports:update',
+      'reports:submit',
+      'reports:approve_ai',
+    },
+  ),
+  AppFeature.learnersProgress: FeatureAccessRule(
+    feature: AppFeature.learnersProgress,
+    label: 'Student Progress',
+    allowedRoles: {
+      UserRole.teacher,
+      UserRole.student,
+      UserRole.parent,
+      UserRole.admin,
+    },
+    viewPermissions: {'progress:read'},
+    managePermissions: {'progress:read'},
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.communicationMessages: FeatureAccessRule(
+    feature: AppFeature.communicationMessages,
+    label: 'Messages',
+    allowedRoles: {
+      UserRole.teacher,
+      UserRole.student,
+      UserRole.parent,
+      UserRole.admin,
+    },
+    requiresActiveOrg: false,
+    viewPermissions: {'conversations:read'},
+    managePermissions: {'conversations:manage'},
+    bypassOrgPermissionsForNonOrgRoles: true,
+  ),
+  AppFeature.orgProfileMarketplace: FeatureAccessRule(
+    feature: AppFeature.orgProfileMarketplace,
+    label: 'Profile & Marketplace',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {
+      'organization:read',
+      'organization:update',
+      'organization:marketplace:manage',
+      'subjects:read',
+      'applications:review',
+    },
+    managePermissions: {
+      'organization:update',
+      'organization:marketplace:manage',
+    },
+  ),
+  AppFeature.orgTeamAdmissions: FeatureAccessRule(
+    feature: AppFeature.orgTeamAdmissions,
+    label: 'Team & Admissions',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {
+      'members:read',
+      'roles:read',
+      'applications:read',
+      'parents:read',
+    },
+    managePermissions: {
+      'members:invite',
+      'members:manage',
+      'roles:manage',
+      'applications:review',
+      'parents:manage',
+    },
+  ),
+  AppFeature.orgMembers: FeatureAccessRule(
+    feature: AppFeature.orgMembers,
+    label: 'Team & Members',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'members:read'},
+    managePermissions: {'members:invite', 'members:manage'},
+  ),
+  AppFeature.orgRoles: FeatureAccessRule(
+    feature: AppFeature.orgRoles,
+    label: 'Roles & Permissions',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'roles:read'},
+    managePermissions: {'roles:manage'},
+  ),
+  AppFeature.orgApplications: FeatureAccessRule(
+    feature: AppFeature.orgApplications,
+    label: 'Applications',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'applications:read'},
+    managePermissions: {'applications:review'},
+  ),
+  AppFeature.orgParents: FeatureAccessRule(
+    feature: AppFeature.orgParents,
+    label: 'Parents & Invites',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'parents:read', 'parents:manage'},
+    managePermissions: {'parents:manage'},
+  ),
+  AppFeature.orgSubjects: FeatureAccessRule(
+    feature: AppFeature.orgSubjects,
+    label: 'Subjects',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'subjects:read'},
+    managePermissions: {'subjects:create', 'subjects:update'},
+  ),
+  AppFeature.orgAnalytics: FeatureAccessRule(
+    feature: AppFeature.orgAnalytics,
+    label: 'Analytics',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'analytics:read'},
+    managePermissions: {'analytics:read'},
+  ),
+  AppFeature.orgSchedulingAutomation: FeatureAccessRule(
+    feature: AppFeature.orgSchedulingAutomation,
+    label: 'Scheduling & Automation',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {
+      'organization:read',
+      'organization:update',
+      'organization:scheduling:manage',
+    },
+    managePermissions: {
+      'organization:scheduling:manage',
+      'organization:update',
+    },
+  ),
+  AppFeature.orgPolicies: FeatureAccessRule(
+    feature: AppFeature.orgPolicies,
+    label: 'Policies',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {
+      'organization:policy:read',
+      'organization:policy:update',
+      'organization:read',
+    },
+    managePermissions: {'organization:policy:update'},
+  ),
+  AppFeature.orgBillingSubscription: FeatureAccessRule(
+    feature: AppFeature.orgBillingSubscription,
+    label: 'Subscription & AI Quota',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'billing:read', 'billing:manage'},
+    managePermissions: {'billing:manage'},
+  ),
+  AppFeature.orgBillingPaymentMethods: FeatureAccessRule(
+    feature: AppFeature.orgBillingPaymentMethods,
+    label: 'Billing & Payment Methods',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'billing:read', 'billing:manage'},
+    managePermissions: {'billing:manage'},
+  ),
+  AppFeature.orgBillingTuitionPlans: FeatureAccessRule(
+    feature: AppFeature.orgBillingTuitionPlans,
+    label: 'Tuition Plans',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {
+      'billing:read',
+      'billing:manage',
+      'organization:marketplace:manage',
+    },
+    managePermissions: {
+      'billing:manage',
+      'organization:marketplace:manage',
+    },
+  ),
+  AppFeature.orgBillingWalletPayouts: FeatureAccessRule(
+    feature: AppFeature.orgBillingWalletPayouts,
+    label: 'Wallet & Payouts',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'billing:read', 'billing:manage'},
+    managePermissions: {'billing:manage'},
+  ),
+  AppFeature.orgBillingInvoicesRefunds: FeatureAccessRule(
+    feature: AppFeature.orgBillingInvoicesRefunds,
+    label: 'Invoices & Refunds',
+    allowedRoles: {UserRole.teacher, UserRole.admin},
+    viewPermissions: {'billing:read', 'billing:manage'},
+    managePermissions: {'billing:manage'},
+  ),
+};

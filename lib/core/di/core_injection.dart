@@ -6,6 +6,7 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
@@ -24,6 +25,7 @@ void setupCoreDependencies() {
     )
     ..registerLazySingleton(() => AppThemeCubit(sl()))
     ..registerLazySingleton(AppUserCubit.new)
+    ..registerLazySingleton(RbacCubit.new)
     ..registerLazySingleton(AppWorkspaceModeCubit.new)
     ..registerLazySingleton(() => PendingDeepLinkCoordinator(storage: sl()));
 }

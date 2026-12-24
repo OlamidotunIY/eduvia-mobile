@@ -8,6 +8,7 @@ import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/auth/di/auth_injection.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
@@ -105,6 +106,7 @@ class _EduviaAppState extends State<EduviaApp> {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: sl<AppUserCubit>()),
+        BlocProvider.value(value: sl<RbacCubit>()),
         BlocProvider.value(value: sl<AppWorkspaceModeCubit>()),
         BlocProvider.value(value: sl<AppThemeCubit>()),
         BlocProvider.value(value: sl<UserSettingsCubit>()),
@@ -113,6 +115,7 @@ class _EduviaAppState extends State<EduviaApp> {
       child: BlocListener<AppUserCubit, AppUserState>(
         listener: (_, state) {
           final user = state is AppUserAuthenticated ? state.user : null;
+          sl<RbacCubit>().syncForUser(user);
           sl<AppWorkspaceModeCubit>().syncForUser(user);
           if (user != null) {
             sl<UserSettingsCubit>().load();

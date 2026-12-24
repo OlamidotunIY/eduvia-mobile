@@ -1,5 +1,7 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/rbac/app_feature.dart';
+import 'package:eduvia_mobile/core/rbac/feature_gate.dart';
 import 'package:eduvia_mobile/core/common/utils/lesson_date_formatter.dart';
 import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
@@ -95,9 +97,7 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView> {
   ClassroomLessonFilter _filter = ClassroomLessonFilter.all;
 
   bool get _canSchedule =>
-      (widget.user.isTeacher || widget.user.isAdmin) &&
-      (widget.user.hasPermission('lessons:schedule') ||
-          widget.user.activeOrganizationPermissions.isEmpty);
+      context.readRbac().canManage(AppFeature.teachingLessonsSchedule);
 
   Future<void> _openScheduleSheet(Classroom classroom) async {
     final result = await ScheduleLessonSheet.show(

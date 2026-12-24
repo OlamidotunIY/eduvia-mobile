@@ -173,4 +173,88 @@ class ProfileRemoteDataSource {
       throw mapDioException(error);
     }
   }
+
+  Future<Map<String, dynamic>> getOrganizationSettings(String orgId) async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/organizations/$orgId/settings',
+      );
+      return response.data ?? const {};
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> updateOrganizationSettings(
+    String orgId,
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      final response = await _client.dio.patch<Map<String, dynamic>>(
+        '/organizations/$orgId/settings',
+        data: patch,
+      );
+      return response.data ?? const {};
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> getOrganizationPolicy(String orgId) async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/organizations/$orgId/policy',
+      );
+      return response.data ?? const {};
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> updateOrganizationPolicy(
+    String orgId,
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      final response = await _client.dio.patch<Map<String, dynamic>>(
+        '/organizations/$orgId/policy',
+        data: patch,
+      );
+      return response.data ?? const {};
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> getTeacherAvailability({
+    required String orgId,
+    required String teacherId,
+  }) async {
+    try {
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/teachers/$teacherId/availability',
+        options: Options(headers: {'x-organization-id': orgId}),
+      );
+      return response.data ?? const {};
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
+
+  Future<void> setTeacherAvailability({
+    required String orgId,
+    required String teacherId,
+    required String timezone,
+    required List<Map<String, dynamic>> slots,
+  }) async {
+    try {
+      await _client.dio.put<void>(
+        '/teachers/$teacherId/availability',
+        data: {'timezone': timezone, 'slots': slots},
+        options: Options(headers: {'x-organization-id': orgId}),
+      );
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    }
+  }
 }

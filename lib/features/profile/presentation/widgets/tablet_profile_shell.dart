@@ -12,14 +12,21 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/general_profil
 import 'package:eduvia_mobile/features/profile/presentation/pages/help_support_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/notification_preferences_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_identity_marketplace_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_plan_wallet_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_ai_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_invoices_refunds_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_payment_methods_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_scheduling_automation_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_subscription_plan_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_team_admissions_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_tuition_plans_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_wallet_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/parent_children_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/security_sessions_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/student_academics_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_applications_section_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/teaching_preferences_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_availability_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_booking_policy_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/master_nav_item.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_context_card.dart';
@@ -222,18 +229,31 @@ class TabletProfileShell extends StatelessWidget {
         const ClassroomMediaPage(embedded: true),
       ProfileSectionId.educatorPortfolio =>
         const EducatorPortfolioPage(embedded: true),
-      ProfileSectionId.teachingPreferences =>
-        const TeachingPreferencesPage(embedded: true),
+      ProfileSectionId.teacherAvailability =>
+        const TeacherAvailabilityPage(embedded: true),
+      ProfileSectionId.teacherBookingPolicy =>
+        const TeacherBookingPolicyPage(embedded: true),
+      ProfileSectionId.teacherPayouts =>
+        const TeacherPayoutsPage(embedded: true),
       ProfileSectionId.teacherApplications =>
         const TeacherApplicationsSectionPage(embedded: true),
       ProfileSectionId.orgIdentityMarketplace =>
         const OrgIdentityMarketplacePage(embedded: true),
       ProfileSectionId.orgTeamAdmissions =>
         const OrgTeamAdmissionsPage(embedded: true),
-      ProfileSectionId.orgPoliciesAi =>
-        const OrgPoliciesAiPage(embedded: true),
-      ProfileSectionId.orgPlanWallet =>
-        const OrgPlanWalletPage(embedded: true),
+      ProfileSectionId.orgSchedulingAutomation =>
+        const OrgSchedulingAutomationPage(embedded: true),
+      ProfileSectionId.orgPolicies => const OrgPoliciesPage(embedded: true),
+      ProfileSectionId.orgSubscriptionPlan =>
+        const OrgSubscriptionPlanPage(embedded: true),
+      ProfileSectionId.orgPaymentMethods =>
+        const OrgPaymentMethodsPage(embedded: true),
+      ProfileSectionId.orgTuitionPlans =>
+        const OrgTuitionPlansPage(embedded: true),
+      ProfileSectionId.orgWalletPayouts =>
+        const OrgWalletPayoutsPage(embedded: true),
+      ProfileSectionId.orgInvoicesRefunds =>
+        const OrgInvoicesRefundsPage(embedded: true),
       ProfileSectionId.helpSupport => const HelpSupportPage(embedded: true),
     };
   }

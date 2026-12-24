@@ -1,5 +1,7 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/rbac/app_feature.dart';
+import 'package:eduvia_mobile/core/rbac/feature_gate.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
@@ -30,10 +32,8 @@ class LessonActionBar extends StatelessWidget {
   final VoidCallback onMarkStudentNoShow;
   final VoidCallback onOpenBoard;
 
-  bool get _canManage =>
-      (user.isTeacher || user.isAdmin) &&
-      (user.hasPermission('lessons:manage') ||
-          user.activeOrganizationPermissions.isEmpty);
+  bool _canManage(BuildContext context) =>
+      context.watchCanManage(AppFeature.teachingLessons);
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +65,7 @@ class LessonActionBar extends StatelessWidget {
       );
     }
 
-    if (!_canManage) {
+    if (!_canManage(context)) {
       return EduviaButton(
         label: 'Open Lesson Board',
         icon: Icons.draw_outlined,

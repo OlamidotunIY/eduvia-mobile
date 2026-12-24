@@ -2,6 +2,7 @@
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_state.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/device_verification_page.dart';
 import 'package:eduvia_mobile/features/auth/presentation/pages/forgot_password_page.dart';
@@ -38,15 +39,22 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/general_profil
 import 'package:eduvia_mobile/features/profile/presentation/pages/help_support_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/notification_preferences_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_identity_marketplace_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_plan_wallet_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_ai_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_invoices_refunds_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_payment_methods_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_scheduling_automation_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_subscription_plan_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_team_admissions_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_tuition_plans_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_wallet_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/parent_children_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/profile_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/security_sessions_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/student_academics_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_applications_section_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/teaching_preferences_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_availability_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_booking_policy_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
@@ -296,9 +304,24 @@ class AppRouter {
           builder: (_, _) => const EducatorPortfolioPage(),
         ),
         GoRoute(
+          path: MorePaths.teacherAvailability,
+          name: 'teacherAvailability',
+          builder: (_, _) => const TeacherAvailabilityPage(),
+        ),
+        GoRoute(
+          path: MorePaths.teacherBookingPolicy,
+          name: 'teacherBookingPolicy',
+          builder: (_, _) => const TeacherBookingPolicyPage(),
+        ),
+        GoRoute(
+          path: MorePaths.teacherPayouts,
+          name: 'teacherPayouts',
+          builder: (_, _) => const TeacherPayoutsPage(),
+        ),
+        GoRoute(
           path: MorePaths.teachingPreferences,
           name: 'teachingPreferences',
-          builder: (_, _) => const TeachingPreferencesPage(),
+          builder: (_, _) => const TeacherPayoutsPage(),
         ),
         GoRoute(
           path: MorePaths.applications,
@@ -316,14 +339,44 @@ class AppRouter {
           builder: (_, _) => const OrgTeamAdmissionsPage(),
         ),
         GoRoute(
+          path: MorePaths.orgScheduling,
+          name: 'orgSchedulingAutomation',
+          builder: (_, _) => const OrgSchedulingAutomationPage(),
+        ),
+        GoRoute(
           path: MorePaths.orgPolicies,
-          name: 'orgPoliciesAi',
-          builder: (_, _) => const OrgPoliciesAiPage(),
+          name: 'orgPolicies',
+          builder: (_, _) => const OrgPoliciesPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgSubscriptionPlan,
+          name: 'orgSubscriptionPlan',
+          builder: (_, _) => const OrgSubscriptionPlanPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgPaymentMethods,
+          name: 'orgPaymentMethods',
+          builder: (_, _) => const OrgPaymentMethodsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgTuitionPlans,
+          name: 'orgTuitionPlans',
+          builder: (_, _) => const OrgTuitionPlansPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgWalletPayouts,
+          name: 'orgWalletPayouts',
+          builder: (_, _) => const OrgWalletPayoutsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgInvoicesRefunds,
+          name: 'orgInvoicesRefunds',
+          builder: (_, _) => const OrgInvoicesRefundsPage(),
         ),
         GoRoute(
           path: MorePaths.orgPlan,
           name: 'orgPlanWallet',
-          builder: (_, _) => const OrgPlanWalletPage(),
+          builder: (_, _) => const OrgSubscriptionPlanPage(),
         ),
         GoRoute(
           path: MorePaths.support,
@@ -496,6 +549,13 @@ class AppRouter {
         isOnVerifyEmail ||
         isOnRegistrationCallback) {
       return HomePaths.home;
+    }
+
+    final rbac = RbacState.fromUser(user);
+    if (!rbac.canAccessRoute(location)) {
+      return location.startsWith(MorePaths.more)
+          ? MorePaths.more
+          : HomePaths.home;
     }
 
     if (location == CommandCenterPaths.commandCenter &&

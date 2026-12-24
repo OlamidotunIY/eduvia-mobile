@@ -16,6 +16,7 @@ class ProfileSwitchRow extends StatelessWidget {
     required this.onChanged,
     this.badge,
     this.loading = false,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -25,6 +26,7 @@ class ProfileSwitchRow extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final Widget? badge;
   final bool loading;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,7 @@ class ProfileSwitchRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return InkWell(
-      onTap: loading ? null : () => onChanged(!value),
+      onTap: (loading || !enabled) ? null : () => onChanged(!value),
       child: Padding(
         padding: density.actionRowPadding,
         child: Row(
@@ -95,7 +97,7 @@ class ProfileSwitchRow extends StatelessWidget {
             else
               Switch.adaptive(
                 value: value,
-                onChanged: onChanged,
+                onChanged: enabled ? onChanged : null,
                 activeTrackColor: pallet.primary,
               ),
           ],

@@ -1,5 +1,7 @@
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/rbac/app_feature.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_state.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
 import 'package:flutter/material.dart';
 
@@ -20,19 +22,26 @@ enum ProfileSectionId {
   // Student
   studentAcademics,
 
-  // Student & Teacher
+  // Student, Teacher & Admin
   classroomMedia,
 
-  // Teacher
+  // Teacher personal settings
   educatorPortfolio,
-  teachingPreferences,
+  teacherAvailability,
+  teacherBookingPolicy,
+  teacherPayouts,
   teacherApplications,
 
-  // Organization (4 grouped domains for Teachers/Admins with an active org)
+  // Organization settings (strictly RBAC-gated via global RbacCubit)
   orgIdentityMarketplace,
   orgTeamAdmissions,
-  orgPoliciesAi,
-  orgPlanWallet,
+  orgSchedulingAutomation,
+  orgPolicies,
+  orgSubscriptionPlan,
+  orgPaymentMethods,
+  orgTuitionPlans,
+  orgWalletPayouts,
+  orgInvoicesRefunds,
 
   // Support
   helpSupport,
@@ -44,11 +53,13 @@ class ProfileSubTabItem {
     required this.id,
     required this.label,
     required this.icon,
+    this.feature,
   });
 
   final String id;
   final String label;
   final IconData icon;
+  final AppFeature? feature;
 }
 
 /// Metadata describing a single navigable profile/settings page.
@@ -129,29 +140,24 @@ ProfileSectionDescriptor describeProfileSection(
         subtitle: 'Booking approval, recordings & digest schedule',
         icon: Icons.shield_outlined,
       ),
-    ProfileSectionId.parentBilling => ProfileSectionDescriptor(
+    ProfileSectionId.parentBilling => const ProfileSectionDescriptor(
         id: ProfileSectionId.parentBilling,
         routePath: MorePaths.billing,
-        title: user != null && !user.isParent
-            ? 'Billing & payment'
-            : 'Tuition & billing',
-        subtitle: user != null && !user.isParent
-            ? 'Saved cards & payment preferences'
-            : 'Subscriptions, payment methods, invoices & refunds',
+        title: 'Tuition & billing',
+        subtitle: 'Subscriptions, payment methods, invoices & refunds',
         icon: Icons.receipt_long_outlined,
         subTabs: [
-          if (user == null || user.isParent)
-            const ProfileSubTabItem(
-              id: 'subscriptions',
-              label: 'Subscriptions',
-              icon: Icons.autorenew_rounded,
-            ),
-          const ProfileSubTabItem(
+          ProfileSubTabItem(
+            id: 'subscriptions',
+            label: 'Subscriptions',
+            icon: Icons.autorenew_rounded,
+          ),
+          ProfileSubTabItem(
             id: 'payment_methods',
             label: 'Payment methods',
             icon: Icons.credit_card_outlined,
           ),
-          const ProfileSubTabItem(
+          ProfileSubTabItem(
             id: 'invoices',
             label: 'Invoices & refunds',
             icon: Icons.description_outlined,
@@ -179,12 +185,26 @@ ProfileSectionDescriptor describeProfileSection(
         subtitle: 'Headline, subjects, bio & career track record',
         icon: Icons.workspace_premium_outlined,
       ),
-    ProfileSectionId.teachingPreferences => const ProfileSectionDescriptor(
-        id: ProfileSectionId.teachingPreferences,
-        routePath: MorePaths.teachingPreferences,
-        title: 'Teaching preferences',
-        subtitle: 'Lesson duration, buffer time & automation',
-        icon: Icons.event_note_outlined,
+    ProfileSectionId.teacherAvailability => const ProfileSectionDescriptor(
+        id: ProfileSectionId.teacherAvailability,
+        routePath: MorePaths.teacherAvailability,
+        title: 'My availability',
+        subtitle: 'Recurring weekly teaching hours & open booking slots',
+        icon: Icons.calendar_today_outlined,
+      ),
+    ProfileSectionId.teacherBookingPolicy => const ProfileSectionDescriptor(
+        id: ProfileSectionId.teacherBookingPolicy,
+        routePath: MorePaths.teacherBookingPolicy,
+        title: 'Booking policy',
+        subtitle: 'Personal daily caps, prep buffer & confirmation rules',
+        icon: Icons.event_available_outlined,
+      ),
+    ProfileSectionId.teacherPayouts => const ProfileSectionDescriptor(
+        id: ProfileSectionId.teacherPayouts,
+        routePath: MorePaths.teacherPayouts,
+        title: 'Payouts',
+        subtitle: 'Settlement frequency & payout destination reference',
+        icon: Icons.account_balance_wallet_outlined,
       ),
     ProfileSectionId.teacherApplications => const ProfileSectionDescriptor(
         id: ProfileSectionId.teacherApplications,
@@ -204,16 +224,19 @@ ProfileSectionDescriptor describeProfileSection(
             id: 'identity',
             label: 'Identity & branding',
             icon: Icons.badge_outlined,
+            feature: AppFeature.orgProfileMarketplace,
           ),
           ProfileSubTabItem(
             id: 'listing',
             label: 'Listing & tuition',
             icon: Icons.public_outlined,
+            feature: AppFeature.orgProfileMarketplace,
           ),
           ProfileSubTabItem(
             id: 'subjects',
             label: 'Subjects & hiring',
             icon: Icons.subject_rounded,
+            feature: AppFeature.orgSubjects,
           ),
         ],
       ),
@@ -228,86 +251,76 @@ ProfileSectionDescriptor describeProfileSection(
             id: 'members',
             label: 'Team & members',
             icon: Icons.people_outline_rounded,
+            feature: AppFeature.orgMembers,
           ),
           ProfileSubTabItem(
             id: 'roles',
             label: 'Roles & permissions',
             icon: Icons.admin_panel_settings_outlined,
+            feature: AppFeature.orgRoles,
           ),
           ProfileSubTabItem(
             id: 'applications',
             label: 'Applications',
             icon: Icons.how_to_reg_outlined,
+            feature: AppFeature.orgApplications,
           ),
           ProfileSubTabItem(
             id: 'parents',
             label: 'Parents & invites',
             icon: Icons.mark_email_read_outlined,
+            feature: AppFeature.orgParents,
           ),
         ],
       ),
-    ProfileSectionId.orgPoliciesAi => const ProfileSectionDescriptor(
-        id: ProfileSectionId.orgPoliciesAi,
+    ProfileSectionId.orgSchedulingAutomation => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgSchedulingAutomation,
+        routePath: MorePaths.orgScheduling,
+        title: 'Scheduling & automation',
+        subtitle: 'Default lesson duration, buffers & booking automation',
+        icon: Icons.event_note_outlined,
+      ),
+    ProfileSectionId.orgPolicies => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgPolicies,
         routePath: MorePaths.orgPolicies,
-        title: 'Policies & AI',
-        subtitle: 'Booking rules, availability & AI delegation',
-        icon: Icons.auto_awesome_outlined,
-        subTabs: [
-          ProfileSubTabItem(
-            id: 'policy',
-            label: 'Booking policy',
-            icon: Icons.rule_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'availability',
-            label: 'My availability',
-            icon: Icons.calendar_today_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'ai',
-            label: 'AI & delegation',
-            icon: Icons.smart_toy_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'knowledge',
-            label: 'Knowledge base',
-            icon: Icons.library_books_outlined,
-          ),
-        ],
+        title: 'Policies',
+        subtitle: 'Booking notice, cancellation, no-show & report SLAs',
+        icon: Icons.rule_outlined,
       ),
-    ProfileSectionId.orgPlanWallet => const ProfileSectionDescriptor(
-        id: ProfileSectionId.orgPlanWallet,
-        routePath: MorePaths.orgPlan,
-        title: 'Plan & wallet',
-        subtitle: 'SaaS plan, AI quota, tuition tiers & payouts',
-        icon: Icons.account_balance_wallet_outlined,
-        subTabs: [
-          ProfileSubTabItem(
-            id: 'plan',
-            label: 'Plan & AI quota',
-            icon: Icons.workspace_premium_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'payment_methods',
-            label: 'Payment methods',
-            icon: Icons.credit_card_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'tuition_plans',
-            label: 'Tuition plans',
-            icon: Icons.sell_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'wallet',
-            label: 'Wallet & payouts',
-            icon: Icons.account_balance_outlined,
-          ),
-          ProfileSubTabItem(
-            id: 'invoices',
-            label: 'Invoices & refunds',
-            icon: Icons.receipt_outlined,
-          ),
-        ],
+    ProfileSectionId.orgSubscriptionPlan => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgSubscriptionPlan,
+        routePath: MorePaths.orgSubscriptionPlan,
+        title: 'Subscription & AI quota',
+        subtitle: 'Organization SaaS tier, billing cycle & monthly AI tokens',
+        icon: Icons.workspace_premium_outlined,
+      ),
+    ProfileSectionId.orgPaymentMethods => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgPaymentMethods,
+        routePath: MorePaths.orgPaymentMethods,
+        title: 'Billing & payment methods',
+        subtitle: 'Organization saved cards & default billing method',
+        icon: Icons.credit_card_outlined,
+      ),
+    ProfileSectionId.orgTuitionPlans => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgTuitionPlans,
+        routePath: MorePaths.orgTuitionPlans,
+        title: 'Tuition plans',
+        subtitle: 'Published parent enrollment tiers & billing intervals',
+        icon: Icons.sell_outlined,
+      ),
+    ProfileSectionId.orgWalletPayouts => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgWalletPayouts,
+        routePath: MorePaths.orgWalletPayouts,
+        title: 'Wallet & payouts',
+        subtitle: 'Tuition settlement account, Connect status & payouts',
+        icon: Icons.account_balance_outlined,
+      ),
+    ProfileSectionId.orgInvoicesRefunds => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgInvoicesRefunds,
+        routePath: MorePaths.orgInvoicesRefunds,
+        title: 'Invoices & refunds',
+        subtitle: 'Organization billing invoices, receipts & refund records',
+        icon: Icons.receipt_outlined,
       ),
     ProfileSectionId.helpSupport => const ProfileSectionDescriptor(
         id: ProfileSectionId.helpSupport,
@@ -319,17 +332,13 @@ ProfileSectionDescriptor describeProfileSection(
   };
 }
 
-bool _hasAnyPermission(User user, Set<String> required) {
-  final perms = user.activeOrganizationPermissions;
-  if (perms.isEmpty) return true;
-  return required.any(perms.contains);
-}
-
-/// Builds the role-aware, RBAC-filtered navigation hierarchy for [user].
+/// Builds the role-aware, strictly RBAC-filtered navigation hierarchy for [user].
 List<ProfileNavGroup> buildProfileNavGroups(
   User user, {
   required AppWorkspaceMode activeMode,
+  RbacState? rbac,
 }) {
+  final effectiveRbac = rbac ?? RbacState.fromUser(user);
   final hasActiveOrg = AppWorkspaceModeCubit.hasActiveOrganization(user);
 
   final groups = <ProfileNavGroup>[
@@ -378,11 +387,18 @@ List<ProfileNavGroup> buildProfileNavGroups(
             user: user,
           ),
           describeProfileSection(
-            ProfileSectionId.teachingPreferences,
+            ProfileSectionId.teacherAvailability,
+            user: user,
+          ),
+          describeProfileSection(
+            ProfileSectionId.teacherBookingPolicy,
+            user: user,
+          ),
+          describeProfileSection(
+            ProfileSectionId.teacherPayouts,
             user: user,
           ),
           describeProfileSection(ProfileSectionId.classroomMedia, user: user),
-          describeProfileSection(ProfileSectionId.parentBilling, user: user),
           if (!hasActiveOrg || activeMode == AppWorkspaceMode.marketplace)
             describeProfileSection(
               ProfileSectionId.teacherApplications,
@@ -397,7 +413,6 @@ List<ProfileNavGroup> buildProfileNavGroups(
         title: 'Classroom & Tools',
         items: [
           describeProfileSection(ProfileSectionId.classroomMedia, user: user),
-          describeProfileSection(ProfileSectionId.parentBilling, user: user),
         ],
       ),
     );
@@ -405,45 +420,51 @@ List<ProfileNavGroup> buildProfileNavGroups(
 
   if ((user.isTeacher || user.isAdmin) && hasActiveOrg) {
     final orgItems = <ProfileSectionDescriptor>[
-      if (_hasAnyPermission(user, const {
-        'organization:update',
-        'organization:marketplace:manage',
-        'subjects:read',
-        'applications:review',
-      }))
+      if (effectiveRbac.canView(AppFeature.orgProfileMarketplace))
         describeProfileSection(
           ProfileSectionId.orgIdentityMarketplace,
           user: user,
         ),
-      if (_hasAnyPermission(user, const {
-        'members:read',
-        'roles:read',
-        'applications:read',
-        'organization:update',
-      }))
+      if (effectiveRbac.canView(AppFeature.orgTeamAdmissions))
         describeProfileSection(ProfileSectionId.orgTeamAdmissions, user: user),
-      if (_hasAnyPermission(user, const {
-        'organization:policy:update',
-        'lessons:read',
-        'ai:assistant:use',
-        'ai:delegation:manage',
-      }))
-        describeProfileSection(ProfileSectionId.orgPoliciesAi, user: user),
-      if (_hasAnyPermission(user, const {
-        'billing:read',
-        'billing:manage',
-        'organization:update',
-      }))
-        describeProfileSection(ProfileSectionId.orgPlanWallet, user: user),
+      if (effectiveRbac.canView(AppFeature.orgSchedulingAutomation))
+        describeProfileSection(
+          ProfileSectionId.orgSchedulingAutomation,
+          user: user,
+        ),
+      if (effectiveRbac.canView(AppFeature.orgPolicies))
+        describeProfileSection(ProfileSectionId.orgPolicies, user: user),
+      if (effectiveRbac.canView(AppFeature.orgBillingSubscription))
+        describeProfileSection(
+          ProfileSectionId.orgSubscriptionPlan,
+          user: user,
+        ),
+      if (effectiveRbac.canView(AppFeature.orgBillingPaymentMethods))
+        describeProfileSection(
+          ProfileSectionId.orgPaymentMethods,
+          user: user,
+        ),
+      if (effectiveRbac.canView(AppFeature.orgBillingTuitionPlans))
+        describeProfileSection(
+          ProfileSectionId.orgTuitionPlans,
+          user: user,
+        ),
+      if (effectiveRbac.canView(AppFeature.orgBillingWalletPayouts))
+        describeProfileSection(
+          ProfileSectionId.orgWalletPayouts,
+          user: user,
+        ),
+      if (effectiveRbac.canView(AppFeature.orgBillingInvoicesRefunds))
+        describeProfileSection(
+          ProfileSectionId.orgInvoicesRefunds,
+          user: user,
+        ),
     ];
 
     if (orgItems.isNotEmpty) {
-      final orgName = user.activeOrganizationName;
       groups.add(
         ProfileNavGroup(
-          title: (orgName != null && orgName.isNotEmpty)
-              ? 'Organization · $orgName'
-              : 'Organization Settings',
+          title: 'Organization',
           items: orgItems,
         ),
       );

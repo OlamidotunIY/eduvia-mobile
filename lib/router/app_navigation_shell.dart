@@ -2,9 +2,12 @@
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_pressable.dart';
+import 'package:eduvia_mobile/core/rbac/app_feature.dart';
+import 'package:eduvia_mobile/core/rbac/feature_gate.dart';
 import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_visual_density.dart';
+import 'package:eduvia_mobile/router/paths/command_center_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -142,6 +145,11 @@ class AppNavigationShell extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final selectedIndex = navigationShell.currentIndex;
     final useSidebar = !context.isCompact;
+    final canUseAi =
+        mode == AppWorkspaceMode.dashboard &&
+        user != null &&
+        AppWorkspaceModeCubit.hasActiveOrganization(user) &&
+        context.watchCanView(AppFeature.aiCommandCenter);
 
     if (useSidebar) {
       return Scaffold(
@@ -151,6 +159,8 @@ class AppNavigationShell extends StatelessWidget {
               items: items,
               selectedIndex: selectedIndex,
               pallet: pallet,
+              showAiButton: canUseAi,
+              onAiPressed: () => context.push(CommandCenterPaths.commandCenter),
               onSelect: (index) => navigationShell.goBranch(
                 index,
                 initialLocation: index == selectedIndex,
@@ -205,19 +215,24 @@ class AppNavigationShell extends StatelessWidget {
   }
 }
 
-/// Full-height, logo-free, icon-only tablet sidebar with generous circular hit
-/// targets and a fully rounded circular active indicator.
+/// Full-height, logo-free, icon-only tablet sidebar with a top-separated AI
+/// action trigger (square, 10px radius, subtle background tint, no active state)
+/// and soft translucent primary active indicators for the 5 navigation tabs.
 class _TabletSidebar extends StatelessWidget {
   const _TabletSidebar({
     required this.items,
     required this.selectedIndex,
     required this.pallet,
+    required this.showAiButton,
+    required this.onAiPressed,
     required this.onSelect,
   });
 
   final List<_ShellNavItem> items;
   final int selectedIndex;
   final AppPallet pallet;
+  final bool showAiButton;
+  final VoidCallback onAiPressed;
   final ValueChanged<int> onSelect;
 
   @override
@@ -235,19 +250,86 @@ class _TabletSidebar extends StatelessWidget {
           width: 80,
           height: double.infinity,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (var index = 0; index < items.length; index++) ...[
-                if (index > 0) const SizedBox(height: 12),
-                _SidebarIconButton(
-                  item: items[index],
-                  selected: selectedIndex == index,
-                  pallet: pallet,
-                  duration: duration,
-                  onTap: () => onSelect(index),
+              if (showAiButton)
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: _SidebarAiButton(
+                    pallet: pallet,
+                    onTap: onAiPressed,
+                  ),
                 ),
-              ],
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var index = 0; index < items.length; index++) ...[
+                      if (index > 0) const SizedBox(height: 12),
+                      _SidebarIconButton(
+                        item: items[index],
+                        selected: selectedIndex == index,
+                        pallet: pallet,
+                        duration: duration,
+                        onTap: () => onSelect(index),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (showAiButton) const SizedBox(height: 60),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact square AI trigger pinned to the top of [_TabletSidebar].
+/// Intentionally has no active state, uses a 10px border radius, and takes a
+/// subtle shade of the app background color so it feels distinct without loud
+/// contrast against the rail.
+class _SidebarAiButton extends StatelessWidget {
+  const _SidebarAiButton({
+    required this.pallet,
+    required this.onTap,
+  });
+
+  final AppPallet pallet;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(10);
+
+    return Semantics(
+      button: true,
+      label: 'AI Command Center',
+      child: Tooltip(
+        message: 'AI Command Center',
+        child: Material(
+          color: pallet.background,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: pallet.border.withValues(alpha: 0.55),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                size: 20,
+                color: pallet.foreground,
+              ),
+            ),
           ),
         ),
       ),
@@ -272,6 +354,11 @@ class _SidebarIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBackground = pallet.primary.withValues(
+      alpha: isDark ? 0.18 : 0.12,
+    );
+
     return Semantics(
       button: true,
       selected: selected,
@@ -292,14 +379,12 @@ class _SidebarIconButton extends StatelessWidget {
               height: 54,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? pallet.primary : AppPallet.transparent,
+                color: selected ? activeBackground : AppPallet.transparent,
               ),
               child: Icon(
                 selected ? item.selectedIcon : item.icon,
                 size: 26,
-                color: selected
-                    ? pallet.primaryForeground
-                    : pallet.mutedForeground,
+                color: selected ? pallet.primary : pallet.mutedForeground,
               ),
             ),
           ),

@@ -2,14 +2,15 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
+import 'package:eduvia_mobile/core/rbac/feature_gate.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/home/presentation/widgets/home_header_bar.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_tab_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Displays one of the 4 grouped Organization Settings domains with live active
-/// academy metadata, segmented inner sub-tabs, and zero-static-data empty states.
+/// Displays grouped Organization Settings domains (Profile & Marketplace,
+/// Team & Admissions) with RBAC-filtered inner sub-tabs.
 class ProfileOrganizationSectionView extends StatefulWidget {
   const ProfileOrganizationSectionView({
     super.key,
@@ -31,14 +32,19 @@ class _ProfileOrganizationSectionViewState
 
   @override
   Widget build(BuildContext context) {
+    final rbac = context.watchRbac();
     final descriptor = describeProfileSection(
       widget.sectionId,
       user: widget.user,
     );
-    final subTabs = descriptor.subTabs;
+    final subTabs = descriptor.subTabs
+        .where((tab) => tab.feature == null || rbac.canView(tab.feature!))
+        .toList(growable: false);
+    final storedTabId = _selectedSubTabByDomain[widget.sectionId];
     final activeSubTabId =
-        _selectedSubTabByDomain[widget.sectionId] ??
-        (subTabs.isNotEmpty ? subTabs.first.id : '');
+        (storedTabId != null && subTabs.any((t) => t.id == storedTabId))
+            ? storedTabId
+            : (subTabs.isNotEmpty ? subTabs.first.id : '');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,46 +103,6 @@ class _ProfileOrganizationSectionViewState
           'No parent directory loaded',
           'Browse enrolled families and create, resend, or revoke direct parent tuition invitations here.',
         ),
-      (ProfileSectionId.orgPoliciesAi, 'policy') => (
-          Icons.rule_outlined,
-          'Booking & lesson policy',
-          'Configure minimum booking notice, cancellation windows, no-show handling, and report deadlines here.',
-        ),
-      (ProfileSectionId.orgPoliciesAi, 'availability') => (
-          Icons.calendar_today_outlined,
-          'No teaching schedule configured',
-          'Set your recurring weekly teaching slots and date exceptions for this organization.',
-        ),
-      (ProfileSectionId.orgPoliciesAi, 'ai') => (
-          Icons.smart_toy_outlined,
-          'AI assistant & delegation',
-          'Choose AI tone, voice output, and approval modes across scheduling, enrollment, and reporting.',
-        ),
-      (ProfileSectionId.orgPoliciesAi, 'knowledge') => (
-          Icons.library_books_outlined,
-          'No knowledge documents loaded',
-          'Upload organization policies and curriculum guides grounded for your AI assistant here.',
-        ),
-      (ProfileSectionId.orgPlanWallet, 'plan') => (
-          Icons.workspace_premium_outlined,
-          'Subscription plan & AI quota',
-          'View your academy tier, manage auto-renewal or Stripe Billing Portal, and monitor AI token balance.',
-        ),
-      (ProfileSectionId.orgPlanWallet, 'tuition_plans') => (
-          Icons.sell_outlined,
-          'No tuition plans loaded',
-          'Create recurring parent tuition plans, group/1:1 upgrades, and promotional discount codes here.',
-        ),
-      (ProfileSectionId.orgPlanWallet, 'wallet') => (
-          Icons.account_balance_outlined,
-          'Tuition wallet & payouts',
-          'Connect Stripe or payout accounts, inspect escrow holds, and submit withdrawal requests here.',
-        ),
-      (ProfileSectionId.orgPlanWallet, 'invoices') => (
-          Icons.receipt_outlined,
-          'No invoices or refunds loaded',
-          'Inspect platform invoices, payment transactions, and parent refund requests for this academy.',
-        ),
       _ => (
           Icons.apartment_rounded,
           'Organization settings',
@@ -162,7 +128,8 @@ class _ActiveAcademySummaryCard extends StatelessWidget {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
     final orgName = user.activeOrganizationName;
-    final roleLabel = user.activeOrganizationRoleName ?? user.activeOrganizationRole;
+    final roleLabel =
+        user.activeOrganizationRoleName ?? user.activeOrganizationRole;
     final activeOrg = user.organizations
         .where((o) => o.id == user.activeOrganizationId)
         .firstOrNull;

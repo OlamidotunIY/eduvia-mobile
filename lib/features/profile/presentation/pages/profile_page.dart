@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/rbac/feature_gate.dart';
 import 'package:eduvia_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:eduvia_mobile/features/profile/presentation/models/profile_section.dart';
@@ -88,7 +89,12 @@ class _ProfilePageState extends State<ProfilePage> {
           final switchingOrgId =
               state is ProfileUpdating ? state.switchingOrgId : null;
           final activeMode = _watchMode(context, user);
-          final groups = buildProfileNavGroups(user, activeMode: activeMode);
+          final rbac = context.watchRbac();
+          final groups = buildProfileNavGroups(
+            user,
+            activeMode: activeMode,
+            rbac: rbac,
+          );
 
           final visibleIds = <ProfileSectionId>{
             for (final g in groups)

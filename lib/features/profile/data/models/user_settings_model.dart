@@ -121,6 +121,18 @@ class UserSettingsModel extends UserSettings {
         availabilityDays: availabilityDays,
         startHour: teachingJson['startHour']?.toString() ?? '09:00',
         endHour: teachingJson['endHour']?.toString() ?? '17:00',
+        bookingPolicy: () {
+          final bp = (teachingJson['bookingPolicy'] as Map?)
+                  ?.cast<String, dynamic>() ??
+              const {};
+          return TeacherBookingPolicySettings(
+            maxLessonsPerDay: parseInt(bp['maxLessonsPerDay'], 6),
+            maxAdvanceBookingDays: parseInt(bp['maxAdvanceBookingDays'], 30),
+            personalBufferMins: parseInt(bp['personalBufferMins'], 0),
+            requireManualConfirmation: bp['requireManualConfirmation'] == true,
+            bookingInstructions: bp['bookingInstructions']?.toString() ?? '',
+          );
+        }(),
       ),
       catalog: UserSettingsCatalog(
         timezones: parseOptions(catalogJson['timezones']),
