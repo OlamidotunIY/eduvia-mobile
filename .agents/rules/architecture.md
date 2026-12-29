@@ -73,6 +73,10 @@ test/                             # Mirrors lib/ intent: theme, router, models, 
 - **A feature may omit layers it does not need** (e.g. `splash` is presentation-only, `profile` has no presentation yet), but the layers it has must use the names above.
 - Do **not** invent new top-level folders under `lib/` or `lib/core/` without updating this document.
 - Do **not** create generic buckets like `utils/`, `helpers/`, `services/`, `models/`, `screens/`, `views/` at the top level or inside features.
+- Approved shared sub-directories inside `core/common/`:
+  - `core/common/cubits/active_lesson_session/` (persistent LiveKit call session across navigation)
+  - `core/common/widgets/eduvia_data_table/` (Web-parity full-width paginated DataTable kit)
+  - `core/common/widgets/` parity primitives: `eduvia_data_view_toggle.dart`, `eduvia_data_card.dart`, `eduvia_page_header_row.dart`, `eduvia_drawer.dart`, `eduvia_draggable_sheet.dart`, `eduvia_popover_card.dart`, `floating_lesson_session_bar.dart`.
 
 ---
 
@@ -244,7 +248,30 @@ Eduvia mobile **copies Atlas Hub's folder structure but NOT its styling**. Styli
 
 ---
 
-## 13. Prohibited (Quick Reference)
+## 13. Documentation, File Size & Cross-Platform Parity Rules
+
+### 13.1 Detailed Header Comments (MANDATORY)
+Every new or modified `.dart` file must begin with a `///` header comment explaining:
+- **Purpose:** why the file exists.
+- **Responsibilities:** what it owns.
+- **Non-responsibilities:** what it delegates elsewhere.
+- **Collaborators:** key Blocs/Cubits, use cases, repositories, or child widgets.
+
+Existing comments must never be deleted unless the code they describe is removed.
+
+### 13.2 File Size Cap (No God Files)
+- Target **≤ 250 lines** per file; hard cap **~400 lines**. Split any touched oversized file into focused sibling widgets/helpers in the same phase.
+
+### 13.3 No Hardcoded Values & Web Source of Truth
+- Never hardcode pagination limits (e.g. `take = 30`), URLs, country codes, or role labels.
+- **Eduvia Web is the source of truth** for UI layout and behaviour; verify every mobile change against `eduvia-backend/docs/12-web-mobile-parity.md`.
+
+### 13.4 Git Commit Workflow Rule
+- **Commit all completed code and rule edits in mini chunks immediately before running `flutter analyze`, `flutter test`, or builds.**
+
+---
+
+## 14. Prohibited (Quick Reference)
 
 - ❌ Riverpod/Provider/GetX, `freezed`/`json_serializable` codegen (not part of the Atlas Hub-derived stack).
 - ❌ Direct `Dio`/`ApiClient` use in presentation or domain.
