@@ -613,7 +613,8 @@ class LessonMetadataTimelineCard extends StatelessWidget {
                 label: 'Scheduled',
                 value: formatter(lesson.scheduledAt),
               ),
-              if (lesson.startedAt != null) ...[
+              if (lesson.startedAt != null &&
+                  !lesson.startedAt!.isAfter(DateTime.now())) ...[
                 const SizedBox(height: 10),
                 EduviaKeyValueRow(
                   label: 'Started',

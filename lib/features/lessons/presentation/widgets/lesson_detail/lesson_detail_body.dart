@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/lesson_status_badge.dart';
@@ -56,8 +57,8 @@ class LessonDetailBody extends StatelessWidget {
     final dateTimeLine =
         '${DateFormat('EEEE, MMM d, y').format(startLocal)} · ${DateFormat('h:mm a').format(startLocal)} – ${DateFormat('h:mm a').format(endLocal)} (${lesson.durationMins} min)';
 
-    final isScheduled = lesson.status.isScheduled;
-    final isLive = lesson.status.isLive;
+    final isScheduled = lesson.status.isScheduled || (lesson.status.isLive && !lesson.isCurrentlyLiveNow());
+    final isLive = lesson.isCurrentlyLiveNow();
     final hasMenuActions = isTeacher && (isScheduled || isLive);
 
     final headerSection = Column(
@@ -86,7 +87,11 @@ class LessonDetailBody extends StatelessWidget {
                         letterSpacing: -0.3,
                       ),
                     ),
-                    LessonStatusBadge(status: lesson.status),
+                    LessonStatusBadge(
+                      status: isLive
+                          ? lesson.status
+                          : (lesson.status.isLive ? LessonStatus.scheduled : lesson.status),
+                    ),
                     if (isLive)
                       const EduviaBadge(
                         label: 'Live sync',

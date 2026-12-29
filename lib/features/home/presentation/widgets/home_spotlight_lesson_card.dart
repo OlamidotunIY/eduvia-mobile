@@ -23,7 +23,7 @@ class HomeSpotlightLessonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
-    final isLive = lesson.status.isLive;
+    final isLive = lesson.isCurrentlyLiveNow();
     final when = LessonDateFormatter.formatDateAndTime(lesson.scheduledAt);
     final subtitle = isLive
         ? (isTeacher
@@ -38,7 +38,9 @@ class HomeSpotlightLessonCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              LessonStatusBadge(status: lesson.status),
+              LessonStatusBadge(
+                status: isLive ? lesson.status : (lesson.status.isLive ? LessonStatus.scheduled : lesson.status),
+              ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

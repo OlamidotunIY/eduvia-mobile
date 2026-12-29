@@ -50,7 +50,7 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
   }
 
   String _boardCtaLabel(Lesson lesson) {
-    if (lesson.status.isLive) return 'Join Live Lesson';
+    if (lesson.isCurrentlyLiveNow()) return 'Join Live Lesson';
     if (lesson.status.isEnded) return 'Review Lesson';
     return 'Join Lesson';
   }
@@ -92,7 +92,13 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
                   showBottomBorder: true,
                   actions: [
                     if (loaded != null)
-                      LessonStatusBadge(status: loaded.lesson.status),
+                      LessonStatusBadge(
+                        status: loaded.lesson.isCurrentlyLiveNow()
+                            ? loaded.lesson.status
+                            : (loaded.lesson.status.isLive
+                                  ? LessonStatus.scheduled
+                                  : loaded.lesson.status),
+                      ),
                   ],
                 ),
                 Expanded(

@@ -1,3 +1,8 @@
+/// Purpose: Core Lesson domain entity shared across Home, Classrooms, and Lessons.
+/// Responsibilities: Encapsulates lesson lifecycle state and active-window helpers.
+/// Non-responsibilities: Performs no network or persistence logic.
+/// Collaborators: LessonModel, HomeState, LessonDetailPage, LessonStatusBadge.
+///
 /// Lifecycle states of an Eduvia lesson (mirrors backend `LessonStatus`).
 enum LessonStatus {
   pending,
@@ -9,7 +14,8 @@ enum LessonStatus {
   archived,
   cancelled,
   studentNoShow,
-  teacherNoShow;
+  teacherNoShow,
+  notHeld;
 
   static LessonStatus fromString(String value) {
     return switch (value.toUpperCase()) {
@@ -22,6 +28,7 @@ enum LessonStatus {
       'CANCELLED' => LessonStatus.cancelled,
       'STUDENT_NO_SHOW' => LessonStatus.studentNoShow,
       'TEACHER_NO_SHOW' => LessonStatus.teacherNoShow,
+      'NOT_HELD' => LessonStatus.notHeld,
       _ => LessonStatus.pending,
     };
   }
@@ -37,6 +44,7 @@ enum LessonStatus {
     LessonStatus.cancelled => 'Cancelled',
     LessonStatus.studentNoShow => 'Student No-Show',
     LessonStatus.teacherNoShow => 'Teacher No-Show',
+    LessonStatus.notHeld => 'Not Held',
   };
 
   bool get isLive => this == LessonStatus.live;
@@ -52,7 +60,8 @@ enum LessonStatus {
   bool get isCancelledOrNoShow =>
       this == LessonStatus.cancelled ||
       this == LessonStatus.studentNoShow ||
-      this == LessonStatus.teacherNoShow;
+      this == LessonStatus.teacherNoShow ||
+      this == LessonStatus.notHeld;
 }
 
 /// Core scheduled/live/past lesson entity shared across Home, Classrooms, and
@@ -95,4 +104,18 @@ class Lesson {
   final DateTime? reportedAt;
 
   DateTime get endsAt => scheduledAt.add(Duration(minutes: durationMins));
+
+  /// True only when the backend marks the lesson LIVE AND current time falls
+  /// inside `[scheduledAt - grace, endsAt)`, preventing future lessons from
+  /// falsely appearing "Live now".
+  bool isCurrentlyLiveNow({
+    DateTime? now,
+    Duration earlyGrace = const Duration(minutes: 15),
+  }) {
+    if (!status.isLive) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    final startUtc = scheduledAt.toUtc().subtract(earlyGrace);
+    final endUtc = endsAt.toUtc();
+    return !ref.isBefore(startUtc) && ref.isBefore(endUtc);
+  }
 }

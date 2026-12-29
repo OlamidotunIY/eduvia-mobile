@@ -1,3 +1,7 @@
+/// Purpose: Semantic status pill widget for any LessonStatus.
+/// Responsibilities: Renders status label, icon, and tonal badge variant.
+/// Non-responsibilities: Does not compute whether a session is within its live window.
+/// Collaborators: LessonStatus, EduviaBadge.
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +25,8 @@ class LessonStatusBadge extends StatelessWidget {
       ),
       LessonStatus.cancelled ||
       LessonStatus.studentNoShow ||
-      LessonStatus.teacherNoShow => (
+      LessonStatus.teacherNoShow ||
+      LessonStatus.notHeld => (
         EduviaBadgeVariant.destructive,
         Icons.cancel_outlined,
       ),

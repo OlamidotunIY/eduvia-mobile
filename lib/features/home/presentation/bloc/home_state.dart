@@ -33,10 +33,11 @@ final class HomeLoaded extends HomeState {
   final int unreadNotificationsCount;
 
   List<Lesson> get liveLessons =>
-      lessons.where((l) => l.status.isLive).toList();
+      lessons.where((l) => l.isCurrentlyLiveNow()).toList();
 
-  List<Lesson> get upcomingLessons =>
-      lessons.where((l) => l.status.isScheduled).toList();
+  List<Lesson> get upcomingLessons => lessons
+      .where((l) => l.status.isScheduled || (l.status.isLive && !l.isCurrentlyLiveNow()))
+      .toList();
 
   List<Lesson> get recentLessons => lessons
       .where((l) => l.status.isEnded)
