@@ -4,6 +4,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
+import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
@@ -112,6 +113,26 @@ class _CheckoutPaymentPageState extends State<CheckoutPaymentPage> {
     }
   }
 
+  Future<void> _ensureStripePublishableKey() async {
+    if (AppConfig.effectiveStripePublishableKey.isNotEmpty) {
+      if (Stripe.publishableKey.isEmpty) {
+        Stripe.publishableKey = AppConfig.effectiveStripePublishableKey;
+        await Stripe.instance.applySettings();
+      }
+      return;
+    }
+    try {
+      final key = await sl<BillingRemoteDataSource>().fetchStripePublishableKey();
+      if (key.isNotEmpty) {
+        AppConfig.setRuntimeStripePublishableKey(key);
+        Stripe.publishableKey = key;
+        await Stripe.instance.applySettings();
+      }
+    } on Object {
+      // Fall back cleanly; StripeException below will surface if still unconfigured.
+    }
+  }
+
   Future<void> _handleConfirmPayment() async {
     final methodId = _selectedMethodId ?? _cubit.state.defaultMethod?.id;
     if (methodId == null || methodId.isEmpty || _submitting) return;
@@ -123,6 +144,9 @@ class _CheckoutPaymentPageState extends State<CheckoutPaymentPage> {
 
     try {
       final result = await widget.args.onPayWithMethod(methodId);
+      if (result.requiresActionSecrets.any((s) => s.trim().isNotEmpty)) {
+        await _ensureStripePublishableKey();
+      }
       for (final secret in result.requiresActionSecrets) {
         if (secret.trim().isNotEmpty) {
           await Stripe.instance.handleNextAction(secret);

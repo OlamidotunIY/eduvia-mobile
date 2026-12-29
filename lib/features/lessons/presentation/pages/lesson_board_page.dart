@@ -198,7 +198,10 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
               );
               _ensureRealtimeConnected(board, bloc);
               final canvasCtrl = _canvasController!;
+              final isStudentTeachView =
+                  !isTeacher && board.mode == BoardMode.teach;
               final isReadOnly =
+                  isStudentTeachView ||
                   (!isTeacher && board.isLocked) ||
                   (!isTeacher && board.mode == BoardMode.locked);
               final visibleSections =
@@ -381,7 +384,9 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                     ),
                                   ),
                                   child: Text(
-                                    'Locked · View only',
+                                    isStudentTeachView
+                                        ? 'Teach mode · View only'
+                                        : 'Locked · View only',
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelSmall
@@ -392,7 +397,8 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                             ),
                           ),
 
-                        // Bottom Dock: Left = Mode Tabs, Center = Tools, Right = Action Bar
+                        // Bottom Dock: Hidden completely for students in Teach mode (zero controls)
+                        if (!isStudentTeachView)
                         Positioned.fill(
                           child: BoardBottomOverlay(
                             controller: canvasCtrl,

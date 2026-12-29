@@ -121,7 +121,7 @@ class BoardRealtimeDataSource {
       _connectionController.add(false);
     });
 
-    socket.on('board:stroke', (data) {
+    void handleRemoteStroke(dynamic data) {
       if (data is Map) {
         final rawStroke = data['stroke'] ?? data;
         if (rawStroke is Map) {
@@ -130,9 +130,9 @@ class BoardRealtimeDataSource {
           );
         }
       }
-    });
+    }
 
-    socket.on('board:canvas_replace', (data) {
+    void handleCanvasReplace(dynamic data) {
       if (data is Map && data['strokes'] is List) {
         final list = (data['strokes'] as List)
             .whereType<Map>()
@@ -140,23 +140,32 @@ class BoardRealtimeDataSource {
             .toList(growable: false);
         _remoteCanvasReplaceController.add(list);
       }
-    });
+    }
 
-    socket.on('board:clear', (_) {
-      _remoteClearController.add(null);
-    });
-
-    socket.on('board:mode_switched', (data) {
+    void handleModeChanged(dynamic data) {
       if (data is Map && data['mode'] is String) {
         final modeStr = (data['mode'] as String).toUpperCase();
         final parsed = switch (modeStr) {
           'CLASSWORK' => BoardMode.classwork,
+          'ASSIGNMENT' => BoardMode.assignment,
           'REVIEW' => BoardMode.review,
+          'LOCKED' => BoardMode.locked,
           _ => BoardMode.teach,
         };
         _remoteModeController.add(parsed);
       }
-    });
+    }
+
+    // Listen to canonical backend Socket.IO event names (plus legacy aliases)
+    socket
+      ..on('board:stroke_drawn', handleRemoteStroke)
+      ..on('board:stroke', handleRemoteStroke)
+      ..on('board:canvas_replaced', handleCanvasReplace)
+      ..on('board:canvas_replace', handleCanvasReplace)
+      ..on('board:canvas_cleared', (_) => _remoteClearController.add(null))
+      ..on('board:clear', (_) => _remoteClearController.add(null))
+      ..on('board:mode_changed', handleModeChanged)
+      ..on('board:mode_switched', handleModeChanged);
 
     _socket = socket;
     socket.connect();
