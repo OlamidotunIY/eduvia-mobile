@@ -50,9 +50,9 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
   }
 
   String _boardCtaLabel(Lesson lesson) {
-    if (lesson.status.isLive) return 'Open Live Board';
-    if (lesson.status.isEnded) return 'Review Board & Work';
-    return 'Open Learning Board';
+    if (lesson.status.isLive) return 'Join Live Lesson';
+    if (lesson.status.isEnded) return 'Review Lesson';
+    return 'Join Lesson';
   }
 
   @override

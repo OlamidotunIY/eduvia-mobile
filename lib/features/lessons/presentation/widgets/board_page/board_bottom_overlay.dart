@@ -2,7 +2,7 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_cubit.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_instrument_dock.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_vertical_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -73,81 +73,50 @@ class BoardBottomOverlay extends StatelessWidget {
       onLeaveSession: onLeaveSession,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final effectiveWidth = constraints.hasBoundedWidth
-            ? constraints.maxWidth
-            : maxWidth;
-
-        if (effectiveWidth >= 820) {
-          return Stack(
-            children: [
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 14,
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      modeSwitcher,
-                      if (!isReadOnly) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: BoardInstrumentDock(
-                              controller: controller,
-                              isReadOnly: isReadOnly,
-                              isCompact: false,
-                            ),
-                          ),
-                        ),
-                      ] else
-                        const Spacer(),
-                      const SizedBox(width: 10),
-                      actionBar,
-                    ],
-                  ),
+    // Exact 2-Panel Web Layout:
+    // 1. Vertical Left-Edge Drawing Toolbar (BoardVerticalToolbar)
+    // 2. Horizontal Bottom Bar (Mode Switcher left + Action Dock right)
+    return Stack(
+      children: [
+        if (!isReadOnly)
+          Positioned(
+            left: 12,
+            top: 0,
+            bottom: 0,
+            child: SafeArea(
+              right: false,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BoardVerticalToolbar(
+                  controller: controller,
+                  isReadOnly: isReadOnly,
                 ),
               ),
-            ],
-          );
-        }
-
-        // Compact phone / narrow landscape layout
-        return Stack(
-          children: [
-            Positioned(
-              left: 10,
-              bottom: isReadOnly ? 12 : 70,
-              child: SafeArea(top: false, child: modeSwitcher),
             ),
-            Positioned(
-              right: 10,
-              bottom: isReadOnly ? 12 : 70,
-              child: SafeArea(top: false, child: actionBar),
-            ),
-            if (!isReadOnly)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 10,
-                child: SafeArea(
-                  top: false,
-                  child: Center(
-                    child: BoardInstrumentDock(
-                      controller: controller,
-                      isReadOnly: isReadOnly,
-                      isCompact: true,
-                    ),
+          ),
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 12,
+          child: SafeArea(
+            top: false,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                modeSwitcher,
+                const Spacer(),
+                Flexible(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
+                    child: actionBar,
                   ),
                 ),
-              ),
-          ],
-        );
-      },
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -547,7 +516,7 @@ class _BoardBottomActionDock extends StatelessWidget {
           ],
           const SizedBox(width: 4),
           _ActionIconBtn(
-            icon: Icons.tune_rounded,
+            icon: Icons.settings_outlined,
             tooltip: 'Board settings & zoom',
             active: false,
             onTap: () => _openSettingsSheet(context),
@@ -566,8 +535,8 @@ class _BoardBottomActionDock extends StatelessWidget {
                 children: [
                   _LiveMediaButton(
                     icon: lkState.isMicEnabled
-                        ? Icons.mic_rounded
-                        : Icons.mic_off_rounded,
+                        ? Icons.mic_none_rounded
+                        : Icons.mic_off_outlined,
                     active: lkState.isMicEnabled,
                     tooltip: lkState.isMicEnabled
                         ? 'Mute microphone'
@@ -577,8 +546,8 @@ class _BoardBottomActionDock extends StatelessWidget {
                   const SizedBox(width: 4),
                   _LiveMediaButton(
                     icon: lkState.isCameraEnabled
-                        ? Icons.videocam_rounded
-                        : Icons.videocam_off_rounded,
+                        ? Icons.videocam_outlined
+                        : Icons.videocam_off_outlined,
                     active: lkState.isCameraEnabled,
                     tooltip: lkState.isCameraEnabled
                         ? 'Turn off camera'

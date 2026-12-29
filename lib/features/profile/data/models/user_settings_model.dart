@@ -104,7 +104,8 @@ class UserSettingsModel extends UserSettings {
             (learningBoardJson['hardwareAcceleration'] ?? true) == true,
       ),
       audioVideo: AudioVideoSettings(
-        autoJoinAudio: (audioVideoJson['autoJoinAudio'] ?? true) == true,
+        autoJoinAudio: audioVideoJson['autoJoinAudio'] == true,
+        autoJoinVideo: audioVideoJson['autoJoinVideo'] == true,
         noiseSuppression: (audioVideoJson['noiseSuppression'] ?? true) == true,
         echoCancellation: (audioVideoJson['echoCancellation'] ?? true) == true,
         autoGain: (audioVideoJson['autoGain'] ?? true) == true,

@@ -93,7 +93,7 @@ class LessonHeroOverviewCard extends StatelessWidget {
           const SizedBox(height: 16),
           EduviaButton(
             label: ctaLabel,
-            icon: Icons.draw_outlined,
+            icon: Icons.videocam_outlined,
             onPressed: onOpenBoard,
           ),
         ],
@@ -280,6 +280,41 @@ class LessonContentSummaryCard extends StatelessWidget {
               plan.homeworkDescription!,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: pallet.foreground,
+              ),
+            ),
+          ],
+          if (isTeacher &&
+              plan.teachingNotes != null &&
+              plan.teachingNotes!.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: pallet.warningSoft.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: pallet.warning.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Private teacher notes',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: pallet.warningForeground,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    plan.teachingNotes!.trim(),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: pallet.foreground,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

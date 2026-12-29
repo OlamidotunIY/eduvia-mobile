@@ -148,25 +148,29 @@ class LearningBoardSettings {
 
 class AudioVideoSettings {
   const AudioVideoSettings({
-    this.autoJoinAudio = true,
+    this.autoJoinAudio = false,
+    this.autoJoinVideo = false,
     this.noiseSuppression = true,
     this.echoCancellation = true,
     this.autoGain = true,
   });
 
   final bool autoJoinAudio;
+  final bool autoJoinVideo;
   final bool noiseSuppression;
   final bool echoCancellation;
   final bool autoGain;
 
   AudioVideoSettings copyWith({
     bool? autoJoinAudio,
+    bool? autoJoinVideo,
     bool? noiseSuppression,
     bool? echoCancellation,
     bool? autoGain,
   }) {
     return AudioVideoSettings(
       autoJoinAudio: autoJoinAudio ?? this.autoJoinAudio,
+      autoJoinVideo: autoJoinVideo ?? this.autoJoinVideo,
       noiseSuppression: noiseSuppression ?? this.noiseSuppression,
       echoCancellation: echoCancellation ?? this.echoCancellation,
       autoGain: autoGain ?? this.autoGain,
@@ -175,6 +179,7 @@ class AudioVideoSettings {
 
   Map<String, dynamic> toJson() => {
         'autoJoinAudio': autoJoinAudio,
+        'autoJoinVideo': autoJoinVideo,
         'noiseSuppression': noiseSuppression,
         'echoCancellation': echoCancellation,
         'autoGain': autoGain,

@@ -184,14 +184,10 @@ class ClassroomOverviewTab extends StatelessWidget {
                 onTap: () => context.push(LessonsPaths.detail(spotlight.id)),
                 trailingAction: EduviaButton(
                   label: spotlight.status.isLive
-                      ? (user.isTeacher
-                            ? 'Open Lesson Board'
-                            : user.isStudent
-                            ? 'Join Live Lesson'
-                            : 'View Live Status')
-                      : 'Open Lesson Details',
+                      ? 'Join Live Lesson'
+                      : 'View lesson',
                   icon: spotlight.status.isLive
-                      ? Icons.draw_outlined
+                      ? Icons.videocam_outlined
                       : Icons.open_in_new_rounded,
                   size: EduviaButtonSize.sm,
                   onPressed: () {
@@ -216,6 +212,37 @@ class ClassroomOverviewTab extends StatelessWidget {
             onAction: canSchedule ? onSchedule : null,
           );
 
+    // Web-aligned KPI Summary Strip (Learners, Schedule, Duration, Status)
+    final kpiStrip = Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        _ClassroomKpiTile(
+          icon: Icons.people_outline_rounded,
+          label: 'Learners',
+          value: maxSeats != null
+              ? '$activeLearners / $maxSeats'
+              : '$activeLearners',
+        ),
+        _ClassroomKpiTile(
+          icon: Icons.event_repeat_rounded,
+          label: 'Weekly schedule',
+          value: '$days · $time',
+        ),
+        _ClassroomKpiTile(
+          icon: Icons.schedule_rounded,
+          label: 'Duration',
+          value: '${classroom.lessonDurationMins} min',
+        ),
+        _ClassroomKpiTile(
+          icon: Icons.verified_outlined,
+          label: 'Status',
+          value: classroom.status.name[0].toUpperCase() +
+              classroom.status.name.substring(1),
+        ),
+      ],
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 780;
@@ -236,6 +263,8 @@ class ClassroomOverviewTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                     ],
+                    kpiStrip,
+                    const SizedBox(height: 18),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -280,6 +309,8 @@ class ClassroomOverviewTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
+                  kpiStrip,
+                  const SizedBox(height: 16),
                   scheduleSummaryCard,
                   Divider(
                     height: 32,
@@ -299,6 +330,60 @@ class ClassroomOverviewTab extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ClassroomKpiTile extends StatelessWidget {
+  const _ClassroomKpiTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 148),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: pallet.card,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: pallet.border.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17, color: pallet.primary),
+          const SizedBox(width: 9),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: textTheme.labelSmall?.copyWith(
+                  color: pallet.mutedForeground,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                value,
+                style: textTheme.bodySmall?.copyWith(
+                  color: pallet.foreground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

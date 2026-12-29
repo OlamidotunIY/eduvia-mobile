@@ -172,6 +172,9 @@ class AppRouter {
                   name: 'classrooms',
                   builder: (context, _) {
                     final user = _watchUser(context);
+                    if (user?.isParent ?? false) {
+                      return const ParentChildrenPage(showBackButton: false);
+                    }
                     final mode = _watchMode(context, user);
                     if (mode == AppWorkspaceMode.marketplace &&
                         (user?.isTeacher ?? true)) {

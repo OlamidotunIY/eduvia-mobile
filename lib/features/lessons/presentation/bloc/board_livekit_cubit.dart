@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
+import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
+import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
@@ -88,9 +91,19 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
     );
 
     try {
-      // Request mic & camera permissions gracefully (still allow listen-only if denied).
-      final micStatus = await Permission.microphone.request();
-      final camStatus = await Permission.camera.request();
+      // Read DB-persisted A/V preferences (default: mic OFF and camera OFF on join).
+      final av = sl.isRegistered<UserSettingsCubit>()
+          ? sl<UserSettingsCubit>().state.settings.audioVideo
+          : const AudioVideoSettings();
+
+      PermissionStatus? micStatus;
+      PermissionStatus? camStatus;
+      if (av.autoJoinAudio) {
+        micStatus = await Permission.microphone.request();
+      }
+      if (av.autoJoinVideo) {
+        camStatus = await Permission.camera.request();
+      }
 
       final response = await apiClient.dio.post<dynamic>(
         '/boards/$boardId/livekit/token',
@@ -115,11 +128,16 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
       }
 
       final room = Room(
-        roomOptions: const RoomOptions(
+        roomOptions: RoomOptions(
           adaptiveStream: true,
           dynacast: true,
-          defaultAudioPublishOptions: AudioPublishOptions(dtx: true),
-          defaultVideoPublishOptions: VideoPublishOptions(
+          defaultAudioCaptureOptions: AudioCaptureOptions(
+            echoCancellation: av.echoCancellation,
+            noiseSuppression: av.noiseSuppression,
+            autoGainControl: av.autoGain,
+          ),
+          defaultAudioPublishOptions: const AudioPublishOptions(dtx: true),
+          defaultVideoPublishOptions: const VideoPublishOptions(
             simulcast: true,
           ),
         ),
@@ -134,13 +152,13 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
 
       bool micEnabled = false;
       bool camEnabled = false;
-      if (micStatus.isGranted) {
+      if (av.autoJoinAudio && (micStatus?.isGranted ?? false)) {
         try {
           await room.localParticipant?.setMicrophoneEnabled(true);
           micEnabled = true;
         } catch (_) {}
       }
-      if (camStatus.isGranted) {
+      if (av.autoJoinVideo && (camStatus?.isGranted ?? false)) {
         try {
           await room.localParticipant?.setCameraEnabled(true);
           camEnabled = true;

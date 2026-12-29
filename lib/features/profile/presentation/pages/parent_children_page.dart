@@ -14,9 +14,14 @@ import 'package:flutter/material.dart';
 
 /// Parent hub for linked learner profiles and inline child account registration.
 class ParentChildrenPage extends StatefulWidget {
-  const ParentChildrenPage({super.key, this.embedded = false});
+  const ParentChildrenPage({
+    super.key,
+    this.embedded = false,
+    this.showBackButton = true,
+  });
 
   final bool embedded;
+  final bool showBackButton;
 
   @override
   State<ParentChildrenPage> createState() => _ParentChildrenPageState();
@@ -72,6 +77,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
       title: 'My children',
       subtitle: 'Linked learner accounts & academic overview',
       embedded: widget.embedded,
+      showBackButton: widget.showBackButton,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

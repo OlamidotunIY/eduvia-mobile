@@ -8,6 +8,8 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
+import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/board_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
@@ -115,9 +117,28 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
       _canvasController!.syncFromServer(board.canvasState);
       return;
     }
+    final boardPrefs = sl.isRegistered<UserSettingsCubit>()
+        ? sl<UserSettingsCubit>().state.settings.learningBoard
+        : const LearningBoardSettings();
+    final serverState = board.canvasState;
+    BoardCanvasState resolvedInitial;
+    if (serverState != null && serverState.strokes.isNotEmpty) {
+      resolvedInitial = serverState;
+    } else {
+      final prefSurface = boardPrefs.defaultSurface.toLowerCase();
+      final isBlackboard = prefSurface == 'blackboard';
+      final isNotebook = prefSurface == 'notebook';
+      resolvedInitial = (serverState ?? const BoardCanvasState()).copyWith(
+        surfaceStyle: isNotebook
+            ? BoardSurfaceStyle.notebook
+            : BoardSurfaceStyle.blank,
+        boardBgColor: serverState?.boardBgColor ??
+            (isBlackboard ? '#11181C' : (prefSurface == 'whiteboard' ? '#FFFFFF' : null)),
+      );
+    }
     _canvasController = BoardCanvasController(
-      initialState: board.canvasState ?? const BoardCanvasState(),
-      initialIsDarkTheme: isDark,
+      initialState: resolvedInitial,
+      initialIsDarkTheme: isDark || boardPrefs.defaultSurface.toLowerCase() == 'blackboard',
       onStrokeCommitted: (s) => _realtime?.emitStroke(board.id, s),
       onStrokesReplaced: (s) => _realtime?.emitCanvasReplace(board.id, s),
       onCanvasCleared: () => _realtime?.emitClear(board.id),

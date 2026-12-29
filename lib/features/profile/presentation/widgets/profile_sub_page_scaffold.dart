@@ -16,6 +16,7 @@ class ProfileSubPageScaffold extends StatelessWidget {
     required this.subtitle,
     required this.child,
     this.embedded = false,
+    this.showBackButton = true,
     this.actions = const [],
   });
 
@@ -23,6 +24,7 @@ class ProfileSubPageScaffold extends StatelessWidget {
   final String subtitle;
   final Widget child;
   final bool embedded;
+  final bool showBackButton;
   final List<Widget> actions;
 
   @override
@@ -47,7 +49,7 @@ class ProfileSubPageScaffold extends StatelessWidget {
           EduviaHeader(
             title: title,
             subtitle: subtitle,
-            showBackButton: true,
+            showBackButton: showBackButton,
             actions: actions,
           ),
           Expanded(child: content),
