@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_livekit_c
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Floating Top-Right Participants Pill + Borderless Translucent Dropdown
 /// mirroring `eduvia-web`'s `BoardParticipantsFloatingDock`.
@@ -24,6 +25,7 @@ class BoardVideoSidebar extends StatefulWidget {
 
 class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
   bool _isPanelOpen = false;
+  bool _showSelfView = false;
 
   @override
   void initState() {
@@ -63,9 +65,14 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
 
     return BlocBuilder<BoardLiveKitCubit, BoardLiveKitState>(
       builder: (context, state) {
-        final participants = state.participants;
-        final visible = participants.take(3).toList();
-        final extra = (participants.length - visible.length).clamp(0, 99);
+        final allParticipants = state.participants;
+        final participants = _showSelfView
+            ? allParticipants
+            : allParticipants
+                .where((p) => p is! LocalParticipant)
+                .toList(growable: false);
+        final visible = allParticipants.take(3).toList();
+        final extra = (allParticipants.length - visible.length).clamp(0, 99);
         final statusDotColor = switch (state.status) {
           BoardLiveKitStatus.connected => const Color(0xFF10B981),
           BoardLiveKitStatus.connecting => const Color(0xFFF59E0B),
@@ -161,7 +168,7 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
                             ),
                           const SizedBox(width: 6),
                           Text(
-                            '${participants.length}',
+                            '${allParticipants.length}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -215,7 +222,7 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
                                   child: Text(
                                     switch (state.status) {
                                       BoardLiveKitStatus.connected =>
-                                        'In class (${participants.length})',
+                                        'In class (${allParticipants.length})',
                                       BoardLiveKitStatus.connecting =>
                                         'Joining audio…',
                                       _ => 'Audio offline',
@@ -227,6 +234,33 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
                                     ),
                                   ),
                                 ),
+                                Tooltip(
+                                  message: _showSelfView
+                                      ? 'Hide self view'
+                                      : 'Show self view',
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Self',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: fg.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                      Transform.scale(
+                                        scale: 0.68,
+                                        child: Switch(
+                                          value: _showSelfView,
+                                          onChanged: (v) =>
+                                              setState(() => _showSelfView = v),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                                 InkWell(
                                   onTap: () =>
                                       setState(() => _isPanelOpen = false),
@@ -234,7 +268,7 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
                                     child: Icon(
-                                      Icons.close_rounded,
+                                      LucideIcons.x,
                                       size: 15,
                                       color: fg.withValues(alpha: 0.7),
                                     ),
@@ -251,7 +285,10 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
                                   Text(
                                     state.status == BoardLiveKitStatus.error
                                         ? 'LiveKit server unavailable'
-                                        : 'Connecting to classroom audio…',
+                                        : state.status ==
+                                                BoardLiveKitStatus.connected
+                                            ? 'Waiting for other participants…'
+                                            : 'Connecting to classroom audio…',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 12,

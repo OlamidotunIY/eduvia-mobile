@@ -109,6 +109,19 @@ class _MessagesPageState extends State<MessagesPage> {
                       isSending: state.isSending,
                       showBackButton: false,
                       onSend: (text) => _sendMessage(bloc, state, user, text),
+                      onToggleReaction: (messageId, emoji) {
+                        if (user == null || state.selectedConversationId == null) {
+                          return;
+                        }
+                        bloc.add(
+                          MessagesReactionToggled(
+                            conversationId: state.selectedConversationId!,
+                            messageId: messageId,
+                            userId: user.id,
+                            emoji: emoji,
+                          ),
+                        );
+                      },
                     ),
             );
           },

@@ -144,6 +144,7 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
         return;
 
       case BoardDockToolId.select:
+      case BoardDockToolId.lasso:
         final hit = _hitTestStroke(ref);
         ctrl.selectStroke(hit?.id);
         _lastSelectDragRef = hit != null ? ref : null;
@@ -361,20 +362,32 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
   void _scrollBy(Offset delta) {
     if (widget.scrollController.hasClients) {
       final pos = widget.scrollController.position;
-      final nextY = (pos.pixels + delta.dy).clamp(
+      final targetY = pos.pixels + delta.dy;
+      if (targetY > pos.maxScrollExtent - 160 &&
+          !widget.controller.surfaceStyle.isNotebook) {
+        widget.controller.addSpaceOrPage();
+      }
+      final nextY = targetY.clamp(
         pos.minScrollExtent,
         pos.maxScrollExtent,
       );
       widget.scrollController.jumpTo(nextY);
     }
-    final hCtrl = _horizontalScroll.controller;
-    if (hCtrl.hasClients) {
-      final pos = hCtrl.position;
-      final nextX = (pos.pixels + delta.dx).clamp(
-        pos.minScrollExtent,
-        pos.maxScrollExtent,
-      );
-      hCtrl.jumpTo(nextX);
+    if (!widget.controller.lockBoardWidth) {
+      final hCtrl = _horizontalScroll.controller;
+      if (hCtrl.hasClients) {
+        final pos = hCtrl.position;
+        final targetX = pos.pixels + delta.dx;
+        if (targetX > pos.maxScrollExtent - 160 &&
+            !widget.controller.surfaceStyle.isNotebook) {
+          widget.controller.addSpaceOrPage();
+        }
+        final nextX = targetX.clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        );
+        hCtrl.jumpTo(nextX);
+      }
     }
   }
 
@@ -592,6 +605,16 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
                       ),
                     if (ctrl.selectedStrokeId != null)
                       _SelectedStrokePill(
+                        canWriteSolution:
+                            ctrl.selectedRecognizedQuestion != null,
+                        onWriteSolution:
+                            ctrl.selectedRecognizedQuestion != null
+                                ? () {
+                                    final q = ctrl.selectedRecognizedQuestion!;
+                                    ctrl.writeSolutionToBoard(q);
+                                    ctrl.selectStroke(null);
+                                  }
+                                : null,
                         onDelete: ctrl.deleteSelectedStroke,
                       ),
                   ],
@@ -703,9 +726,15 @@ class _PendingTextOverlay extends StatelessWidget {
 }
 
 class _SelectedStrokePill extends StatelessWidget {
-  const _SelectedStrokePill({required this.onDelete});
+  const _SelectedStrokePill({
+    required this.onDelete,
+    this.canWriteSolution = false,
+    this.onWriteSolution,
+  });
 
   final VoidCallback onDelete;
+  final bool canWriteSolution;
+  final VoidCallback? onWriteSolution;
 
   @override
   Widget build(BuildContext context) {
@@ -717,16 +746,37 @@ class _SelectedStrokePill extends StatelessWidget {
       right: 0,
       child: Center(
         child: Material(
-          color: pallet.card.withValues(alpha: 0.95),
-          elevation: 3,
+          color: pallet.card.withValues(alpha: 0.96),
+          elevation: 4,
           borderRadius: BorderRadius.circular(999),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Selected stroke', style: theme.textTheme.labelSmall),
-                const SizedBox(width: 8),
+                Text(
+                  canWriteSolution ? 'Recognized question' : 'Selected',
+                  style: theme.textTheme.labelSmall,
+                ),
+                if (canWriteSolution && onWriteSolution != null) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                    ),
+                    onPressed: onWriteSolution,
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 15),
+                    label: const Text(
+                      'Write Solution',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 6),
                 TextButton.icon(
                   onPressed: onDelete,
                   icon: Icon(

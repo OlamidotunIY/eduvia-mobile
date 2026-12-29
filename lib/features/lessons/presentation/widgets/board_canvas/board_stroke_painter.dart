@@ -37,6 +37,8 @@ class BoardCanvasPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (controller.surfaceStyle.isNotebook) {
       _paintNotebookRulings(canvas, size);
+    } else if (controller.surfaceStyle == BoardSurfaceStyle.grid) {
+      _paintGridLines(canvas, size);
     }
 
     for (final stroke in controller.strokes) {
@@ -52,6 +54,23 @@ class BoardCanvasPainter extends CustomPainter {
 
     _paintLaser(canvas);
     _paintDusterCursor(canvas);
+  }
+
+  void _paintGridLines(Canvas canvas, Size size) {
+    final step = 36.0 * scale;
+    if (step < 8) return;
+    final gridPaint = Paint()
+      ..color = isDarkSurface
+          ? Colors.white.withValues(alpha: 0.08)
+          : const Color(0xFF94A3B8).withValues(alpha: 0.25)
+      ..strokeWidth = 1.0;
+
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
   }
 
   void _paintNotebookRulings(Canvas canvas, Size size) {

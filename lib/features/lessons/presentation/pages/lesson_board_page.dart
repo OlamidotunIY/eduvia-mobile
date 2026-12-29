@@ -22,11 +22,14 @@ import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/b
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_modals.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_side_panel_host.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_video_sidebar.dart';
+import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.dart';
+import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_chat_room_pane.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 enum _BoardSurfaceView { board, split, code }
 
@@ -57,6 +60,9 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
 
   _BoardSurfaceView _surfaceView = _BoardSurfaceView.board;
   bool _isPlanOpen = false;
+  bool _isChatOpen = false;
+  int _classworkPageIndex = 0;
+  MessagesBloc? _chatBloc;
   final bool _cardsCollapsed = false;
   ({BoardQuestion question, int index})? _responsesPanelTarget;
 
@@ -68,6 +74,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
     _rtSubs.clear();
     _realtime?.dispose();
     _liveKitCubit?.close();
+    _chatBloc?.close();
     _scrollController.dispose();
     _canvasController?.dispose();
     _bloc?.close();
@@ -421,106 +428,374 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                             ),
                           ),
 
+                        // Classwork / Assignment Mode Paginated Bar (Student & Teacher view)
+                        if (board.mode == BoardMode.classwork ||
+                            board.mode == BoardMode.assignment)
+                          Positioned(
+                            top: 56,
+                            left: 60,
+                            right: 60,
+                            child: SafeArea(
+                              bottom: false,
+                              child: _BoardClassworkModeStrip(
+                                mode: board.mode,
+                                questions: board.questions
+                                    .where(
+                                      (q) =>
+                                          q.mode.toLowerCase() ==
+                                          board.mode.apiValue,
+                                    )
+                                    .toList(growable: false),
+                                pageIndex: _classworkPageIndex,
+                                isTeacher: isTeacher,
+                                questionDetailsById: loaded.questionDetailsById,
+                                onPageChanged: (idx) =>
+                                    setState(() => _classworkPageIndex = idx),
+                                onOpenQuestionBank: () =>
+                                    BoardModals.openAttachQuestionSheet(
+                                  context,
+                                  loaded,
+                                  onWriteQuestion:
+                                      canvasCtrl.writeQuestionToBoard,
+                                  onWriteSolution:
+                                      canvasCtrl.writeSolutionToBoard,
+                                ),
+                                onOpenAnswer: (q, idx) =>
+                                    BoardModals.openStudentAnswerSheet(
+                                  context,
+                                  loaded,
+                                  q,
+                                  idx,
+                                  isReadOnly,
+                                ),
+                              ),
+                            ),
+                          ),
+
                         // Bottom Dock: Hidden completely for students in Teach mode (zero controls)
                         if (!isStudentTeachView)
-                        Positioned.fill(
-                          child: BoardBottomOverlay(
-                            controller: canvasCtrl,
-                            scrollController: _scrollController,
-                            board: board,
-                            isReadOnly: isReadOnly,
-                            maxWidth: maxW,
-                            isTeacher: isTeacher,
-                            isPlanOpen: _isPlanOpen,
-                            isCodeOrSplit:
-                                _surfaceView != _BoardSurfaceView.board,
-                            onSwitchMode: (m) => bloc.add(
-                              BoardModeSwitched(
-                                organizationId: board.orgId,
-                                lessonId: board.lessonId,
-                                boardId: board.id,
-                                mode: m,
+                          Positioned.fill(
+                            child: BoardBottomOverlay(
+                              controller: canvasCtrl,
+                              scrollController: _scrollController,
+                              board: board,
+                              isReadOnly: isReadOnly,
+                              maxWidth: maxW,
+                              isTeacher: isTeacher,
+                              isPlanOpen: _isPlanOpen,
+                              isChatOpen: _isChatOpen,
+                              surfaceViewKey: switch (_surfaceView) {
+                                _BoardSurfaceView.board => 'board',
+                                _BoardSurfaceView.code => 'code',
+                                _BoardSurfaceView.split => 'split',
+                              },
+                              onSwitchMode: (m) {
+                                setState(() => _classworkPageIndex = 0);
+                                bloc.add(
+                                  BoardModeSwitched(
+                                    organizationId: board.orgId,
+                                    lessonId: board.lessonId,
+                                    boardId: board.id,
+                                    mode: m,
+                                  ),
+                                );
+                              },
+                              onTogglePlan: () => setState(() {
+                                _responsesPanelTarget = null;
+                                _isChatOpen = false;
+                                _isPlanOpen = !_isPlanOpen;
+                              }),
+                              onToggleChat: () => setState(() {
+                                _responsesPanelTarget = null;
+                                _isPlanOpen = false;
+                                _isChatOpen = !_isChatOpen;
+                                if (_isChatOpen && _chatBloc == null) {
+                                  _chatBloc = sl<MessagesBloc>()
+                                    ..add(
+                                      MessagesLoadRequested(
+                                        orgId: board.orgId,
+                                      ),
+                                    );
+                                }
+                              }),
+                              onAttachQuestion: () =>
+                                  BoardModals.openAttachQuestionSheet(
+                                context,
+                                loaded,
+                                onWriteQuestion:
+                                    canvasCtrl.writeQuestionToBoard,
+                                onWriteSolution:
+                                    canvasCtrl.writeSolutionToBoard,
                               ),
-                            ),
-                            onTogglePlan: () => setState(() {
-                              _responsesPanelTarget = null;
-                              _isPlanOpen = !_isPlanOpen;
-                            }),
-                            onToggleLock: () => bloc.add(
-                              BoardLockToggled(
-                                organizationId: board.orgId,
-                                lessonId: board.lessonId,
-                                boardId: board.id,
-                                lock: !board.isLocked,
+                              onInsertImage: () => showSnackBar(
+                                context,
+                                'Image upload coming soon on mobile board.',
                               ),
-                            ),
-                            onAttachQuestion: () =>
-                                BoardModals.openAttachQuestionSheet(
-                                  context,
-                                  loaded,
-                                ),
-                            onAddStickyNote: () =>
-                                BoardModals.openStickyNoteDialog(
-                                  context,
-                                  loaded,
-                                ),
-                            onImportFromLesson: () =>
-                                BoardModals.openImportSheet(
-                                  context,
-                                  loaded,
-                                  widget.lesson,
-                                ),
-                            onCycleSurfaceView: () => setState(() {
-                              _surfaceView = switch (_surfaceView) {
-                                _BoardSurfaceView.board => isExpanded
+                              onInsertPdf: () => showSnackBar(
+                                context,
+                                'PDF attachment coming soon on mobile board.',
+                              ),
+                              onInsertCodeBlock: () => setState(
+                                () => _surfaceView = isExpanded
                                     ? _BoardSurfaceView.split
                                     : _BoardSurfaceView.code,
-                                _BoardSurfaceView.split =>
-                                    _BoardSurfaceView.code,
-                                _BoardSurfaceView.code =>
-                                    _BoardSurfaceView.board,
-                              };
-                            }),
-                            onLeaveSession: () => _handleBack(context),
+                              ),
+                              onInsertGraph: () => showSnackBar(
+                                context,
+                                'Interactive graph insertion coming soon on mobile board.',
+                              ),
+                              onSelectSurfaceView: (viewKey) => setState(() {
+                                _surfaceView = switch (viewKey) {
+                                  'code' => _BoardSurfaceView.code,
+                                  'split' => _BoardSurfaceView.split,
+                                  _ => _BoardSurfaceView.board,
+                                };
+                              }),
+                              onLeaveSession: () => _handleBack(context),
+                            ),
                           ),
-                        ),
-                        if (!isExpanded && hasSidePanel)
+
+                        // Overlay Drawer with blurred backdrop (never pushes board)
+                        if (hasSidePanel || _isChatOpen)
                           Positioned.fill(
                             child: BoardCompactSideDrawerOverlay(
                               maxWidth: maxW,
                               onDismiss: () => setState(() {
                                 _isPlanOpen = false;
+                                _isChatOpen = false;
                                 _responsesPanelTarget = null;
                               }),
-                              child: sidePanel,
+                              child: _isChatOpen
+                                  ? _BoardChatDrawerHost(
+                                      chatBloc: _chatBloc!,
+                                      currentUserId: user?.id ?? '',
+                                      onClose: () =>
+                                          setState(() => _isChatOpen = false),
+                                    )
+                                  : sidePanel,
                             ),
                           ),
                       ],
                     ),
                   );
 
-                  if (!isExpanded) return workspace;
-
-                  return Row(
-                    children: [
-                      Expanded(child: workspace),
-                      if (hasSidePanel)
-                        Container(
-                          width: 360,
-                          decoration: BoxDecoration(
-                            border: Border(
-                              left: BorderSide(color: context.pallet.border),
-                            ),
-                          ),
-                          child: sidePanel,
-                        ),
-                    ],
-                  );
+                  return workspace;
                 },
               );
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class _BoardClassworkModeStrip extends StatelessWidget {
+  const _BoardClassworkModeStrip({
+    required this.mode,
+    required this.questions,
+    required this.pageIndex,
+    required this.isTeacher,
+    required this.questionDetailsById,
+    required this.onPageChanged,
+    required this.onOpenQuestionBank,
+    required this.onOpenAnswer,
+  });
+
+  final BoardMode mode;
+  final List<BoardQuestion> questions;
+  final int pageIndex;
+  final bool isTeacher;
+  final Map<String, dynamic> questionDetailsById;
+  final ValueChanged<int> onPageChanged;
+  final VoidCallback onOpenQuestionBank;
+  final void Function(BoardQuestion question, int index) onOpenAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final total = questions.isEmpty ? 1 : questions.length;
+    final clamped = pageIndex.clamp(0, total - 1);
+    final current = questions.isNotEmpty ? questions[clamped] : null;
+    final stem = current == null
+        ? null
+        : (current.question?.stem ??
+            (questionDetailsById[current.questionId]?.stem as String?) ??
+            'Question ${clamped + 1}');
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: Material(
+          color: pallet.card.withValues(alpha: 0.95),
+          elevation: 6,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: pallet.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pallet.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${mode.label} · ${questions.isEmpty ? 'No questions yet' : 'Q${clamped + 1} of $total'}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: pallet.primary,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (questions.isNotEmpty) ...[
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed:
+                            clamped > 0 ? () => onPageChanged(clamped - 1) : null,
+                        icon: const Icon(LucideIcons.chevronLeft, size: 15),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: clamped < total - 1
+                            ? () => onPageChanged(clamped + 1)
+                            : null,
+                        icon: const Icon(LucideIcons.chevronRight, size: 15),
+                      ),
+                      if (!isTeacher && current != null)
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                          ),
+                          onPressed: () => onOpenAnswer(current, clamped),
+                          child: const Text('Answer', style: TextStyle(fontSize: 11.5)),
+                        ),
+                    ] else if (isTeacher)
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                        ),
+                        onPressed: onOpenQuestionBank,
+                        icon: const Icon(LucideIcons.plus, size: 13),
+                        label: const Text(
+                          'Assign question',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                  ],
+                ),
+                if (stem != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    stem,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardChatDrawerHost extends StatefulWidget {
+  const _BoardChatDrawerHost({
+    required this.chatBloc,
+    required this.currentUserId,
+    required this.onClose,
+  });
+
+  final MessagesBloc chatBloc;
+  final String currentUserId;
+  final VoidCallback onClose;
+
+  @override
+  State<_BoardChatDrawerHost> createState() => _BoardChatDrawerHostState();
+}
+
+class _BoardChatDrawerHostState extends State<_BoardChatDrawerHost> {
+  bool _autoSelected = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider.value(
+      value: widget.chatBloc,
+      child: BlocBuilder<MessagesBloc, MessagesState>(
+        builder: (context, state) {
+          if (!_autoSelected &&
+              state.selectedConversationId == null &&
+              state.conversations.isNotEmpty) {
+            _autoSelected = true;
+            final preferred = state.conversations.firstWhere(
+              (c) => c.type == 'classroom_group' || c.type == 'group',
+              orElse: () => state.conversations.first,
+            );
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              widget.chatBloc.add(MessagesConversationSelected(preferred.id));
+            });
+          }
+
+          return MessagesChatRoomPane(
+            conversation: state.selectedConversation,
+            messages: state.activeMessages,
+            currentUserId: widget.currentUserId,
+            isLoading: state.isLoadingList || state.isLoadingRoom,
+            isSending: state.isSending,
+            showBackButton: true,
+            onBack: widget.onClose,
+            onSend: (text) {
+              final convId = state.selectedConversationId;
+              if (convId == null || widget.currentUserId.isEmpty) return;
+              widget.chatBloc.add(
+                MessagesSendRequested(
+                  conversationId: convId,
+                  senderId: widget.currentUserId,
+                  content: text,
+                ),
+              );
+            },
+            onToggleReaction: (msgId, emoji) {
+              final convId = state.selectedConversationId;
+              if (convId == null || widget.currentUserId.isEmpty) return;
+              widget.chatBloc.add(
+                MessagesReactionToggled(
+                  conversationId: convId,
+                  messageId: msgId,
+                  userId: widget.currentUserId,
+                  emoji: emoji,
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

@@ -159,6 +159,11 @@ class _ClassroomsViewState extends State<_ClassroomsView> {
                       onQueryChanged: (v) => setState(() => _query = v),
                       onFilterChanged: (v) => setState(() => _filter = v),
                       onResetFilters: _resetFilters,
+                      onRefresh: () => context.read<ClassroomsBloc>().add(
+                        ClassroomsLoadRequested(
+                          organizationId: widget.organizationId,
+                        ),
+                      ),
                     ),
                   },
                 );

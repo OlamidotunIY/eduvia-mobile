@@ -1,11 +1,19 @@
 import 'package:eduvia_mobile/core/common/entities/user.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
+import 'package:eduvia_mobile/core/common/widgets/lesson_status_badge.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/lesson_detail_bloc.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/lesson_action_bar.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/lesson_detail/lesson_detail_cards.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Responsive two-column (or stacked) body for [LessonDetailPage].
+/// Web-aligned Lesson Detail Body:
+/// Header (title + status badges, formatted date/time, Join Live Class button +
+/// `•••` menu for Reschedule / Student No-Show / Teacher No-Show / Cancel) ->
+/// Horizontal divider -> Main (Lesson Plan + On Board) & Vertical-separated
+/// Sidebar (Learning Board mode, People, Timeline — NO external meeting link).
 class LessonDetailBody extends StatelessWidget {
   const LessonDetailBody({
     super.key,
@@ -39,60 +47,215 @@ class LessonDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
+    final textTheme = Theme.of(context).textTheme;
     final lesson = loaded.lesson;
     final board = loaded.board;
 
-    final divider = Divider(
-      height: 36,
-      thickness: 0.7,
-      color: pallet.border.withValues(alpha: 0.65),
-    );
+    final startLocal = lesson.scheduledAt.toLocal();
+    final endLocal = startLocal.add(Duration(minutes: lesson.durationMins));
+    final dateTimeLine =
+        '${DateFormat('EEEE, MMM d, y').format(startLocal)} · ${DateFormat('h:mm a').format(startLocal)} – ${DateFormat('h:mm a').format(endLocal)} (${lesson.durationMins} min)';
 
-    final mainColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final isScheduled = lesson.status.isScheduled;
+    final isLive = lesson.status.isLive;
+    final hasMenuActions = isTeacher && (isScheduled || isLive);
+
+    final headerSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LessonHeroOverviewCard(
-          lesson: lesson,
-          formattedSchedule: formatter(lesson.scheduledAt),
-          ctaLabel: boardCtaLabel,
-          onOpenBoard: onOpenBoard,
-        ),
-        if (user != null) ...[
-          divider,
-          LessonActionBar(
-            user: user!,
-            lesson: lesson,
-            isSubmitting: loaded.isSubmitting,
-            onStartLesson: onStartLesson,
-            onCompleteLesson: onCompleteLesson,
-            onRescheduleLesson: onRescheduleLesson,
-            onCancelLesson: onCancelLesson,
-            onMarkStudentNoShow: onMarkNoShow,
-            onOpenBoard: onOpenBoard,
-          ),
-        ],
-        divider,
-        LessonContentSummaryCard(
-          board: board,
-          isTeacher: isTeacher,
-          onOpenBoard: onOpenBoard,
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      lesson.isRecurring
+                          ? 'Recurring Lesson Session'
+                          : 'Lesson Session',
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    LessonStatusBadge(status: lesson.status),
+                    if (isLive)
+                      const EduviaBadge(
+                        label: 'Live sync',
+                        variant: EduviaBadgeVariant.primarySoft,
+                        compact: true,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  dateTimeLine,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: pallet.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton.icon(
+                  onPressed: onOpenBoard,
+                  icon: const Icon(LucideIcons.video, size: 16),
+                  label: Text(
+                    isLive ? 'Join Live Class' : boardCtaLabel,
+                  ),
+                ),
+                if (hasMenuActions) ...[
+                  const SizedBox(width: 8),
+                  PopupMenuButton<String>(
+                    tooltip: 'Lesson actions',
+                    onSelected: (action) {
+                      switch (action) {
+                        case 'start':
+                          onStartLesson();
+                        case 'complete':
+                          onCompleteLesson();
+                        case 'reschedule':
+                          onRescheduleLesson();
+                        case 'student_no_show':
+                        case 'teacher_no_show':
+                          onMarkNoShow();
+                        case 'cancel':
+                          onCancelLesson();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (isScheduled)
+                        const PopupMenuItem(
+                          value: 'start',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.play, size: 15),
+                              SizedBox(width: 8),
+                              Text('Start lesson'),
+                            ],
+                          ),
+                        ),
+                      if (isLive)
+                        const PopupMenuItem(
+                          value: 'complete',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.circleCheck, size: 15),
+                              SizedBox(width: 8),
+                              Text('Complete lesson'),
+                            ],
+                          ),
+                        ),
+                      if (isScheduled)
+                        const PopupMenuItem(
+                          value: 'reschedule',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.rotateCcw, size: 15),
+                              SizedBox(width: 8),
+                              Text('Reschedule lesson'),
+                            ],
+                          ),
+                        ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'student_no_show',
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.userX,
+                              size: 15,
+                              color: pallet.destructive,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Student no-show',
+                              style: TextStyle(color: pallet.destructive),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'teacher_no_show',
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.userX,
+                              size: 15,
+                              color: pallet.destructive,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Teacher no-show',
+                              style: TextStyle(color: pallet.destructive),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isScheduled) ...[
+                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: 'cancel',
+                          child: Row(
+                            children: [
+                              Icon(
+                                LucideIcons.circleX,
+                                size: 15,
+                                color: pallet.destructive,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Cancel lesson',
+                                style: TextStyle(color: pallet.destructive),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: pallet.border),
+                      ),
+                      child: Icon(
+                        LucideIcons.ellipsis,
+                        size: 16,
+                        color: pallet.foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
       ],
     );
 
-    final sideColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LessonMetadataTimelineCard(
-          lesson: lesson,
-          board: board,
-          formatter: formatter,
-        ),
-        if (lesson.meetLink != null && lesson.meetLink!.trim().isNotEmpty) ...[
-          divider,
-          LessonMeetLinkCard(meetLink: lesson.meetLink!),
-        ],
-      ],
+    final mainColumn = LessonContentSummaryCard(
+      board: board,
+      isTeacher: isTeacher,
+      onOpenBoard: onOpenBoard,
+    );
+
+    final sideColumn = _LessonWebSidebar(
+      lesson: lesson,
+      board: board,
+      formatter: formatter,
+      onOpenBoard: onOpenBoard,
     );
 
     return LayoutBuilder(
@@ -104,35 +267,160 @@ class LessonDetailBody extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               isExpanded ? 28 : 20,
-              16,
+              18,
               isExpanded ? 28 : 20,
-              36,
+              40,
             ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1120),
-                child: isExpanded
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 8, child: mainColumn),
-                          const SizedBox(width: 28),
-                          Expanded(flex: 4, child: sideColumn),
-                        ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    headerSection,
+                    Divider(
+                      height: 36,
+                      thickness: 1,
+                      color: pallet.border.withValues(alpha: 0.75),
+                    ),
+                    if (isExpanded)
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 8, child: mainColumn),
+                            VerticalDivider(
+                              width: 48,
+                              thickness: 1,
+                              color: pallet.border.withValues(alpha: 0.75),
+                            ),
+                            Expanded(flex: 4, child: sideColumn),
+                          ],
+                        ),
                       )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          mainColumn,
-                          divider,
-                          sideColumn,
-                        ],
+                    else ...[
+                      mainColumn,
+                      Divider(
+                        height: 36,
+                        thickness: 1,
+                        color: pallet.border.withValues(alpha: 0.75),
                       ),
+                      sideColumn,
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _LessonWebSidebar extends StatelessWidget {
+  const _LessonWebSidebar({
+    required this.lesson,
+    required this.board,
+    required this.formatter,
+    required this.onOpenBoard,
+  });
+
+  final dynamic lesson;
+  final dynamic board;
+  final String Function(DateTime) formatter;
+  final VoidCallback onOpenBoard;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final textTheme = Theme.of(context).textTheme;
+    final modeLabel = board?.mode?.label ?? 'Teach';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Learning board mode
+        Text(
+          'Learning board',
+          style: textTheme.labelSmall?.copyWith(color: pallet.mutedForeground),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$modeLabel mode',
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: onOpenBoard,
+              child: Text(
+                'Open →',
+                style: textTheme.labelMedium?.copyWith(
+                  color: pallet.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        Divider(height: 32, color: pallet.border.withValues(alpha: 0.7)),
+
+        // People
+        Text(
+          'People',
+          style: textTheme.labelSmall?.copyWith(color: pallet.mutedForeground),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: pallet.primary.withValues(alpha: 0.12),
+              child: Icon(LucideIcons.user, size: 15, color: pallet.primary),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Assigned teacher',
+                    style: textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    lesson.coverTeacherId != null
+                        ? 'Cover teacher assigned'
+                        : 'Primary classroom teacher',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: pallet.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Divider(height: 32, color: pallet.border.withValues(alpha: 0.7)),
+
+        // Timeline (NO video call link!)
+        Text(
+          'Timeline',
+          style: textTheme.labelSmall?.copyWith(color: pallet.mutedForeground),
+        ),
+        const SizedBox(height: 10),
+        LessonMetadataTimelineCard(
+          lesson: lesson,
+          board: board,
+          formatter: formatter,
+        ),
+      ],
     );
   }
 }

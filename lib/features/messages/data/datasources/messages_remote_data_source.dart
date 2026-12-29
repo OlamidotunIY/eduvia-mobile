@@ -42,7 +42,9 @@ class MessagesRemoteDataSource {
 
   Future<ChatMessage> sendMessage({
     required String conversationId,
+    required String senderId,
     required String content,
+    String? senderName,
   }) async {
     final res = await _apiClient.dio.post<dynamic>(
       '/conversations/$conversationId/messages',
@@ -52,7 +54,45 @@ class MessagesRemoteDataSource {
     final map = (raw is Map && raw['data'] is Map)
         ? Map<String, dynamic>.from(raw['data'] as Map)
         : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
-    return ChatMessage.fromJson(map);
+
+    // Backend returns `{ messageId }` (not a full MessageDto), so hydrate
+    // missing fields from the sent payload so the message renders immediately
+    // on the sender's side without waiting for a reload.
+    final resolvedId =
+        (map['id'] ?? map['messageId'])?.toString().trim() ?? '';
+    final resolvedContent = map['content']?.toString();
+    final resolvedSenderId = map['senderId']?.toString();
+    final resolvedConvId = map['conversationId']?.toString();
+    final resolvedDate =
+        map['sentAt']?.toString() ?? map['createdAt']?.toString() ?? '';
+
+    return ChatMessage(
+      id: resolvedId.isNotEmpty
+          ? resolvedId
+          : 'sent-${DateTime.now().millisecondsSinceEpoch}',
+      conversationId: (resolvedConvId != null && resolvedConvId.isNotEmpty)
+          ? resolvedConvId
+          : conversationId,
+      senderId: (resolvedSenderId != null && resolvedSenderId.isNotEmpty)
+          ? resolvedSenderId
+          : senderId,
+      content: (resolvedContent != null && resolvedContent.isNotEmpty)
+          ? resolvedContent
+          : content,
+      createdAt: DateTime.tryParse(resolvedDate) ?? DateTime.now(),
+      senderName: map['senderName']?.toString() ?? senderName,
+    );
+  }
+
+  Future<void> toggleReaction({
+    required String conversationId,
+    required String messageId,
+    required String emoji,
+  }) async {
+    await _apiClient.dio.post<dynamic>(
+      '/conversations/$conversationId/messages/$messageId/reactions',
+      data: {'emoji': emoji},
+    );
   }
 
   Future<void> markRead(String conversationId) async {

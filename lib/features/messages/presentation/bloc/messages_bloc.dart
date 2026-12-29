@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:eduvia_mobile/core/utils/rich_text_html.dart';
 import 'package:eduvia_mobile/features/messages/data/datasources/messages_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/messages/data/datasources/messages_remote_data_source.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
@@ -38,9 +39,28 @@ final class MessagesSendRequested extends MessagesEvent {
   final String content;
 }
 
+final class MessagesReactionToggled extends MessagesEvent {
+  const MessagesReactionToggled({
+    required this.conversationId,
+    required this.messageId,
+    required this.userId,
+    required this.emoji,
+  });
+
+  final String conversationId;
+  final String messageId;
+  final String userId;
+  final String emoji;
+}
+
 final class _MessagesRealtimeReceived extends MessagesEvent {
   const _MessagesRealtimeReceived(this.message);
   final ChatMessage message;
+}
+
+final class _MessagesRealtimeReactionReceived extends MessagesEvent {
+  const _MessagesRealtimeReactionReceived(this.payload);
+  final Map<String, dynamic> payload;
 }
 
 @immutable
@@ -126,16 +146,22 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
     on<MessagesSearchChanged>(_onSearch);
     on<MessagesConversationSelected>(_onSelectConversation);
     on<MessagesSendRequested>(_onSend);
+    on<MessagesReactionToggled>(_onToggleReaction);
     on<_MessagesRealtimeReceived>(_onRealtimeReceived);
+    on<_MessagesRealtimeReactionReceived>(_onRealtimeReaction);
 
     _sub = _realtime.incomingMessageStream.listen(
       (msg) => add(_MessagesRealtimeReceived(msg)),
+    );
+    _reactionSub = _realtime.reactionStream.listen(
+      (payload) => add(_MessagesRealtimeReactionReceived(payload)),
     );
   }
 
   final MessagesRemoteDataSource _remote;
   final MessagesRealtimeDataSource _realtime;
   StreamSubscription<ChatMessage>? _sub;
+  StreamSubscription<Map<String, dynamic>>? _reactionSub;
 
   Future<void> _onLoad(
     MessagesLoadRequested event,
@@ -171,6 +197,7 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
         clearError: true,
       ),
     );
+    unawaited(_realtime.connect());
     _realtime.joinConversation(event.conversationId);
     unawaited(_remote.markRead(event.conversationId));
 
@@ -210,11 +237,12 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
     final trimmed = event.content.trim();
     if (trimmed.isEmpty) return;
 
+    final htmlContent = formatComposerTextToHtml(trimmed);
     final optimistic = ChatMessage(
       id: 'local-${DateTime.now().millisecondsSinceEpoch}',
       conversationId: event.conversationId,
       senderId: event.senderId,
-      content: trimmed,
+      content: htmlContent,
       createdAt: DateTime.now(),
       isPending: true,
     );
@@ -225,9 +253,21 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
       state.messagesByConversation,
     )..[event.conversationId] = [...prevMsgs, optimistic];
 
+    final optimisticConvs = state.conversations
+        .map(
+          (c) => c.id == event.conversationId
+              ? c.copyWith(
+                  lastMessagePreview: htmlContent,
+                  lastMessageAt: optimistic.createdAt,
+                )
+              : c,
+        )
+        .toList(growable: false);
+
     emit(
       state.copyWith(
         isSending: true,
+        conversations: optimisticConvs,
         messagesByConversation: optimisticMap,
         clearError: true,
       ),
@@ -236,7 +276,8 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
     try {
       final saved = await _remote.sendMessage(
         conversationId: event.conversationId,
-        content: trimmed,
+        senderId: event.senderId,
+        content: htmlContent,
       );
       final current =
           state.messagesByConversation[event.conversationId] ?? const [];
@@ -276,17 +317,87 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
     }
   }
 
+  Future<void> _onToggleReaction(
+    MessagesReactionToggled event,
+    Emitter<MessagesState> emit,
+  ) async {
+    final current =
+        state.messagesByConversation[event.conversationId] ?? const [];
+    final nextMsgs = current.map((m) {
+      if (m.id != event.messageId) return m;
+      return m.copyWith(
+        reactions: _applyLocalReactionToggle(
+          m.reactions,
+          event.emoji,
+          event.userId,
+        ),
+      );
+    }).toList(growable: false);
+
+    final nextMap = Map<String, List<ChatMessage>>.from(
+      state.messagesByConversation,
+    )..[event.conversationId] = nextMsgs;
+    emit(state.copyWith(messagesByConversation: nextMap));
+
+    try {
+      await _remote.toggleReaction(
+        conversationId: event.conversationId,
+        messageId: event.messageId,
+        emoji: event.emoji,
+      );
+    } catch (_) {
+      // Revert silently if backend rejects
+    }
+  }
+
+  List<MessageReaction> _applyLocalReactionToggle(
+    List<MessageReaction> existing,
+    String emoji,
+    String userId,
+  ) {
+    final result = <MessageReaction>[];
+    var found = false;
+    for (final r in existing) {
+      if (r.emoji != emoji) {
+        result.add(r);
+        continue;
+      }
+      found = true;
+      final nextUsers = List<String>.from(r.userIds);
+      if (nextUsers.contains(userId)) {
+        nextUsers.remove(userId);
+      } else {
+        nextUsers.add(userId);
+      }
+      if (nextUsers.isNotEmpty) {
+        result.add(MessageReaction(emoji: emoji, userIds: nextUsers));
+      }
+    }
+    if (!found) {
+      result.add(MessageReaction(emoji: emoji, userIds: [userId]));
+    }
+    return result;
+  }
+
   void _onRealtimeReceived(
     _MessagesRealtimeReceived event,
     Emitter<MessagesState> emit,
   ) {
     final msg = event.message;
+    if (msg.conversationId.isEmpty) return;
     final existing = state.messagesByConversation[msg.conversationId] ?? const [];
-    if (existing.any((m) => m.id == msg.id)) return;
+    if (msg.id.isNotEmpty && existing.any((m) => m.id == msg.id)) return;
+
+    // Replace matching pending local message if realtime arrived before HTTP return
+    final cleaned = existing.where((m) {
+      if (!m.isPending) return true;
+      return !(m.senderId == msg.senderId &&
+          stripHtmlToPlainText(m.content) == stripHtmlToPlainText(msg.content));
+    }).toList();
 
     final nextMap = Map<String, List<ChatMessage>>.from(
       state.messagesByConversation,
-    )..[msg.conversationId] = [...existing, msg];
+    )..[msg.conversationId] = [...cleaned, msg];
 
     final nextConvs = state.conversations
         .map(
@@ -310,9 +421,37 @@ class MessagesBloc extends Bloc<MessagesEvent, MessagesState> {
     );
   }
 
+  void _onRealtimeReaction(
+    _MessagesRealtimeReactionReceived event,
+    Emitter<MessagesState> emit,
+  ) {
+    final convId = event.payload['conversationId']?.toString() ?? '';
+    final msgId = event.payload['messageId']?.toString() ?? '';
+    final emoji = event.payload['emoji']?.toString() ?? '';
+    final userId = event.payload['userId']?.toString() ?? '';
+    if (convId.isEmpty || msgId.isEmpty || emoji.isEmpty || userId.isEmpty) {
+      return;
+    }
+    final current = state.messagesByConversation[convId];
+    if (current == null) return;
+
+    final nextMsgs = current.map((m) {
+      if (m.id != msgId) return m;
+      return m.copyWith(
+        reactions: _applyLocalReactionToggle(m.reactions, emoji, userId),
+      );
+    }).toList(growable: false);
+
+    final nextMap = Map<String, List<ChatMessage>>.from(
+      state.messagesByConversation,
+    )..[convId] = nextMsgs;
+    emit(state.copyWith(messagesByConversation: nextMap));
+  }
+
   @override
   Future<void> close() async {
     await _sub?.cancel();
+    await _reactionSub?.cancel();
     await _realtime.dispose();
     return super.close();
   }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -93,15 +94,69 @@ class BoardCanvasController extends ChangeNotifier {
   String? _selectedStrokeId;
   bool _isDarkTheme;
   bool _stylusOnly = false;
+  bool _lockBoardWidth = false;
+  final Map<String, QuestionBankItem> _writtenQuestionByStrokeId = {};
   bool _hasPendingSave = false;
   Timer? _saveDebounce;
 
   bool get stylusOnly => _stylusOnly;
+  bool get lockBoardWidth => _lockBoardWidth;
 
   void setStylusOnly(bool value) {
     if (_stylusOnly == value) return;
     _stylusOnly = value;
     notifyListeners();
+  }
+
+  void setLockBoardWidth(bool value) {
+    if (_lockBoardWidth == value) return;
+    _lockBoardWidth = value;
+    notifyListeners();
+  }
+
+  void toggleLockBoardWidth() => setLockBoardWidth(!_lockBoardWidth);
+
+  QuestionBankItem? get selectedRecognizedQuestion {
+    final sid = _selectedStrokeId;
+    if (sid == null) return null;
+    return _writtenQuestionByStrokeId[sid];
+  }
+
+  void writeQuestionToBoard(QuestionBankItem item, {double anchorY = 120}) {
+    final ink = isDarkSurface ? '#F8FAFC' : '#0F172A';
+    final lines = <String>[
+      'Q: ${item.stem}',
+      if (item.options.isNotEmpty)
+        ...item.options.map((o) => '  ${o.key}) ${o.text}'),
+    ];
+    final text = lines.join('\n');
+    final stroke = BoardCanvasStroke(
+      id: _uuid.v4(),
+      kind: BoardStrokeKind.text,
+      points: [BoardCanvasPoint(x: 96, y: anchorY)],
+      colorIndex: 0,
+      colorHex: ink,
+      strokeWidth: 2,
+      text: text,
+    );
+    _writtenQuestionByStrokeId[stroke.id] = item;
+    commitStroke(stroke);
+  }
+
+  void writeSolutionToBoard(QuestionBankItem item, {double anchorY = 260}) {
+    final accent = isDarkSurface ? '#34D399' : '#047857';
+    final solutionText =
+        'Solution (${item.subject} · ${item.maxMarks} marks):\nReview key steps for: ${item.stem}';
+    final stroke = BoardCanvasStroke(
+      id: _uuid.v4(),
+      kind: BoardStrokeKind.text,
+      points: [BoardCanvasPoint(x: 96, y: anchorY)],
+      colorIndex: 0,
+      colorHex: accent,
+      strokeWidth: 2,
+      text: solutionText,
+    );
+    commitStroke(stroke);
   }
 
   BoardDockToolId get activeTool => _activeTool;
@@ -138,16 +193,16 @@ class BoardCanvasController extends ChangeNotifier {
   );
 
   static BoardSurfaceStyle _normalizeSurfaceStyle(BoardSurfaceStyle raw) {
-    return raw == BoardSurfaceStyle.notebook
-        ? BoardSurfaceStyle.notebook
-        : BoardSurfaceStyle.blank;
+    return raw == BoardSurfaceStyle.blank ? BoardSurfaceStyle.whiteboard : raw;
   }
 
   void _applyLegacySurfacePresetIfNeeded(BoardSurfaceStyle raw) {
     if (_boardBgHex != null) return;
     if (raw == BoardSurfaceStyle.blackboard) {
       _boardBgHex = BoardCanvasTokens.defaultDarkBgHex;
-    } else if (raw == BoardSurfaceStyle.whiteboard) {
+    } else if (raw == BoardSurfaceStyle.whiteboard ||
+        raw == BoardSurfaceStyle.grid ||
+        raw == BoardSurfaceStyle.notebook) {
       _boardBgHex = BoardCanvasTokens.defaultLightBgHex;
     }
   }
@@ -176,6 +231,7 @@ class BoardCanvasController extends ChangeNotifier {
       case BoardDockToolId.pen:
       case BoardDockToolId.text:
       case BoardDockToolId.select:
+      case BoardDockToolId.lasso:
       case BoardDockToolId.pan:
       case BoardDockToolId.laser:
       case BoardDockToolId.eraser:
@@ -238,7 +294,7 @@ class BoardCanvasController extends ChangeNotifier {
   void selectTool(BoardDockToolId tool) {
     if (_activeTool == tool) return;
     _activeTool = tool;
-    if (tool != BoardDockToolId.select) {
+    if (tool != BoardDockToolId.select && tool != BoardDockToolId.lasso) {
       _selectedStrokeId = null;
     }
     notifyListeners();
@@ -273,6 +329,11 @@ class BoardCanvasController extends ChangeNotifier {
     final normalized = _normalizeSurfaceStyle(style);
     if (_surfaceStyle == normalized) return;
     _surfaceStyle = normalized;
+    if (normalized == BoardSurfaceStyle.blackboard) {
+      _boardBgHex = BoardCanvasTokens.defaultDarkBgHex;
+    } else {
+      _boardBgHex = BoardCanvasTokens.defaultLightBgHex;
+    }
     notifyListeners();
     _scheduleSave();
   }

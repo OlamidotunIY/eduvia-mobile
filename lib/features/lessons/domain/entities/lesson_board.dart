@@ -149,6 +149,7 @@ enum BoardPenStyle {
 
 enum BoardDockToolId {
   select,
+  lasso,
   pan,
   pen,
   pencil,

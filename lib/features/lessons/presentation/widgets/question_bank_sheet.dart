@@ -1,17 +1,20 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_tabs.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Bottom sheet allowing teachers/admins to browse the organization's Question
-/// Bank and attach questions onto the active learning board.
+/// Draggable Web-parity Question Bank sheet with two tabs:
+/// 1. `Question Bank (count)` — real organization questions with 3 actions:
+///    - `Write Question` (writes directly onto board canvas)
+///    - `Write Solution` (writes solution directly onto board canvas)
+///    - `Assign Classwork` (attaches to classwork/assignment)
+/// 2. `Assigned (count)` — questions already assigned on this board.
 class QuestionBankSheet extends StatefulWidget {
   const QuestionBankSheet({
     super.key,
@@ -19,25 +22,32 @@ class QuestionBankSheet extends StatefulWidget {
     required this.lessonId,
     required this.boardId,
     required this.attachedQuestionIds,
+    this.onWriteQuestion,
+    this.onWriteSolution,
   });
 
   final String organizationId;
   final String lessonId;
   final String boardId;
   final Set<String> attachedQuestionIds;
+  final ValueChanged<QuestionBankItem>? onWriteQuestion;
+  final ValueChanged<QuestionBankItem>? onWriteSolution;
 
   @override
   State<QuestionBankSheet> createState() => _QuestionBankSheetState();
 }
 
-class _QuestionBankSheetState extends State<QuestionBankSheet> {
+class _QuestionBankSheetState extends State<QuestionBankSheet>
+    with SingleTickerProviderStateMixin {
   late final TextEditingController _searchController;
-  String _attachMode = 'classwork';
+  late final TabController _tabController;
+  String _assignMode = 'classwork';
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _tabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<BoardBloc>().add(
@@ -49,6 +59,7 @@ class _QuestionBankSheetState extends State<QuestionBankSheet> {
   @override
   void dispose() {
     _searchController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
@@ -61,7 +72,7 @@ class _QuestionBankSheetState extends State<QuestionBankSheet> {
     );
   }
 
-  void _attach(QuestionBankItem item) {
+  void _assign(QuestionBankItem item) {
     context.read<BoardBloc>().add(
       BoardQuestionAttached(
         organizationId: widget.organizationId,
@@ -69,7 +80,7 @@ class _QuestionBankSheetState extends State<QuestionBankSheet> {
         boardId: widget.boardId,
         question: item,
         maxMarks: item.maxMarks,
-        mode: _attachMode,
+        mode: _assignMode,
       ),
     );
     Navigator.of(context).pop();
@@ -80,174 +91,376 @@ class _QuestionBankSheetState extends State<QuestionBankSheet> {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.78,
+      minChildSize: 0.45,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) => BlocBuilder<BoardBloc, BoardState>(
+        builder: (context, state) {
+          final loaded = state is BoardLoaded ? state : null;
+          final items = loaded?.questionBankItems ?? const <QuestionBankItem>[];
+          final assigned = loaded?.board.questions ?? const [];
+
+          return Column(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+                child: Row(
                   children: [
-                    Text('Question Bank', style: textTheme.headlineSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Select a question to attach to this board.',
-                      style: textTheme.bodySmall,
+                    Icon(
+                      LucideIcons.fileQuestionMark,
+                      size: 18,
+                      color: pallet.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Question Bank',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(LucideIcons.x, size: 18),
                     ),
                   ],
                 ),
               ),
-              Semantics(
-                button: true,
-                label: 'Close question bank',
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
+
+              // 2-Tab Bar: Question Bank (count) | Assigned (count)
+              TabBar(
+                controller: _tabController,
+                labelColor: pallet.primary,
+                unselectedLabelColor: pallet.mutedForeground,
+                indicatorColor: pallet.primary,
+                tabs: [
+                  Tab(text: 'Question Bank (${items.length})'),
+                  Tab(text: 'Assigned (${assigned.length})'),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
+
               Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _triggerSearch(),
-                  decoration: const InputDecoration(
-                    hintText: 'Search questions by keyword or topic...',
-                    prefixIcon: Icon(Icons.search_rounded),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              EduviaButton(
-                label: 'Search',
-                size: EduviaButtonSize.sm,
-                fullWidth: false,
-                variant: EduviaButtonVariant.secondary,
-                onPressed: _triggerSearch,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          EduviaChipGroup<String>(
-            scrollable: false,
-            padding: EdgeInsets.zero,
-            selectedValue: _attachMode,
-            options: const [
-              EduviaChipOption(value: 'classwork', label: 'Classwork'),
-              EduviaChipOption(value: 'assignment', label: 'Assignment'),
-            ],
-            onSelected: (value) => setState(() => _attachMode = value),
-          ),
-          const SizedBox(height: 12),
-          Flexible(
-            child: BlocBuilder<BoardBloc, BoardState>(
-              builder: (context, state) {
-                if (state is! BoardLoaded) return const SizedBox.shrink();
-                if (state.isLoadingQuestionBank) {
-                  return const SingleChildScrollView(
-                    child: EduviaSkeletonList(itemCount: 2, showStatsRow: false),
-                  );
-                }
-                final items = state.questionBankItems;
-                if (items.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: EduviaEmptyState(
-                      compact: true,
-                      icon: Icons.quiz_outlined,
-                      title: 'No matching questions',
-                      description:
-                          'Try another keyword or publish questions in your organization Question Bank.',
-                    ),
-                  );
-                }
-
-                return ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, index) {
-                    final item = items[index];
-                    final isAttached = widget.attachedQuestionIds.contains(
-                      item.id,
-                    );
-
-                    return EduviaCard(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    // Tab 1: Question Bank
+                    Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          child: Row(
                             children: [
-                              EduviaBadge(
-                                label: item.subject,
-                                variant: EduviaBadgeVariant.secondary,
-                                compact: true,
+                              Expanded(
+                                child: SizedBox(
+                                  height: 38,
+                                  child: TextField(
+                                    controller: _searchController,
+                                    textInputAction: TextInputAction.search,
+                                    onSubmitted: (_) => _triggerSearch(),
+                                    style: textTheme.bodySmall,
+                                    decoration: InputDecoration(
+                                      hintText: 'Search questions...',
+                                      prefixIcon: const Icon(
+                                        LucideIcons.search,
+                                        size: 15,
+                                      ),
+                                      isDense: true,
+                                      filled: true,
+                                      fillColor: pallet.card,
+                                      border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(AppRadius.md),
+                                        borderSide:
+                                            BorderSide(color: pallet.border),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              EduviaBadge(
-                                label: item.type.toUpperCase(),
-                                variant: EduviaBadgeVariant.outline,
-                                compact: true,
-                              ),
-                              EduviaBadge(
-                                label: '${item.maxMarks} marks',
-                                variant: EduviaBadgeVariant.primarySoft,
-                                compact: true,
+                              const SizedBox(width: 8),
+                              SegmentedButton<String>(
+                                style: const ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: 'classwork',
+                                    label: Text('Classwork',
+                                        style: TextStyle(fontSize: 11)),
+                                  ),
+                                  ButtonSegment(
+                                    value: 'assignment',
+                                    label: Text('Assign',
+                                        style: TextStyle(fontSize: 11)),
+                                  ),
+                                ],
+                                selected: {_assignMode},
+                                onSelectionChanged: (s) =>
+                                    setState(() => _assignMode = s.first),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item.stem,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: pallet.foreground,
-                              fontWeight: FontWeight.w500,
+                        ),
+                        Expanded(
+                          child: loaded == null
+                              ? const SizedBox.shrink()
+                              : loaded.isLoadingQuestionBank
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(16),
+                                      child: EduviaSkeletonList(
+                                        itemCount: 3,
+                                        showStatsRow: false,
+                                      ),
+                                    )
+                                  : items.isEmpty
+                                      ? const Center(
+                                          child: Padding(
+                                            padding: EdgeInsets.all(20),
+                                            child: EduviaEmptyState(
+                                              compact: true,
+                                              icon: LucideIcons.fileQuestionMark,
+                                              title: 'No matching questions',
+                                              description:
+                                                  'Try another search term or add questions in your Question Bank.',
+                                            ),
+                                          ),
+                                        )
+                                      : ListView.separated(
+                                          controller: scrollController,
+                                          padding: const EdgeInsets.fromLTRB(
+                                            16,
+                                            6,
+                                            16,
+                                            24,
+                                          ),
+                                          itemCount: items.length,
+                                          separatorBuilder: (_, _) =>
+                                              const SizedBox(height: 10),
+                                          itemBuilder: (_, index) {
+                                            final item = items[index];
+                                            return Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: pallet.card,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                  AppRadius.lg,
+                                                ),
+                                                border: Border.all(
+                                                  color: pallet.border,
+                                                ),
+                                              ),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 6,
+                                                    children: [
+                                                      EduviaBadge(
+                                                        label: item.subject,
+                                                        variant:
+                                                            EduviaBadgeVariant
+                                                                .secondary,
+                                                        compact: true,
+                                                      ),
+                                                      EduviaBadge(
+                                                        label: item.type
+                                                            .toUpperCase(),
+                                                        variant:
+                                                            EduviaBadgeVariant
+                                                                .outline,
+                                                        compact: true,
+                                                      ),
+                                                      EduviaBadge(
+                                                        label:
+                                                            '${item.maxMarks} marks',
+                                                        variant:
+                                                            EduviaBadgeVariant
+                                                                .primarySoft,
+                                                        compact: true,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Text(
+                                                    item.stem,
+                                                    maxLines: 3,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: textTheme.bodyMedium
+                                                        ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 6,
+                                                    children: [
+                                                      OutlinedButton.icon(
+                                                        style: OutlinedButton
+                                                            .styleFrom(
+                                                          visualDensity:
+                                                              VisualDensity
+                                                                  .compact,
+                                                        ),
+                                                        onPressed: () {
+                                                          Navigator.of(context)
+                                                              .pop();
+                                                          widget.onWriteQuestion
+                                                              ?.call(item);
+                                                        },
+                                                        icon: const Icon(
+                                                          LucideIcons.penTool,
+                                                          size: 13,
+                                                        ),
+                                                        label: const Text(
+                                                          'Write Question',
+                                                          style: TextStyle(
+                                                            fontSize: 11.5,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      OutlinedButton.icon(
+                                                        style: OutlinedButton
+                                                            .styleFrom(
+                                                          visualDensity:
+                                                              VisualDensity
+                                                                  .compact,
+                                                        ),
+                                                        onPressed: () {
+                                                          Navigator.of(context)
+                                                              .pop();
+                                                          widget.onWriteSolution
+                                                              ?.call(item);
+                                                        },
+                                                        icon: const Icon(
+                                                          LucideIcons
+                                                              .circleCheck,
+                                                          size: 13,
+                                                        ),
+                                                        label: const Text(
+                                                          'Write Solution',
+                                                          style: TextStyle(
+                                                            fontSize: 11.5,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      FilledButton.icon(
+                                                        style: FilledButton
+                                                            .styleFrom(
+                                                          visualDensity:
+                                                              VisualDensity
+                                                                  .compact,
+                                                        ),
+                                                        onPressed: loaded
+                                                                .isSubmitting
+                                                            ? null
+                                                            : () =>
+                                                                _assign(item),
+                                                        icon: const Icon(
+                                                          LucideIcons.plus,
+                                                          size: 13,
+                                                        ),
+                                                        label: Text(
+                                                          _assignMode ==
+                                                                  'assignment'
+                                                              ? 'Assign Homework'
+                                                              : 'Assign Classwork',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                        ),
+                      ],
+                    ),
+
+                    // Tab 2: Assigned questions
+                    assigned.isEmpty
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(20),
+                              child: EduviaEmptyState(
+                                compact: true,
+                                icon: LucideIcons.clipboardCheck,
+                                title: 'No assigned questions yet',
+                                description:
+                                    'Assign questions from the Question Bank tab for classwork or homework.',
+                              ),
                             ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                            itemCount: assigned.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (_, idx) {
+                              final q = assigned[idx];
+                              final stem = q.question?.stem ??
+                                  loaded
+                                      ?.questionDetailsById[q.questionId]?.stem ??
+                                  'Question ${idx + 1}';
+                              return Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: pallet.card,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.lg),
+                                  border: Border.all(color: pallet.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        EduviaBadge(
+                                          label: 'Q${idx + 1} · ${q.mode}',
+                                          variant:
+                                              EduviaBadgeVariant.primarySoft,
+                                          compact: true,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        EduviaBadge(
+                                          label: '${q.maxMarks} marks',
+                                          variant: EduviaBadgeVariant.outline,
+                                          compact: true,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      stem,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
-                          const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: EduviaButton(
-                              label: isAttached
-                                  ? 'Attach again'
-                                  : 'Attach to board',
-                              icon: Icons.add_rounded,
-                              size: EduviaButtonSize.sm,
-                              fullWidth: false,
-                              variant: isAttached
-                                  ? EduviaButtonVariant.outline
-                                  : EduviaButtonVariant.primary,
-                              onPressed: state.isSubmitting
-                                  ? null
-                                  : () => _attach(item),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

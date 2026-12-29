@@ -5,12 +5,15 @@ import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_vertical_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Bottom Dock mirroring `eduvia-web`'s `lesson-board.page.tsx`:
-/// - Left: [BoardModeSwitcher] (`Teach` | `Classwork` | `Assignment`)
-/// - Center: [BoardInstrumentDock] (drawing tools)
-/// - Right: [BoardBottomActionBar] (`+` insert menu, Guide, Surface Switcher,
-///   Lock, Settings gear [Blank/Notebook + Zoom], LiveKit Mic/Cam, Leave)
+/// Exact 2-Panel Web-Parity Board Overlay:
+/// 1. Left-Edge Vertical Drawing Toolbar ([BoardVerticalToolbar])
+/// 2. Bottom Bar justified space-between:
+///    - Left: Mode Switcher (`Teach` | `Classwork` | `Assignment`)
+///    - Right: Action Dock (`+` Insert menu opening ABOVE toolbar, Lesson Guide,
+///      Workspace Layout [Board / Code / Split], Classroom Chat, Lock Board Width,
+///      Settings [4 surfaces + Zoom w/ Reset + Lock Board Width], LiveKit Mic/Cam, Leave).
 class BoardBottomOverlay extends StatelessWidget {
   const BoardBottomOverlay({
     super.key,
@@ -21,14 +24,17 @@ class BoardBottomOverlay extends StatelessWidget {
     required this.maxWidth,
     this.isTeacher = false,
     this.isPlanOpen = false,
-    this.isCodeOrSplit = false,
+    this.isChatOpen = false,
+    this.surfaceViewKey = 'board',
     this.onSwitchMode,
     this.onTogglePlan,
-    this.onToggleLock,
+    this.onToggleChat,
     this.onAttachQuestion,
-    this.onAddStickyNote,
-    this.onImportFromLesson,
-    this.onCycleSurfaceView,
+    this.onInsertImage,
+    this.onInsertPdf,
+    this.onInsertCodeBlock,
+    this.onInsertGraph,
+    this.onSelectSurfaceView,
     this.onLeaveSession,
   });
 
@@ -39,21 +45,29 @@ class BoardBottomOverlay extends StatelessWidget {
   final double maxWidth;
   final bool isTeacher;
   final bool isPlanOpen;
-  final bool isCodeOrSplit;
+  final bool isChatOpen;
+  final String surfaceViewKey; // 'board' | 'code' | 'split'
   final ValueChanged<BoardMode>? onSwitchMode;
   final VoidCallback? onTogglePlan;
-  final VoidCallback? onToggleLock;
+  final VoidCallback? onToggleChat;
   final VoidCallback? onAttachQuestion;
-  final VoidCallback? onAddStickyNote;
-  final VoidCallback? onImportFromLesson;
-  final VoidCallback? onCycleSurfaceView;
+  final VoidCallback? onInsertImage;
+  final VoidCallback? onInsertPdf;
+  final VoidCallback? onInsertCodeBlock;
+  final VoidCallback? onInsertGraph;
+  final ValueChanged<String>? onSelectSurfaceView;
   final VoidCallback? onLeaveSession;
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final isLargeFontOrCompact =
+        maxWidth < 600 || media.textScaler.scale(14) > 16;
+
     final modeSwitcher = _BoardModeSwitcherPill(
       board: board,
       isTeacher: isTeacher,
+      compact: isLargeFontOrCompact,
       onSwitchMode: onSwitchMode,
     );
 
@@ -63,60 +77,90 @@ class BoardBottomOverlay extends StatelessWidget {
       isTeacher: isTeacher,
       isReadOnly: isReadOnly,
       isPlanOpen: isPlanOpen,
-      isCodeOrSplit: isCodeOrSplit,
+      isChatOpen: isChatOpen,
+      surfaceViewKey: surfaceViewKey,
+      compact: isLargeFontOrCompact,
       onTogglePlan: onTogglePlan,
-      onToggleLock: onToggleLock,
+      onToggleChat: onToggleChat,
       onAttachQuestion: onAttachQuestion,
-      onAddStickyNote: onAddStickyNote,
-      onImportFromLesson: onImportFromLesson,
-      onCycleSurfaceView: onCycleSurfaceView,
+      onInsertImage: onInsertImage,
+      onInsertPdf: onInsertPdf,
+      onInsertCodeBlock: onInsertCodeBlock,
+      onInsertGraph: onInsertGraph,
+      onSelectSurfaceView: onSelectSurfaceView,
       onLeaveSession: onLeaveSession,
     );
 
-    // Exact 2-Panel Web Layout:
-    // 1. Vertical Left-Edge Drawing Toolbar (BoardVerticalToolbar)
-    // 2. Horizontal Bottom Bar (Mode Switcher left + Action Dock right)
-    return Stack(
-      children: [
-        if (!isReadOnly)
-          Positioned(
-            left: 12,
-            top: 0,
-            bottom: 0,
-            child: SafeArea(
-              right: false,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: BoardVerticalToolbar(
-                  controller: controller,
-                  isReadOnly: isReadOnly,
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: media.textScaler.clamp(maxScaleFactor: 1.05),
+      ),
+      child: Stack(
+        children: [
+          if (!isReadOnly)
+            Positioned(
+              left: 10,
+              top: 0,
+              bottom: 64,
+              child: SafeArea(
+                right: false,
+                bottom: false,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: BoardVerticalToolbar(
+                    controller: controller,
+                    isReadOnly: isReadOnly,
+                  ),
                 ),
               ),
             ),
-          ),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 12,
-          child: SafeArea(
-            top: false,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                modeSwitcher,
-                const Spacer(),
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: actionBar,
-                  ),
-                ),
-              ],
+
+          // Bottom toolbar sits strictly ON TOP of board with full SafeArea bottom inset
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 10,
+            child: SafeArea(
+              top: false,
+              child: maxWidth >= 600
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        modeSwitcher,
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            reverse: true,
+                            child: actionBar,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: modeSwitcher,
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            reverse: true,
+                            child: actionBar,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -125,11 +169,13 @@ class _BoardModeSwitcherPill extends StatelessWidget {
   const _BoardModeSwitcherPill({
     required this.board,
     required this.isTeacher,
+    required this.compact,
     this.onSwitchMode,
   });
 
   final LessonBoard board;
   final bool isTeacher;
+  final bool compact;
   final ValueChanged<BoardMode>? onSwitchMode;
 
   static const _tabs = [
@@ -142,9 +188,9 @@ class _BoardModeSwitcherPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: EdgeInsets.all(compact ? 3 : 4),
       decoration: BoxDecoration(
-        color: pallet.card.withValues(alpha: 0.94),
+        color: pallet.card.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: pallet.border.withValues(alpha: 0.85)),
         boxShadow: [
@@ -164,9 +210,9 @@ class _BoardModeSwitcherPill extends StatelessWidget {
                     onTap: () => onSwitchMode?.call(m),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 140),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 11,
+                        vertical: compact ? 5 : 6,
                       ),
                       decoration: BoxDecoration(
                         color: board.mode == m
@@ -177,7 +223,7 @@ class _BoardModeSwitcherPill extends StatelessWidget {
                       child: Text(
                         m.label,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: compact ? 11 : 11.5,
                           fontWeight: FontWeight.w600,
                           color: board.mode == m
                               ? Colors.white
@@ -214,13 +260,17 @@ class _BoardBottomActionDock extends StatelessWidget {
     required this.isTeacher,
     required this.isReadOnly,
     required this.isPlanOpen,
-    required this.isCodeOrSplit,
+    required this.isChatOpen,
+    required this.surfaceViewKey,
+    required this.compact,
     this.onTogglePlan,
-    this.onToggleLock,
+    this.onToggleChat,
     this.onAttachQuestion,
-    this.onAddStickyNote,
-    this.onImportFromLesson,
-    this.onCycleSurfaceView,
+    this.onInsertImage,
+    this.onInsertPdf,
+    this.onInsertCodeBlock,
+    this.onInsertGraph,
+    this.onSelectSurfaceView,
     this.onLeaveSession,
   });
 
@@ -229,27 +279,37 @@ class _BoardBottomActionDock extends StatelessWidget {
   final bool isTeacher;
   final bool isReadOnly;
   final bool isPlanOpen;
-  final bool isCodeOrSplit;
+  final bool isChatOpen;
+  final String surfaceViewKey;
+  final bool compact;
   final VoidCallback? onTogglePlan;
-  final VoidCallback? onToggleLock;
+  final VoidCallback? onToggleChat;
   final VoidCallback? onAttachQuestion;
-  final VoidCallback? onAddStickyNote;
-  final VoidCallback? onImportFromLesson;
-  final VoidCallback? onCycleSurfaceView;
+  final VoidCallback? onInsertImage;
+  final VoidCallback? onInsertPdf;
+  final VoidCallback? onInsertCodeBlock;
+  final VoidCallback? onInsertGraph;
+  final ValueChanged<String>? onSelectSurfaceView;
   final VoidCallback? onLeaveSession;
 
   void _openSettingsSheet(BuildContext context) {
     final pallet = context.pallet;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => ListenableBuilder(
-        listenable: controller,
-        builder: (ctx, _) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      useSafeArea: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.52,
+        minChildSize: 0.35,
+        maxChildSize: 0.9,
+        builder: (ctx, scrollCtrl) => ListenableBuilder(
+          listenable: controller,
+          builder: (ctx, _) => SingleChildScrollView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -258,7 +318,7 @@ class _BoardBottomActionDock extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Text(
                   'Board Surface',
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
@@ -266,28 +326,45 @@ class _BoardBottomActionDock extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 3.1,
                   children: [
-                    Expanded(
-                      child: _SurfaceChoiceChip(
-                        label: 'Whiteboard / Blank',
-                        selected: !controller.surfaceStyle.isNotebook,
-                        onTap: () =>
-                            controller.setSurfaceStyle(BoardSurfaceStyle.blank),
-                      ),
+                    _SurfaceChoiceChip(
+                      label: 'Whiteboard',
+                      selected:
+                          controller.surfaceStyle == BoardSurfaceStyle.whiteboard ||
+                              controller.surfaceStyle == BoardSurfaceStyle.blank,
+                      onTap: () => controller
+                          .setSurfaceStyle(BoardSurfaceStyle.whiteboard),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _SurfaceChoiceChip(
-                        label: 'Notebook',
-                        selected: controller.surfaceStyle.isNotebook,
-                        onTap: () => controller
-                            .setSurfaceStyle(BoardSurfaceStyle.notebook),
-                      ),
+                    _SurfaceChoiceChip(
+                      label: 'Blackboard',
+                      selected:
+                          controller.surfaceStyle == BoardSurfaceStyle.blackboard,
+                      onTap: () => controller
+                          .setSurfaceStyle(BoardSurfaceStyle.blackboard),
+                    ),
+                    _SurfaceChoiceChip(
+                      label: 'Notebook',
+                      selected:
+                          controller.surfaceStyle == BoardSurfaceStyle.notebook,
+                      onTap: () =>
+                          controller.setSurfaceStyle(BoardSurfaceStyle.notebook),
+                    ),
+                    _SurfaceChoiceChip(
+                      label: 'Grid',
+                      selected: controller.surfaceStyle == BoardSurfaceStyle.grid,
+                      onTap: () =>
+                          controller.setSurfaceStyle(BoardSurfaceStyle.grid),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Text(
                   'Canvas Zoom (${(controller.zoom * 100).round()}%)',
                   style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
@@ -298,42 +375,57 @@ class _BoardBottomActionDock extends StatelessWidget {
                 Row(
                   children: [
                     IconButton.outlined(
+                      tooltip: 'Zoom out',
                       onPressed: () =>
                           controller.setZoom(controller.zoom - 0.15),
-                      icon: const Icon(Icons.remove_rounded),
+                      icon: const Icon(LucideIcons.minus, size: 16),
                     ),
                     Expanded(
                       child: Center(
-                        child: TextButton(
-                          onPressed: () => controller.setZoom(1.0),
-                          child: Text('${(controller.zoom * 100).round()}% · Reset'),
+                        child: Text(
+                          '${(controller.zoom * 100).round()}%',
+                          style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                         ),
                       ),
                     ),
                     IconButton.outlined(
+                      tooltip: 'Zoom in',
                       onPressed: () =>
                           controller.setZoom(controller.zoom + 0.15),
-                      icon: const Icon(Icons.add_rounded),
+                      icon: const Icon(LucideIcons.plus, size: 16),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      tooltip: 'Reset zoom',
+                      onPressed: () => controller.setZoom(1.0),
+                      icon: const Icon(LucideIcons.rotateCcw, size: 16),
                     ),
                   ],
                 ),
-                if (isTeacher && onToggleLock != null) ...[
-                  const SizedBox(height: 10),
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      onToggleLock!();
-                    },
-                    icon: Icon(
-                      board.isLocked
-                          ? Icons.lock_open_rounded
-                          : Icons.lock_rounded,
-                    ),
-                    label: Text(
-                      board.isLocked ? 'Unlock Board' : 'Lock Board',
-                    ),
+                const SizedBox(height: 16),
+                FilledButton.tonalIcon(
+                  onPressed: controller.toggleLockBoardWidth,
+                  icon: Icon(
+                    controller.lockBoardWidth
+                        ? LucideIcons.lock
+                        : LucideIcons.lockOpen,
+                    size: 16,
                   ),
-                ],
+                  label: Text(
+                    controller.lockBoardWidth
+                        ? 'Board Width Locked (Unlock)'
+                        : 'Lock Board Width',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Locks horizontal scrolling so you only scroll vertically.',
+                  style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                        color: pallet.mutedForeground,
+                      ),
+                ),
               ],
             ),
           ),
@@ -346,242 +438,361 @@ class _BoardBottomActionDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     final questionCount = board.questions.length;
+    final btnSize = compact ? 31.0 : 34.0;
+    final iconSize = compact ? 16.0 : 17.5;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: BoxDecoration(
-        color: pallet.card.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: pallet.border.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isTeacher || !isReadOnly)
-            PopupMenuButton<String>(
-              tooltip: 'Add to board',
-              onSelected: (value) {
-                if (value == 'question') onAttachQuestion?.call();
-                if (value == 'note') onAddStickyNote?.call();
-                if (value == 'import') onImportFromLesson?.call();
-                if (value == 'code') onCycleSurfaceView?.call();
-              },
-              itemBuilder: (_) => [
-                if (isTeacher)
-                  PopupMenuItem(
-                    value: 'question',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.quiz_outlined,
-                          size: 18,
-                          color: pallet.primary,
-                        ),
-                        const SizedBox(width: 10),
-                        const Text('Question bank'),
-                        if (questionCount > 0) ...[
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: pallet.primary.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '$questionCount',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: pallet.primary,
+    final layoutIcon = switch (surfaceViewKey) {
+      'code' => LucideIcons.terminal,
+      'split' => LucideIcons.columns2,
+      _ => LucideIcons.penLine,
+    };
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Container(
+        padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: pallet.card.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: pallet.border.withValues(alpha: 0.85)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 1. Insert (+) popup — positioned ABOVE the toolbar
+            if (isTeacher || !isReadOnly)
+              PopupMenuButton<String>(
+                tooltip: 'Insert onto board',
+                position: PopupMenuPosition.over,
+                offset: const Offset(0, -255),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'question':
+                      onAttachQuestion?.call();
+                    case 'image':
+                      onInsertImage?.call();
+                    case 'pdf':
+                      onInsertPdf?.call();
+                    case 'code':
+                      onInsertCodeBlock?.call();
+                    case 'graph':
+                      onInsertGraph?.call();
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (isTeacher)
+                    PopupMenuItem(
+                      value: 'question',
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.fileQuestionMark,
+                            size: 16,
+                            color: pallet.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          const Text('Question bank'),
+                          if (questionCount > 0) ...[
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pallet.primary.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$questionCount',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: pallet.primary,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
-                  ),
-                const PopupMenuItem(
-                  value: 'note',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.sticky_note_2_outlined,
-                        size: 18,
-                        color: Color(0xFFF59E0B),
                       ),
-                      SizedBox(width: 10),
-                      Text('Sticky note'),
-                    ],
-                  ),
-                ),
-                if (isTeacher)
+                    ),
                   const PopupMenuItem(
-                    value: 'import',
+                    value: 'image',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.download_for_offline_outlined,
-                          size: 18,
-                          color: Color(0xFF0EA5E9),
-                        ),
+                        Icon(LucideIcons.imagePlus, size: 16),
                         SizedBox(width: 10),
-                        Text('Import from lesson'),
+                        Text('Image'),
                       ],
                     ),
                   ),
-                PopupMenuItem(
-                  value: 'code',
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.code_rounded,
-                        size: 18,
-                        color: Color(0xFF8B5CF6),
+                  const PopupMenuItem(
+                    value: 'pdf',
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.fileText, size: 16),
+                        SizedBox(width: 10),
+                        Text('PDF document'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'code',
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.codeXml, size: 16),
+                        SizedBox(width: 10),
+                        Text('Code block'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'graph',
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.chartLine, size: 16),
+                        SizedBox(width: 10),
+                        Text('Interactive graph'),
+                      ],
+                    ),
+                  ),
+                ],
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: btnSize,
+                      height: btnSize,
+                      decoration: BoxDecoration(
+                        color: pallet.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
                       ),
-                      const SizedBox(width: 10),
-                      Text(isCodeOrSplit ? 'Back to Board' : 'Code Studio'),
-                    ],
-                  ),
-                ),
-              ],
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: pallet.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(11),
+                      child: Icon(
+                        LucideIcons.plus,
+                        size: iconSize,
+                        color: pallet.primary,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 20,
-                      color: pallet.primary,
-                    ),
-                  ),
-                  if (questionCount > 0 && isTeacher)
-                    Positioned(
-                      right: -3,
-                      top: -3,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: pallet.primary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '$questionCount',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                    if (questionCount > 0 && isTeacher)
+                      Positioned(
+                        right: -3,
+                        top: -3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: pallet.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$questionCount',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          if (isTeacher || isPlanOpen) ...[
-            const SizedBox(width: 4),
-            _ActionIconBtn(
-              icon: Icons.menu_book_outlined,
-              tooltip: 'Lesson Guide',
-              active: isPlanOpen,
-              onTap: onTogglePlan ?? () {},
-            ),
-          ],
-          if (onCycleSurfaceView != null) ...[
-            const SizedBox(width: 4),
-            _ActionIconBtn(
-              icon: isCodeOrSplit ? Icons.draw_outlined : Icons.code_rounded,
-              tooltip: isCodeOrSplit ? 'Board view' : 'Code Studio / Split',
-              active: isCodeOrSplit,
-              onTap: onCycleSurfaceView!,
-            ),
-          ],
-          const SizedBox(width: 4),
-          _ActionIconBtn(
-            icon: Icons.settings_outlined,
-            tooltip: 'Board settings & zoom',
-            active: false,
-            onTap: () => _openSettingsSheet(context),
-          ),
-          Container(
-            width: 1,
-            height: 20,
-            margin: const EdgeInsets.symmetric(horizontal: 5),
-            color: pallet.border.withValues(alpha: 0.8),
-          ),
-          BlocBuilder<BoardLiveKitCubit, BoardLiveKitState>(
-            builder: (context, lkState) {
-              final cubit = context.read<BoardLiveKitCubit>();
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _LiveMediaButton(
-                    icon: lkState.isMicEnabled
-                        ? Icons.mic_none_rounded
-                        : Icons.mic_off_outlined,
-                    active: lkState.isMicEnabled,
-                    tooltip: lkState.isMicEnabled
-                        ? 'Mute microphone'
-                        : 'Unmute microphone',
-                    onTap: cubit.toggleMic,
+
+            // 2. Teacher's Lesson Guide drawer
+            if (isTeacher || isPlanOpen) ...[
+              const SizedBox(width: 3),
+              _ActionIconBtn(
+                icon: LucideIcons.bookOpenText,
+                tooltip: 'Lesson Guide',
+                active: isPlanOpen,
+                size: btnSize,
+                iconSize: iconSize,
+                onTap: onTogglePlan ?? () {},
+              ),
+            ],
+
+            // 3. Layout mode popup (Board Only / Code Studio / Split Screen) ABOVE toolbar
+            if (onSelectSurfaceView != null) ...[
+              const SizedBox(width: 3),
+              PopupMenuButton<String>(
+                tooltip: 'Workspace layout',
+                position: PopupMenuPosition.over,
+                offset: const Offset(0, -165),
+                initialValue: surfaceViewKey,
+                onSelected: onSelectSurfaceView,
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem(
+                    value: 'board',
+                    checked: surfaceViewKey == 'board',
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.penLine, size: 15),
+                        SizedBox(width: 8),
+                        Text('Board Only'),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 4),
-                  _LiveMediaButton(
-                    icon: lkState.isCameraEnabled
-                        ? Icons.videocam_outlined
-                        : Icons.videocam_off_outlined,
-                    active: lkState.isCameraEnabled,
-                    tooltip: lkState.isCameraEnabled
-                        ? 'Turn off camera'
-                        : 'Turn on camera',
-                    onTap: cubit.toggleCamera,
+                  CheckedPopupMenuItem(
+                    value: 'code',
+                    checked: surfaceViewKey == 'code',
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.terminal, size: 15),
+                        SizedBox(width: 8),
+                        Text('Code Studio'),
+                      ],
+                    ),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'split',
+                    checked: surfaceViewKey == 'split',
+                    child: const Row(
+                      children: [
+                        Icon(LucideIcons.columns2, size: 15),
+                        SizedBox(width: 8),
+                        Text('Split Screen'),
+                      ],
+                    ),
                   ),
                 ],
-              );
-            },
-          ),
-          if (onLeaveSession != null) ...[
-            const SizedBox(width: 4),
-            Tooltip(
-              message: 'Leave board',
-              child: InkWell(
-                onTap: onLeaveSession,
-                borderRadius: BorderRadius.circular(11),
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  width: btnSize,
+                  height: btnSize,
                   decoration: BoxDecoration(
-                    color: pallet.destructive.withValues(alpha: 0.12),
+                    color: surfaceViewKey != 'board'
+                        ? pallet.primary.withValues(alpha: 0.14)
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Icon(
-                    Icons.call_end_rounded,
-                    size: 17,
-                    color: pallet.destructive,
+                    layoutIcon,
+                    size: iconSize,
+                    color: surfaceViewKey != 'board'
+                        ? pallet.primary
+                        : pallet.foreground,
                   ),
                 ),
               ),
+            ],
+
+            // 4. Classroom Chat drawer
+            if (onToggleChat != null) ...[
+              const SizedBox(width: 3),
+              _ActionIconBtn(
+                icon: LucideIcons.messageSquare,
+                tooltip: 'Classroom Chat',
+                active: isChatOpen,
+                size: btnSize,
+                iconSize: iconSize,
+                onTap: onToggleChat!,
+              ),
+            ],
+
+            // 5. Lock Board Width (horizontal scroll lock only)
+            const SizedBox(width: 3),
+            _ActionIconBtn(
+              icon: controller.lockBoardWidth
+                  ? LucideIcons.lock
+                  : LucideIcons.lockOpen,
+              tooltip: controller.lockBoardWidth
+                  ? 'Unlock horizontal scroll'
+                  : 'Lock horizontal scroll',
+              active: controller.lockBoardWidth,
+              size: btnSize,
+              iconSize: iconSize,
+              onTap: controller.toggleLockBoardWidth,
             ),
+
+            // 6. Settings gear
+            const SizedBox(width: 3),
+            _ActionIconBtn(
+              icon: LucideIcons.settings,
+              tooltip: 'Board settings & zoom',
+              active: false,
+              size: btnSize,
+              iconSize: iconSize,
+              onTap: () => _openSettingsSheet(context),
+            ),
+
+            Container(
+              width: 1,
+              height: 18,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              color: pallet.border.withValues(alpha: 0.8),
+            ),
+
+            // 7. LiveKit Mic & Camera
+            BlocBuilder<BoardLiveKitCubit, BoardLiveKitState>(
+              builder: (context, lkState) {
+                final cubit = context.read<BoardLiveKitCubit>();
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _LiveMediaButton(
+                      icon: lkState.isMicEnabled
+                          ? LucideIcons.mic
+                          : LucideIcons.micOff,
+                      active: lkState.isMicEnabled,
+                      tooltip: lkState.isMicEnabled
+                          ? 'Mute microphone'
+                          : 'Unmute microphone',
+                      size: btnSize,
+                      iconSize: iconSize,
+                      onTap: cubit.toggleMic,
+                    ),
+                    const SizedBox(width: 3),
+                    _LiveMediaButton(
+                      icon: lkState.isCameraEnabled
+                          ? LucideIcons.video
+                          : LucideIcons.videoOff,
+                      active: lkState.isCameraEnabled,
+                      tooltip: lkState.isCameraEnabled
+                          ? 'Turn off camera'
+                          : 'Turn on camera',
+                      size: btnSize,
+                      iconSize: iconSize,
+                      onTap: cubit.toggleCamera,
+                    ),
+                  ],
+                );
+              },
+            ),
+
+            // 8. Leave session
+            if (onLeaveSession != null) ...[
+              const SizedBox(width: 3),
+              Tooltip(
+                message: 'Leave board',
+                child: InkWell(
+                  onTap: onLeaveSession,
+                  borderRadius: BorderRadius.circular(11),
+                  child: Container(
+                    width: btnSize,
+                    height: btnSize,
+                    decoration: BoxDecoration(
+                      color: pallet.destructive.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      LucideIcons.phoneOff,
+                      size: iconSize - 1,
+                      color: pallet.destructive,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -605,7 +816,8 @@ class _SurfaceChoiceChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected
               ? pallet.primary.withValues(alpha: 0.12)
@@ -634,12 +846,16 @@ class _ActionIconBtn extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.active,
+    required this.size,
+    required this.iconSize,
     required this.onTap,
   });
 
   final IconData icon;
   final String tooltip;
   final bool active;
+  final double size;
+  final double iconSize;
   final VoidCallback onTap;
 
   @override
@@ -651,8 +867,8 @@ class _ActionIconBtn extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(11),
         child: Container(
-          width: 34,
-          height: 34,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: active
                 ? pallet.primary.withValues(alpha: 0.14)
@@ -661,7 +877,7 @@ class _ActionIconBtn extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 18,
+            size: iconSize,
             color: active ? pallet.primary : pallet.foreground,
           ),
         ),
@@ -675,12 +891,16 @@ class _LiveMediaButton extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.tooltip,
+    required this.size,
+    required this.iconSize,
     required this.onTap,
   });
 
   final IconData icon;
   final bool active;
   final String tooltip;
+  final double size;
+  final double iconSize;
   final VoidCallback onTap;
 
   @override
@@ -692,8 +912,8 @@ class _LiveMediaButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(11),
         child: Container(
-          width: 34,
-          height: 34,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: active
                 ? const Color(0xFF10B981).withValues(alpha: 0.14)
@@ -702,7 +922,7 @@ class _LiveMediaButton extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 17,
+            size: iconSize - 0.5,
             color: active ? const Color(0xFF10B981) : pallet.mutedForeground,
           ),
         ),

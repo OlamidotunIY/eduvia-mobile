@@ -80,6 +80,17 @@ class _MessagesRoomPageState extends State<MessagesRoomPage> {
                   ),
                 );
               },
+              onToggleReaction: (messageId, emoji) {
+                if (user == null) return;
+                bloc.add(
+                  MessagesReactionToggled(
+                    conversationId: widget.conversationId,
+                    messageId: messageId,
+                    userId: user.id,
+                    emoji: emoji,
+                  ),
+                );
+              },
             );
           },
         ),

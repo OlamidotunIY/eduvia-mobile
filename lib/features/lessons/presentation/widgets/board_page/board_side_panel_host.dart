@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
@@ -86,7 +87,7 @@ class BoardSidePanelHost extends StatelessWidget {
   }
 }
 
-/// Modal backdrop + right-aligned drawer wrapper for compact screens.
+/// Blurred modal backdrop + right-aligned overlay drawer (never pushes board).
 class BoardCompactSideDrawerOverlay extends StatelessWidget {
   const BoardCompactSideDrawerOverlay({
     super.key,
@@ -105,16 +106,23 @@ class BoardCompactSideDrawerOverlay extends StatelessWidget {
       children: [
         GestureDetector(
           onTap: onDismiss,
-          child: Container(
-            color: context.pallet.foreground.withValues(alpha: 0.35),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.30),
+            ),
           ),
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: SizedBox(
-            width: math.min(390.0, maxWidth * 0.9),
-            height: double.infinity,
-            child: child,
+          child: Material(
+            elevation: 18,
+            color: context.pallet.background,
+            child: SizedBox(
+              width: math.min(410.0, maxWidth * 0.9),
+              height: double.infinity,
+              child: child,
+            ),
           ),
         ),
       ],

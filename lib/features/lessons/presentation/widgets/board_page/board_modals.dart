@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_classwork_panels.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/question_bank_sheet.dart';
@@ -11,12 +12,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 abstract final class BoardModals {
   static void openAttachQuestionSheet(
     BuildContext context,
-    BoardLoaded state,
-  ) {
+    BoardLoaded state, {
+    ValueChanged<QuestionBankItem>? onWriteQuestion,
+    ValueChanged<QuestionBankItem>? onWriteSolution,
+  }) {
     final bloc = context.read<BoardBloc>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       useSafeArea: true,
       builder: (_) => BlocProvider.value(
         value: bloc,
@@ -26,6 +30,8 @@ abstract final class BoardModals {
           boardId: state.board.id,
           attachedQuestionIds:
               state.board.questions.map((q) => q.questionId).toSet(),
+          onWriteQuestion: onWriteQuestion,
+          onWriteSolution: onWriteSolution,
         ),
       ),
     );
