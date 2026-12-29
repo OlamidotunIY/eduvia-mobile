@@ -86,7 +86,7 @@ void setupLessonsDependencies() {
     ..registerFactory(
       () => BoardRealtimeDataSource(sl<SecureStorageService>()),
     )
-    ..registerFactory(
+    ..registerLazySingleton(
       () => BoardLiveKitCubit(sl<ApiClient>()),
     )
     ..registerFactory(

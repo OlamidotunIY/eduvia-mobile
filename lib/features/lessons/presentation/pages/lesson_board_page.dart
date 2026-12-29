@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:eduvia_mobile/core/common/cubits/active_lesson_session/active_lesson_session_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
@@ -73,7 +74,8 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
     }
     _rtSubs.clear();
     _realtime?.dispose();
-    _liveKitCubit?.close();
+    // Do NOT close or hang up the singleton BoardLiveKitCubit here:
+    // navigating back keeps the call active via ActiveLessonSessionCubit.
     _chatBloc?.close();
     _scrollController.dispose();
     _canvasController?.dispose();
@@ -157,7 +159,24 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
   }
 
   Future<void> _handleBack(BuildContext context) async {
+    // Back minimizes the classroom call so audio stays live across navigation.
+    if (sl.isRegistered<ActiveLessonSessionCubit>()) {
+      sl<ActiveLessonSessionCubit>().minimize();
+    }
+    await BoardOrientationGuard.restoreSystemDefaults();
+    if (!context.mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(HomePaths.home);
+    }
+  }
+
+  Future<void> _handleHangUp(BuildContext context) async {
     await _liveKitCubit?.leaveRoom();
+    if (sl.isRegistered<ActiveLessonSessionCubit>()) {
+      sl<ActiveLessonSessionCubit>().clear();
+    }
     await _realtime?.disconnect();
     await BoardOrientationGuard.restoreSystemDefaults();
     if (!context.mounted) return;
@@ -388,6 +407,8 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                         // Floating Top-Right Participants Pill + Dropdown
                         BoardVideoSidebar(
                           boardId: board.id,
+                          lessonId: board.lessonId,
+                          sessionTitle: 'Lesson Session',
                           displayName: displayName,
                           isDarkSurface: isDarkCanvas,
                         ),
@@ -551,7 +572,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                   _ => _BoardSurfaceView.board,
                                 };
                               }),
-                              onLeaveSession: () => _handleBack(context),
+                              onLeaveSession: () => _handleHangUp(context),
                             ),
                           ),
 

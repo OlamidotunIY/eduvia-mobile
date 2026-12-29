@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/cubits/active_lesson_session/active_lesson_session_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
@@ -33,5 +34,6 @@ void setupCoreDependencies() {
     ..registerLazySingleton(AppUserCubit.new)
     ..registerLazySingleton(RbacCubit.new)
     ..registerLazySingleton(AppWorkspaceModeCubit.new)
+    ..registerLazySingleton(ActiveLessonSessionCubit.new)
     ..registerLazySingleton(() => PendingDeepLinkCoordinator(storage: sl()));
 }

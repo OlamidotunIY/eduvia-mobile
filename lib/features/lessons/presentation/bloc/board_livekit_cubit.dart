@@ -1,5 +1,10 @@
 import 'dart:async';
 
+/// Purpose: Manages the LiveKit WebRTC room for a Lesson Board across navigation.
+/// Responsibilities: Joins/leaves LiveKit rooms, applies DB-persisted A/V defaults, toggles mic/cam, and mirrors status into ActiveLessonSessionCubit.
+/// Non-responsibilities: Does not own navigation or UI widgets.
+/// Collaborators: ActiveLessonSessionCubit, UserSettingsCubit, ApiClient, BoardVideoSidebar.
+import 'package:eduvia_mobile/core/common/cubits/active_lesson_session/active_lesson_session_cubit.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
@@ -71,16 +76,47 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
   final ApiClient? _apiClient;
   Room? _room;
   EventsListener<RoomEvent>? _listener;
+  String? _activeBoardId;
+
+  String? get activeBoardId => _activeBoardId;
+
+  void _syncActiveSession() {
+    if (!sl.isRegistered<ActiveLessonSessionCubit>()) return;
+    sl<ActiveLessonSessionCubit>().syncRoomStatus(
+      isConnected: state.status == BoardLiveKitStatus.connected,
+      isConnecting: state.status == BoardLiveKitStatus.connecting,
+      isMicEnabled: state.isMicEnabled,
+    );
+  }
 
   Future<void> joinRoom({
     required String boardId,
     required String displayName,
+    String? lessonId,
+    String? sessionTitle,
   }) async {
     final apiClient = _apiClient;
     if (apiClient == null) return;
-    if (state.status == BoardLiveKitStatus.connecting ||
-        state.status == BoardLiveKitStatus.connected) {
+    if (_activeBoardId == boardId &&
+        (state.status == BoardLiveKitStatus.connecting ||
+            state.status == BoardLiveKitStatus.connected)) {
+      if (sl.isRegistered<ActiveLessonSessionCubit>()) {
+        sl<ActiveLessonSessionCubit>().restore();
+      }
       return;
+    }
+    if (_activeBoardId != null && _activeBoardId != boardId) {
+      await leaveRoom();
+    }
+    _activeBoardId = boardId;
+    if (lessonId != null && sl.isRegistered<ActiveLessonSessionCubit>()) {
+      sl<ActiveLessonSessionCubit>().attachSession(
+        lessonId: lessonId,
+        boardId: boardId,
+        title: sessionTitle ?? 'Live Lesson',
+        onToggleMic: toggleMic,
+        onHangUp: leaveRoom,
+      );
     }
 
     emit(
@@ -177,6 +213,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
         ),
       );
       _syncParticipants();
+      _syncActiveSession();
     } catch (err) {
       emit(
         state.copyWith(
@@ -201,6 +238,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
         isCameraEnabled: room.localParticipant?.isCameraEnabled() ?? false,
       ),
     );
+    _syncActiveSession();
   }
 
   Future<void> toggleMic() async {
@@ -214,6 +252,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
     try {
       await lp.setMicrophoneEnabled(next);
       emit(state.copyWith(isMicEnabled: next));
+      _syncActiveSession();
     } catch (_) {}
   }
 
@@ -248,6 +287,7 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
   }
 
   Future<void> leaveRoom() async {
+    _activeBoardId = null;
     await _listener?.dispose();
     _listener = null;
     final room = _room;
@@ -255,6 +295,9 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
     if (room != null) {
       await room.disconnect();
       await room.dispose();
+    }
+    if (sl.isRegistered<ActiveLessonSessionCubit>()) {
+      sl<ActiveLessonSessionCubit>().clear();
     }
     if (!isClosed) {
       emit(const BoardLiveKitState());

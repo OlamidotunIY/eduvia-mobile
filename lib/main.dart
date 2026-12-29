@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:eduvia_mobile/core/common/cubits/active_lesson_session/active_lesson_session_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
+import 'package:eduvia_mobile/core/common/widgets/floating_lesson_session_bar.dart';
 import 'package:eduvia_mobile/core/common/widgets/server_waking_overlay.dart';
 import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
@@ -27,6 +29,7 @@ import 'package:eduvia_mobile/features/onboarding/di/onboarding_injection.dart';
 import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
+import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -110,6 +113,7 @@ class _EduviaAppState extends State<EduviaApp> {
         BlocProvider.value(value: sl<AppUserCubit>()),
         BlocProvider.value(value: sl<RbacCubit>()),
         BlocProvider.value(value: sl<AppWorkspaceModeCubit>()),
+        BlocProvider.value(value: sl<ActiveLessonSessionCubit>()),
         BlocProvider.value(value: sl<AppThemeCubit>()),
         BlocProvider.value(value: sl<UserSettingsCubit>()),
         BlocProvider.value(value: _authBloc),
@@ -148,6 +152,10 @@ class _EduviaAppState extends State<EduviaApp> {
                 child: Stack(
                   children: [
                     child,
+                    FloatingLessonSessionBar(
+                      onReturnToBoard: (lessonId) =>
+                          _appRouter.router.push(LessonsPaths.board(lessonId)),
+                    ),
                     Positioned.fill(
                       child: ServerWakingOverlay(
                         coordinator: sl<ServerWakeCoordinator>(),

@@ -12,11 +12,15 @@ class BoardVideoSidebar extends StatefulWidget {
     super.key,
     required this.boardId,
     required this.displayName,
+    this.lessonId,
+    this.sessionTitle,
     this.isDarkSurface = false,
   });
 
   final String boardId;
   final String displayName;
+  final String? lessonId;
+  final String? sessionTitle;
   final bool isDarkSurface;
 
   @override
@@ -35,6 +39,8 @@ class _BoardVideoSidebarState extends State<BoardVideoSidebar> {
       context.read<BoardLiveKitCubit>().joinRoom(
             boardId: widget.boardId,
             displayName: widget.displayName,
+            lessonId: widget.lessonId,
+            sessionTitle: widget.sessionTitle,
           );
     });
   }
