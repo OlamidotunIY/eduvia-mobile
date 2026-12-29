@@ -1,7 +1,10 @@
+/// Purpose: Web-parity Overview tab for ClassroomDetailPage (2x2 grid: Upcoming lessons, Classroom information, Recent lessons with centered empty state, and Learners panel beside it).
+/// Responsibilities: Presents summary cards matching eduvia-web's Overview layout without duplicating the Lesson schedule table (moved exclusively to the Lessons tab).
+/// Non-responsibilities: Does not mutate lessons or learners; delegates navigation and actions upward.
+/// Collaborators: ClassroomDetailPage, EduviaCard, EduviaEmptyState, LessonStatusBadge, EduviaKeyValueCard.
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/common/utils/lesson_date_formatter.dart';
-import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_info_banner.dart';
@@ -13,12 +16,8 @@ import 'package:eduvia_mobile/features/classrooms/presentation/bloc/classroom_de
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Web-aligned Overview tab for [ClassroomDetailPage]:
-/// Upcoming lessons card, Classroom information card, Recent lessons card,
-/// and Lesson schedule DataTable with Schedule button on top.
 class ClassroomOverviewTab extends StatelessWidget {
   const ClassroomOverviewTab({
     super.key,
@@ -27,6 +26,7 @@ class ClassroomOverviewTab extends StatelessWidget {
     required this.canSchedule,
     required this.onSchedule,
     this.onOpenLearnersTab,
+    this.teacherName,
   });
 
   final User user;
@@ -34,6 +34,7 @@ class ClassroomOverviewTab extends StatelessWidget {
   final bool canSchedule;
   final VoidCallback onSchedule;
   final VoidCallback? onOpenLearnersTab;
+  final String? teacherName;
 
   @override
   Widget build(BuildContext context) {
@@ -47,318 +48,227 @@ class ClassroomOverviewTab extends StatelessWidget {
       classroom.recurrence.startTime,
     );
     final activeLearners = state.students.where((s) => s.isActive).toList();
+    final now = DateTime.now();
 
     final upcoming = state.lessons
-        .where((l) => l.status.isLive || l.status.isScheduled)
-        .take(2)
+        .where((l) => l.isCurrentlyLiveNow(now: now) || l.status.isScheduled || (l.status.isLive && !l.isCurrentlyLiveNow(now: now)))
+        .take(3)
         .toList();
     final recent = state.lessons
-        .where((l) => !l.status.isLive && !l.status.isScheduled)
+        .where((l) => l.status.isEnded || l.status.isCancelledOrNoShow)
         .take(3)
         .toList();
 
-    final upcomingCard = EduviaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.calendarDays, size: 16, color: pallet.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Upcoming lessons',
-                style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Next scheduled sessions for this classroom.',
-            style: textTheme.bodySmall?.copyWith(color: pallet.mutedForeground),
-          ),
-          const SizedBox(height: 12),
-          if (upcoming.isEmpty)
-            EduviaEmptyState(
-              compact: true,
-              icon: LucideIcons.calendar,
-              title: 'No upcoming lessons',
-              description: canSchedule
-                  ? 'Schedule a lesson to start teaching on the Learning Board.'
-                  : 'Scheduled sessions will appear here.',
+    final resolvedTeacher = teacherName?.trim().isNotEmpty == true
+        ? teacherName!.trim()
+        : (classroom.primaryTeacherId == user.id
+              ? '${user.firstName} ${user.lastName}'.trim()
+              : (classroom.primaryTeacherId.isEmpty ? 'Unassigned' : 'Assigned teacher'));
+
+    final upcomingCard = _OverviewCardShell(
+      icon: LucideIcons.calendarDays,
+      title: 'Upcoming lessons',
+      subtitle: 'Next scheduled sessions for this classroom.',
+      child: upcoming.isEmpty
+          ? _CenteredOverviewEmpty(
+              icon: LucideIcons.calendarDays,
+              title: 'No upcoming lessons yet',
+              description:
+                  'Scheduled lessons will be shown here as soon as they are available.',
               actionLabel: canSchedule ? 'Schedule lesson' : null,
               onAction: canSchedule ? onSchedule : null,
             )
-          else
-            _LessonMiniList(
-              lessons: upcoming,
-              classroomName: classroom.name,
-            ),
-        ],
-      ),
+          : _LessonMiniList(lessons: upcoming, now: now),
     );
 
-    final infoCard = EduviaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.info, size: 16, color: pallet.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Classroom information',
-                style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
+    final infoCard = _OverviewCardShell(
+      icon: LucideIcons.info,
+      title: 'Classroom information',
+      subtitle: 'Key details about this classroom.',
+      child: EduviaKeyValueCard(
+        borderless: true,
+        items: [
+          EduviaKeyValueItem(
+            label: 'Recurrence',
+            value: 'Weekly ($days)',
           ),
-          const SizedBox(height: 3),
-          Text(
-            'Key details about this classroom.',
-            style: textTheme.bodySmall?.copyWith(color: pallet.mutedForeground),
+          EduviaKeyValueItem(
+            label: 'Start time',
+            value: time,
           ),
-          const SizedBox(height: 12),
-          EduviaKeyValueCard(
-            borderless: true,
-            items: [
-              EduviaKeyValueItem(
-                label: 'Recurrence',
-                value: 'Weekly ($days)',
-              ),
-              EduviaKeyValueItem(label: 'Start time', value: time),
-              EduviaKeyValueItem(
-                label: 'Timezone',
-                value: classroom.recurrence.timezone,
-              ),
-              EduviaKeyValueItem(
-                label: 'Duration',
-                value: '${classroom.lessonDurationMins} minutes',
-              ),
-              EduviaKeyValueItem(
-                label: 'Capacity',
-                value: classroom.maxStudents != null
-                    ? '${classroom.maxStudents} learners'
-                    : '${activeLearners.length} learners',
-              ),
-            ],
+          EduviaKeyValueItem(
+            label: 'Timezone',
+            value: classroom.recurrence.timezone,
+          ),
+          EduviaKeyValueItem(
+            label: 'Duration',
+            value: '${classroom.lessonDurationMins} minutes',
+          ),
+          EduviaKeyValueItem(
+            label: 'Capacity',
+            value: classroom.maxStudents != null
+                ? '${classroom.maxStudents} learners'
+                : '${activeLearners.length} learners',
+          ),
+          EduviaKeyValueItem(
+            label: 'Primary teacher',
+            value: resolvedTeacher,
           ),
         ],
       ),
     );
 
-    final recentCard = EduviaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.history, size: 16, color: pallet.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Recent lessons',
-                style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Recently held lessons and their status.',
-            style: textTheme.bodySmall?.copyWith(color: pallet.mutedForeground),
-          ),
-          const SizedBox(height: 12),
-          if (recent.isEmpty)
-            Text(
-              'No past lessons recorded yet.',
-              style: textTheme.bodySmall?.copyWith(color: pallet.mutedForeground),
+    final recentCard = _OverviewCardShell(
+      icon: LucideIcons.history,
+      title: 'Recent lessons',
+      subtitle: 'Recently held lessons and their status.',
+      child: recent.isEmpty
+          ? const _CenteredOverviewEmpty(
+              icon: LucideIcons.history,
+              title: 'No recent lessons yet',
+              description:
+                  'Recently held lessons will be shown here as soon as they are available.',
             )
-          else
-            _LessonMiniList(
-              lessons: recent,
-              classroomName: classroom.name,
-            ),
-        ],
-      ),
+          : _LessonMiniList(lessons: recent, now: now),
     );
 
-    final scheduleTableCard = EduviaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(LucideIcons.calendarDays, size: 16, color: pallet.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Lesson schedule',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'All scheduled sessions for this classroom.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: pallet.mutedForeground,
-                      ),
-                    ),
-                  ],
-                ),
+    final learnersCard = _OverviewCardShell(
+      icon: LucideIcons.users,
+      title: 'Learners',
+      subtitle: 'Enrolled learners in this classroom.',
+      trailing: onOpenLearnersTab != null
+          ? OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               ),
-              if (canSchedule)
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                  ),
-                  onPressed: onSchedule,
-                  icon: const Icon(LucideIcons.plus, size: 14),
-                  label: const Text('Schedule'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (state.lessons.isEmpty)
-            Text(
-              'No lessons scheduled yet.',
-              style: textTheme.bodySmall?.copyWith(color: pallet.mutedForeground),
+              onPressed: onOpenLearnersTab,
+              icon: const Icon(LucideIcons.arrowRight, size: 13),
+              label: const Text('Manage learners'),
             )
-          else
-            Container(
+          : null,
+      child: activeLearners.isEmpty
+          ? _CenteredOverviewEmpty(
+              icon: LucideIcons.users,
+              title: 'No learners enrolled',
+              description:
+                  'Add learners when you are ready to build this classroom roster.',
+              actionLabel: onOpenLearnersTab != null ? 'Add learner' : null,
+              onAction: onOpenLearnersTab,
+            )
+          : Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(color: pallet.border),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowHeight: 38,
-                  dataRowMinHeight: 46,
-                  dataRowMaxHeight: 54,
-                  horizontalMargin: 12,
-                  columnSpacing: 16,
-                  headingRowColor: WidgetStatePropertyAll(
-                    pallet.muted.withValues(alpha: 0.6),
-                  ),
-                  columns: const [
-                    DataColumn(label: Text('Date')),
-                    DataColumn(label: Text('Topic')),
-                    DataColumn(label: Text('Type')),
-                    DataColumn(label: Text('Duration')),
-                    DataColumn(label: Text('Status')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: state.lessons.take(8).map((lesson) {
-                    return DataRow(
-                      onSelectChanged: (_) =>
-                          context.push(LessonsPaths.detail(lesson.id)),
-                      cells: [
-                        DataCell(
-                          Text(
-                            DateFormat('MMM d · h:mm a')
-                                .format(lesson.scheduledAt.toLocal()),
-                            style: textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
+              child: Column(
+                children: [
+                  for (var i = 0; i < activeLearners.take(4).length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: pallet.border),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: pallet.primary.withValues(alpha: 0.14),
+                            child: Text(
+                              activeLearners[i].displayName.isNotEmpty
+                                  ? activeLearners[i].displayName[0].toUpperCase()
+                                  : 'L',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: pallet.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        DataCell(
-                          Text(
-                            '${classroom.name} lesson',
-                            style: textTheme.bodySmall,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  activeLearners[i].displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  'Learner',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: pallet.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        DataCell(
-                          EduviaBadge(
-                            label: lesson.isRecurring ? 'Lesson' : 'Extra lesson',
-                            variant: EduviaBadgeVariant.secondary,
-                            compact: true,
-                          ),
-                        ),
-                        DataCell(
-                          Text(
-                            '${lesson.durationMins} min',
-                            style: textTheme.bodySmall,
-                          ),
-                        ),
-                        DataCell(LessonStatusBadge(status: lesson.status)),
-                        DataCell(
-                          IconButton(
-                            tooltip: 'View lesson',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () =>
-                                context.push(LessonsPaths.detail(lesson.id)),
-                            icon: const Icon(LucideIcons.eye, size: 15),
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(growable: false),
-                ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-        ],
-      ),
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 800;
+        final isTwoCol = constraints.maxWidth >= 760;
+
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            isWide ? 24 : 16,
-            18,
-            isWide ? 24 : 16,
-            48,
+            isTwoCol ? 20 : 16,
+            16,
+            isTwoCol ? 20 : 16,
+            40,
           ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (user.isParent) ...[
-                    const EduviaInfoBanner(
-                      message:
-                          'Parent view: follow upcoming sessions, live status, and lesson outcomes.',
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  if (isWide)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 15,
-                          child: Column(
-                            children: [
-                              upcomingCard,
-                              const SizedBox(height: 16),
-                              recentCard,
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(flex: 10, child: infoCard),
-                      ],
-                    )
-                  else ...[
-                    upcomingCard,
-                    const SizedBox(height: 14),
-                    infoCard,
-                    const SizedBox(height: 14),
-                    recentCard,
-                  ],
-                  const SizedBox(height: 16),
-                  scheduleTableCard,
-                ],
-              ),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (user.isParent) ...[
+                const EduviaInfoBanner(
+                  message:
+                      'Read-only overview of your child\'s classroom schedule.',
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (isTwoCol) ...[
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: upcomingCard),
+                      const SizedBox(width: 16),
+                      Expanded(child: infoCard),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: recentCard),
+                      const SizedBox(width: 16),
+                      Expanded(child: learnersCard),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                upcomingCard,
+                const SizedBox(height: 14),
+                infoCard,
+                const SizedBox(height: 14),
+                recentCard,
+                const SizedBox(height: 14),
+                learnersCard,
+              ],
+            ],
           ),
         );
       },
@@ -366,22 +276,116 @@ class ClassroomOverviewTab extends StatelessWidget {
   }
 }
 
-class _LessonMiniList extends StatelessWidget {
-  const _LessonMiniList({
-    required this.lessons,
-    required this.classroomName,
+class _OverviewCardShell extends StatelessWidget {
+  const _OverviewCardShell({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+    this.trailing,
   });
 
-  final List<Lesson> lessons;
-  final String classroomName;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     final textTheme = Theme.of(context).textTheme;
+
+    return EduviaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 17, color: pallet.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: pallet.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _CenteredOverviewEmpty extends StatelessWidget {
+  const _CenteredOverviewEmpty({
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 168),
+      child: Center(
+        child: EduviaEmptyState(
+          compact: true,
+          icon: icon,
+          title: title,
+          description: description,
+          actionLabel: actionLabel,
+          onAction: onAction,
+        ),
+      ),
+    );
+  }
+}
+
+class _LessonMiniList extends StatelessWidget {
+  const _LessonMiniList({required this.lessons, required this.now});
+
+  final List<Lesson> lessons;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final pallet = context.pallet;
+    final textTheme = Theme.of(context).textTheme;
+
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: pallet.border),
       ),
       child: Column(
@@ -391,48 +395,37 @@ class _LessonMiniList extends StatelessWidget {
             InkWell(
               onTap: () => context.push(LessonsPaths.detail(lessons[i].id)),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
                 child: Row(
                   children: [
                     Icon(
-                      LucideIcons.calendar,
-                      size: 16,
+                      LucideIcons.calendarDays,
+                      size: 15,
                       color: pallet.mutedForeground,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DateFormat('EEE, MMM d · h:mm a')
-                                .format(lessons[i].scheduledAt.toLocal()),
-                            style: textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            '$classroomName lesson',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: pallet.mutedForeground,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    LessonStatusBadge(status: lessons[i].status),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                      child: Text(
+                        LessonDateFormatter.formatDateAndTime(
+                          lessons[i].scheduledAt,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      onPressed: () =>
-                          context.push(LessonsPaths.detail(lessons[i].id)),
-                      child: const Text('View', style: TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 8),
+                    LessonStatusBadge(
+                      status: lessons[i].isCurrentlyLiveNow(now: now)
+                          ? lessons[i].status
+                          : (lessons[i].status.isLive
+                                ? LessonStatus.scheduled
+                                : lessons[i].status),
                     ),
                   ],
                 ),

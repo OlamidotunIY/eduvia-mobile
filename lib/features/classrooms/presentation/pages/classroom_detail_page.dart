@@ -6,6 +6,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
+import 'package:eduvia_mobile/core/common/widgets/eduvia_page_header_row.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/common/widgets/schedule_lesson_sheet.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
@@ -186,7 +187,16 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
                   ),
                 ],
               ),
-              ClassroomDetailLoaded() => NestedScrollView(
+              ClassroomDetailLoaded() => Column(
+                children: [
+                  EduviaHeader(
+                    title: state.classroom.name,
+                    subtitle: 'Classroom overview & schedule',
+                    showBackButton: true,
+                    showBottomBorder: true,
+                  ),
+                  Expanded(
+                    child: NestedScrollView(
                 headerSliverBuilder: (context, _) => [
                   SliverToBoxAdapter(
                     child: _buildWebSummaryHeader(
@@ -282,11 +292,24 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
                           context.push(LessonsPaths.detail(lesson.id)),
                     ),
                     if (_isStaff) ...[
-                      ClassroomLearnersTab(state: state),
+                      ClassroomLearnersTab(
+                        state: state,
+                        onInviteParent: () => showSnackBar(
+                          context,
+                          'Invite parent from Eduvia Web or Messaging.',
+                        ),
+                        onEnrollLearners: () => showSnackBar(
+                          context,
+                          'Select a learner to enroll in this classroom.',
+                        ),
+                      ),
                       ClassroomSettingsTab(state: state),
                     ],
                   ],
                 ),
+              ),
+                  ),
+                ],
               ),
             },
           ),
@@ -319,84 +342,50 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
             : 'Lead Teacher');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1080),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Back link
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.arrowLeft,
-                        size: 15,
-                        color: pallet.mutedForeground,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Title + Active badge + Right actions (Edit + •••) strictly justified space-between
+          EduviaPageHeaderRow(
+            breakpoint: 520,
+            leading: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      classroom.name,
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'All classrooms',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: pallet.mutedForeground,
-                        ),
-                      ),
-                    ],
+                    ),
+                    EduviaBadge(
+                      label: statusLabel,
+                      variant: classroom.isActive
+                          ? EduviaBadgeVariant.primarySoft
+                          : EduviaBadgeVariant.outline,
+                      compact: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  classroom.primaryTeacherId.isEmpty
+                      ? 'No teacher assigned'
+                      : 'Teacher-led classroom · ${classroom.lessonDurationMins} min',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: pallet.mutedForeground,
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-
-              // Title + Active badge + Right actions (Edit + •••)
-              Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            classroom.name,
-                            style: textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          EduviaBadge(
-                            label: statusLabel,
-                            variant: classroom.isActive
-                                ? EduviaBadgeVariant.primarySoft
-                                : EduviaBadgeVariant.outline,
-                            compact: true,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        classroom.primaryTeacherId.isEmpty
-                            ? 'No teacher assigned'
-                            : 'Teacher-led classroom · ${classroom.lessonDurationMins} min',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: pallet.mutedForeground,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_isStaff)
-                    Row(
+              ],
+            ),
+            trailing: _isStaff
+                ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         OutlinedButton.icon(
@@ -469,9 +458,9 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
                           ),
                         ),
                       ],
-                    ),
-                ],
-              ),
+                    )
+                : null,
+          ),
               const SizedBox(height: 16),
 
               // 4 KPI Summary Cards (Teacher, Learners, Weekly schedule, Duration)
@@ -515,9 +504,7 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 }
 
