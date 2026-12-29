@@ -237,8 +237,10 @@ class ClassroomOverviewTab extends StatelessWidget {
         _ClassroomKpiTile(
           icon: Icons.verified_outlined,
           label: 'Status',
-          value: classroom.status.name[0].toUpperCase() +
-              classroom.status.name.substring(1),
+          value: classroom.status.isNotEmpty
+              ? classroom.status[0].toUpperCase() +
+                  classroom.status.substring(1)
+              : 'Active',
         ),
       ],
     );

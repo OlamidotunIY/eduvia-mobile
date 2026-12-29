@@ -117,8 +117,11 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
       _canvasController!.syncFromServer(board.canvasState);
       return;
     }
-    final boardPrefs = sl.isRegistered<UserSettingsCubit>()
-        ? sl<UserSettingsCubit>().state.settings.learningBoard
+    final settingsState = sl.isRegistered<UserSettingsCubit>()
+        ? sl<UserSettingsCubit>().state
+        : null;
+    final boardPrefs = settingsState is UserSettingsLoaded
+        ? settingsState.settings.learningBoard
         : const LearningBoardSettings();
     final serverState = board.canvasState;
     BoardCanvasState resolvedInitial;

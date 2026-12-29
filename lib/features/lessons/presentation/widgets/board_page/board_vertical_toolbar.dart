@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_dock/board_dock_popups.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ class _BoardVerticalToolbarState extends State<BoardVerticalToolbar> {
   static const _shapeTools = [
     (BoardDockToolId.line, 'Line', Icons.horizontal_rule_rounded),
     (BoardDockToolId.arrow, 'Arrow', Icons.north_east_rounded),
-    (BoardDockToolId.rectangle, 'Rectangle', Icons.crop_square_rounded),
+    (BoardDockToolId.rect, 'Rectangle', Icons.crop_square_rounded),
     (BoardDockToolId.ellipse, 'Circle', Icons.circle_outlined),
     (BoardDockToolId.triangle, 'Triangle', Icons.change_history_rounded),
     (BoardDockToolId.rightTriangle, 'Right Triangle', Icons.signal_cellular_null_rounded),
@@ -51,7 +52,7 @@ class _BoardVerticalToolbarState extends State<BoardVerticalToolbar> {
   bool _isShapeActive(BoardDockToolId t) =>
       t == BoardDockToolId.line ||
       t == BoardDockToolId.arrow ||
-      t == BoardDockToolId.rectangle ||
+      t == BoardDockToolId.rect ||
       t == BoardDockToolId.ellipse ||
       t == BoardDockToolId.triangle ||
       t == BoardDockToolId.rightTriangle;
@@ -230,7 +231,7 @@ class _BoardVerticalToolbarState extends State<BoardVerticalToolbar> {
                         primary: pallet.destructive,
                         onTap: () {
                           setState(() => _popover = _VerticalPopover.none);
-                          ctrl.clear();
+                          ctrl.clearDrawing();
                         },
                       ),
                     ],

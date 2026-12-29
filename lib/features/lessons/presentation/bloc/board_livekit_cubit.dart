@@ -92,8 +92,11 @@ class BoardLiveKitCubit extends Cubit<BoardLiveKitState> {
 
     try {
       // Read DB-persisted A/V preferences (default: mic OFF and camera OFF on join).
-      final av = sl.isRegistered<UserSettingsCubit>()
-          ? sl<UserSettingsCubit>().state.settings.audioVideo
+      final settingsState = sl.isRegistered<UserSettingsCubit>()
+          ? sl<UserSettingsCubit>().state
+          : null;
+      final av = settingsState is UserSettingsLoaded
+          ? settingsState.settings.audioVideo
           : const AudioVideoSettings();
 
       PermissionStatus? micStatus;
