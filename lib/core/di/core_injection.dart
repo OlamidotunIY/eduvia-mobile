@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
+import 'package:eduvia_mobile/core/network/server_wake_coordinator.dart';
 import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
@@ -17,8 +18,13 @@ void setupCoreDependencies() {
     ..registerLazySingleton(() => SecureStorageService(sl()))
     ..registerLazySingleton(() => const Uuid())
     ..registerLazySingleton(() => DeviceFingerprintService(sl(), sl()))
+    ..registerLazySingleton(ServerWakeCoordinator.new)
     ..registerLazySingleton(
-      () => ApiClient(sl(), deviceFingerprint: sl()),
+      () => ApiClient(
+        sl(),
+        deviceFingerprint: sl(),
+        serverWakeCoordinator: sl(),
+      ),
     )
     ..registerLazySingleton(
       () => PushNotificationService(client: sl(), storage: sl()),

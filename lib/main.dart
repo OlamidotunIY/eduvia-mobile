@@ -4,10 +4,12 @@ import 'package:app_links/app_links.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_theme/app_theme_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
+import 'package:eduvia_mobile/core/common/widgets/server_waking_overlay.dart';
 import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/di/core_injection.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
+import 'package:eduvia_mobile/core/network/server_wake_coordinator.dart';
 import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/auth/di/auth_injection.dart';
@@ -143,7 +145,16 @@ class _EduviaAppState extends State<EduviaApp> {
                       visual.reducedMotion || media.disableAnimations,
                   highContrast: visual.highContrast || media.highContrast,
                 ),
-                child: child,
+                child: Stack(
+                  children: [
+                    child,
+                    Positioned.fill(
+                      child: ServerWakingOverlay(
+                        coordinator: sl<ServerWakeCoordinator>(),
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
             routerConfig: _appRouter.router,

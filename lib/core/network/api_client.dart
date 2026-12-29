@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:eduvia_mobile/core/config/app_config.dart';
 import 'package:eduvia_mobile/core/device/device_fingerprint_service.dart';
+import 'package:eduvia_mobile/core/network/server_wake_coordinator.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
 import 'package:flutter/foundation.dart';
 
@@ -8,7 +9,9 @@ class ApiClient {
   ApiClient(
     this._storage, {
     DeviceFingerprintService? deviceFingerprint,
+    ServerWakeCoordinator? serverWakeCoordinator,
   }) : _deviceFingerprint = deviceFingerprint,
+       _serverWakeCoordinator = serverWakeCoordinator,
        dio = Dio(
         BaseOptions(
           baseUrl: AppConfig.apiBaseUrl,
@@ -25,6 +28,31 @@ class ApiClient {
           headers: const {'Content-Type': 'application/json'},
         ),
       ) {
+    _refreshDio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) async {
+          final wake = _serverWakeCoordinator;
+          final payload = wake?.extractWakingPayload(error);
+          if (wake != null &&
+              payload != null &&
+              error.requestOptions.extra['_wakeRetried'] != true) {
+            error.requestOptions.extra['_wakeRetried'] = true;
+            final ready = await wake.waitForServerReady(payload);
+            if (ready) {
+              try {
+                final retryResponse = await _refreshDio.fetch<dynamic>(
+                  error.requestOptions,
+                );
+                return handler.resolve(retryResponse);
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
+              }
+            }
+          }
+          handler.next(error);
+        },
+      ),
+    );
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -45,6 +73,24 @@ class ApiClient {
         },
         onError: (error, handler) async {
           _logError(error);
+          final wake = _serverWakeCoordinator;
+          final wakePayload = wake?.extractWakingPayload(error);
+          if (wake != null &&
+              wakePayload != null &&
+              error.requestOptions.extra['_wakeRetried'] != true) {
+            error.requestOptions.extra['_wakeRetried'] = true;
+            final ready = await wake.waitForServerReady(wakePayload);
+            if (ready) {
+              try {
+                final retryResponse = await dio.fetch<dynamic>(
+                  error.requestOptions,
+                );
+                return handler.resolve(retryResponse);
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
+              }
+            }
+          }
           if (_shouldRetryUnauthorized(error)) {
             final refreshedToken = await _refreshAccessToken();
             if (refreshedToken != null && refreshedToken.isNotEmpty) {
@@ -67,6 +113,7 @@ class ApiClient {
 
   final SecureStorageService _storage;
   final DeviceFingerprintService? _deviceFingerprint;
+  final ServerWakeCoordinator? _serverWakeCoordinator;
   final Dio dio;
   final Dio _refreshDio;
   Future<String?>? _refreshInFlight;
