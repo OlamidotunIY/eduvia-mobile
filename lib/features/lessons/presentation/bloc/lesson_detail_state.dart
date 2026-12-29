@@ -17,6 +17,10 @@ final class LessonDetailLoaded extends LessonDetailState {
   const LessonDetailLoaded({
     required this.lesson,
     this.board,
+    this.students = const [],
+    this.teacherName,
+    this.teacherImageUrl,
+    this.coverTeacherName,
     this.isSubmitting = false,
     this.feedbackMessage,
     this.feedbackIsError = false,
@@ -24,6 +28,10 @@ final class LessonDetailLoaded extends LessonDetailState {
 
   final Lesson lesson;
   final LessonBoard? board;
+  final List<ClassroomStudent> students;
+  final String? teacherName;
+  final String? teacherImageUrl;
+  final String? coverTeacherName;
   final bool isSubmitting;
   final String? feedbackMessage;
   final bool feedbackIsError;
@@ -31,6 +39,10 @@ final class LessonDetailLoaded extends LessonDetailState {
   LessonDetailLoaded copyWith({
     Lesson? lesson,
     LessonBoard? board,
+    List<ClassroomStudent>? students,
+    String? teacherName,
+    String? teacherImageUrl,
+    String? coverTeacherName,
     bool? isSubmitting,
     String? feedbackMessage,
     bool? feedbackIsError,
@@ -39,6 +51,10 @@ final class LessonDetailLoaded extends LessonDetailState {
     return LessonDetailLoaded(
       lesson: lesson ?? this.lesson,
       board: board ?? this.board,
+      students: students ?? this.students,
+      teacherName: teacherName ?? this.teacherName,
+      teacherImageUrl: teacherImageUrl ?? this.teacherImageUrl,
+      coverTeacherName: coverTeacherName ?? this.coverTeacherName,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       feedbackMessage: clearFeedback
           ? null

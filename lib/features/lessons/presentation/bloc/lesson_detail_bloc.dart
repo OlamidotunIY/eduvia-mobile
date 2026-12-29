@@ -1,5 +1,11 @@
+/// Purpose: Manages lesson detail state, board summary, active learner roster, and lifecycle actions.
+/// Responsibilities: Loads Lesson, LessonBoard, and active ClassroomStudent roster via domain use cases.
+/// Non-responsibilities: Performs no direct HTTP/Dio calls or UI rendering.
+/// Collaborators: GetLesson, GetBoardByLesson, ListClassroomStudents, LessonDetailPage.
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/features/classrooms/domain/entities/classroom_student.dart';
+import 'package:eduvia_mobile/features/classrooms/domain/usecases/list_classroom_students.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/cancel_lesson.dart';
 import 'package:eduvia_mobile/features/lessons/domain/usecases/complete_lesson.dart';
@@ -24,6 +30,7 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
     required CancelLesson cancelLesson,
     required MarkLessonNoShow markLessonNoShow,
     this.getBoardByLesson,
+    this.listClassroomStudents,
   }) : _getLesson = getLesson,
        _startLesson = startLesson,
        _completeLesson = completeLesson,
@@ -46,6 +53,7 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
   final CancelLesson _cancelLesson;
   final MarkLessonNoShow _markLessonNoShow;
   final GetBoardByLesson? getBoardByLesson;
+  final ListClassroomStudents? listClassroomStudents;
 
   Future<void> _onLoad(
     LessonDetailLoadRequested event,
@@ -62,14 +70,31 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
       (failure) async => emit(LessonDetailFailure(failure.message)),
       (lesson) async {
         LessonBoard? board;
+        List<ClassroomStudent> students = const [];
         final boardFetcher = getBoardByLesson;
-        if (boardFetcher != null) {
-          final boardRes = await boardFetcher(
-            GetBoardByLessonParams(lessonId: event.lessonId),
-          );
-          boardRes.fold((_) {}, (value) => board = value);
+        final studentsFetcher = listClassroomStudents;
+        final futures = <Future<void>>[
+          if (boardFetcher != null)
+            boardFetcher(GetBoardByLessonParams(lessonId: event.lessonId))
+                .then((r) => r.fold((_) {}, (v) => board = v)),
+          if (studentsFetcher != null && lesson.classroomId.isNotEmpty)
+            studentsFetcher(
+              ListClassroomStudentsParams(
+                organizationId: event.organizationId,
+                classroomId: lesson.classroomId,
+              ),
+            ).then((r) => r.fold((_) {}, (v) => students = v)),
+        ];
+        if (futures.isNotEmpty) {
+          await Future.wait(futures);
         }
-        emit(LessonDetailLoaded(lesson: lesson, board: board));
+        emit(
+          LessonDetailLoaded(
+            lesson: lesson,
+            board: board,
+            students: students,
+          ),
+        );
       },
     );
   }
@@ -199,6 +224,10 @@ class LessonDetailBloc extends Bloc<LessonDetailEvent, LessonDetailState> {
             LessonDetailLoaded(
               lesson: lesson,
               board: current.board,
+              students: current.students,
+              teacherName: current.teacherName,
+              teacherImageUrl: current.teacherImageUrl,
+              coverTeacherName: current.coverTeacherName,
               isSubmitting: false,
               feedbackMessage: successMessage,
             ),

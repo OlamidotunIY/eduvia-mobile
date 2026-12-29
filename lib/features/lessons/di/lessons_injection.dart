@@ -1,6 +1,7 @@
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
+import 'package:eduvia_mobile/features/classrooms/domain/usecases/list_classroom_students.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/board_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/lessons_remote_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/data/repository/lessons_repository_impl.dart';
@@ -81,6 +82,9 @@ void setupLessonsDependencies() {
         cancelLesson: sl<CancelLesson>(),
         markLessonNoShow: sl<MarkLessonNoShow>(),
         getBoardByLesson: sl<GetBoardByLesson>(),
+        listClassroomStudents: sl.isRegistered<ListClassroomStudents>()
+            ? sl<ListClassroomStudents>()
+            : null,
       ),
     )
     ..registerFactory(
