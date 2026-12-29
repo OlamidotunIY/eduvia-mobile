@@ -16,6 +16,7 @@ GOOGLE_WEB_CLIENT_ID ?= 648812928641-434njirpiufp058512o0hbcc55qpc793.apps.googl
 STRIPE_PUBLISHABLE_KEY ?=
 BUMP ?= auto
 BUMP_SCRIPT = powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/bump-version.ps1
+SECRETS_SYNC = powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/sync-secrets.ps1 -Prefix /eduvia/eduvia-mobile -Region eu-north-1
 
 ANDROID_APK ?= build/app/outputs/flutter-apk/app-release.apk
 ANDROID_RELEASE_NOTES ?= Testing build deployed from local workstation
@@ -55,7 +56,7 @@ else
 	endif
 endif
 
-.PHONY: help setup-env analyze clean pub-get devices run-local run-testing build-apk build-apk-split install-android android-sha1 bump bump-patch bump-minor bump-major bump-build firebase-login firebase-check firebase-use firebase-fetch-config check-firebase-env distribute-only deploy-firebase
+.PHONY: help setup-env analyze clean pub-get devices run-local run-testing build-apk build-apk-split install-android android-sha1 bump bump-patch bump-minor bump-major bump-build firebase-login firebase-check firebase-use firebase-fetch-config check-firebase-env distribute-only deploy-firebase push-secrets pull-secrets list-secrets
 
 help:
 	@echo "Eduvia Mobile (Android Testing and Firebase Distribution)"
@@ -183,3 +184,12 @@ deploy-firebase: check-firebase-env
 	@echo "=> Built $(ANDROID_APK)"
 	@echo "=> Uploading $(ANDROID_APK) to Firebase App Distribution..."
 	$(FIREBASE_CMD) appdistribution:distribute "$(ANDROID_APK)" $(FIREBASE_DISTRIBUTE_FLAGS)
+
+push-secrets:
+	$(SECRETS_SYNC) push
+
+pull-secrets:
+	$(SECRETS_SYNC) pull
+
+list-secrets:
+	$(SECRETS_SYNC) list
