@@ -1,5 +1,4 @@
 import 'package:eduvia_mobile/core/common/entities/lesson.dart';
-import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
@@ -9,7 +8,6 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Top hero overview card on [LessonDetailPage] with schedule & board CTA.
 class LessonHeroOverviewCard extends StatelessWidget {
@@ -647,46 +645,6 @@ class LessonMetadataTimelineCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Optional card displaying a copyable video call link when configured.
-class LessonMeetLinkCard extends StatelessWidget {
-  const LessonMeetLinkCard({super.key, required this.meetLink});
-
-  final String meetLink;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    final theme = Theme.of(context);
-    return EduviaCard(
-      borderless: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Video Call Link', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            meetLink,
-            style: theme.textTheme.bodySmall?.copyWith(color: pallet.primary),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 12),
-          EduviaButton(
-            label: 'Copy Meeting Link',
-            variant: EduviaButtonVariant.outline,
-            icon: Icons.copy_rounded,
-            size: EduviaButtonSize.sm,
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: meetLink));
-              showSnackBar(context, 'Meeting link copied to clipboard.');
-            },
-          ),
-        ],
-      ),
     );
   }
 }
