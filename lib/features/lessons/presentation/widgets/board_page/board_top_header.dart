@@ -5,6 +5,7 @@ import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Top bar for [LessonBoardPage] mirroring `eduvia-web`'s `BoardTopBar`:
 /// - Seamless status-bar color via [AnnotatedRegion]
@@ -111,7 +112,7 @@ class BoardTopHeaderBar extends StatelessWidget {
                       ),
                       padding: EdgeInsets.zero,
                       icon: Icon(
-                        Icons.arrow_back_rounded,
+                        LucideIcons.arrowLeft,
                         size: 19,
                         color: pallet.foreground,
                       ),
@@ -203,8 +204,8 @@ class BoardTopHeaderBar extends StatelessWidget {
                         if (isTeacher && !isCompact)
                           _TopActionIcon(
                             icon: board.isLocked
-                                ? Icons.lock_rounded
-                                : Icons.lock_open_rounded,
+                                ? LucideIcons.lock
+                                : LucideIcons.lockOpen,
                             tooltip: board.isLocked
                                 ? 'Unlock board'
                                 : 'Lock board',
@@ -214,7 +215,7 @@ class BoardTopHeaderBar extends StatelessWidget {
                           ),
                         if (isTeacher || isPlanOpen)
                           _TopActionChip(
-                            icon: Icons.menu_book_outlined,
+                            icon: LucideIcons.bookOpenText,
                             label: isCompact ? null : 'Guide',
                             tooltip: 'Open Lesson Guide',
                             active: isPlanOpen,
@@ -222,7 +223,7 @@ class BoardTopHeaderBar extends StatelessWidget {
                           ),
                         if (isTeacher)
                           _TopActionChip(
-                            icon: Icons.quiz_outlined,
+                            icon: LucideIcons.fileQuestionMark,
                             label: isCompact ? null : 'Questions',
                             badgeCount: questionCount,
                             tooltip: 'Attach or view questions',
@@ -266,15 +267,15 @@ class BoardTopHeaderBar extends StatelessWidget {
                                 ),
                             ],
                             child: _TopActionChipVisual(
-                              icon: Icons.layers_outlined,
+                              icon: LucideIcons.layers,
                               label: 'Materials',
                               badgeCount: cardsCollapsed ? totalPinnedCount : 0,
                             ),
                           ),
                         _TopActionIcon(
                           icon: isFullscreen
-                              ? Icons.fullscreen_exit_rounded
-                              : Icons.fullscreen_rounded,
+                              ? LucideIcons.minimize2
+                              : LucideIcons.maximize2,
                           tooltip: isFullscreen
                               ? 'Exit split/code view'
                               : 'Switch board/code view',
@@ -361,7 +362,7 @@ class _SaveStatusLabel extends StatelessWidget {
           ),
         ] else ...[
           const Icon(
-            Icons.check_rounded,
+            LucideIcons.check,
             size: 13,
             color: Color(0xFF10B981),
           ),
@@ -588,7 +589,7 @@ class _BoardStylusTogglePill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.edit_rounded,
+                    LucideIcons.penTool,
                     size: 14,
                     color: controller.stylusOnly
                         ? Colors.white
