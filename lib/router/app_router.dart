@@ -60,7 +60,6 @@ import 'package:eduvia_mobile/features/progress/presentation/pages/progress_hub_
 import 'package:eduvia_mobile/features/progress/presentation/pages/student_mastery_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
-import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
 import 'package:eduvia_mobile/router/auth_refresh_notifier.dart';
 import 'package:eduvia_mobile/router/paths/auth_paths.dart';
 import 'package:eduvia_mobile/router/paths/billing_paths.dart';

@@ -53,7 +53,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.lightTheme,
+        theme: AppTheme.lightThemeMode,
         home: Scaffold(
           body: SingleChildScrollView(
             child: Builder(
