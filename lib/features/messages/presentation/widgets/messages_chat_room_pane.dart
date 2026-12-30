@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_header.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
+import 'package:eduvia_mobile/features/messages/presentation/widgets/conversation_offers_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -237,6 +238,12 @@ class _MessagesChatRoomPaneState extends State<MessagesChatRoomPane> {
                       },
                     ),
         ),
+
+        if (conv != null)
+          ConversationOffersStrip(
+            conversationId: conv.id,
+            currentUserId: widget.currentUserId,
+          ),
 
         // Rich-text carded message composer
         SafeArea(

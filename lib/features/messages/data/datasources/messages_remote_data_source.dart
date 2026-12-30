@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/features/messages/domain/entities/message_entities.dart';
+import 'package:eduvia_mobile/features/messages/presentation/widgets/custom_offer_card.dart';
 
 class MessagesRemoteDataSource {
   MessagesRemoteDataSource(this._apiClient);
@@ -158,6 +159,36 @@ class MessagesRemoteDataSource {
         : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
     final id = (map['id'] ?? map['conversationId'])?.toString().trim();
     return id != null && id.isNotEmpty ? id : null;
+  }
+
+  Future<List<CustomOfferItem>> listCustomOffers({
+    String? orgId,
+    String? conversationId,
+  }) async {
+    final res = await _apiClient.dio.get<dynamic>(
+      '/custom-offers',
+      queryParameters: {
+        if (orgId != null && orgId.isNotEmpty) 'orgId': orgId,
+        if (conversationId != null && conversationId.isNotEmpty)
+          'conversationId': conversationId,
+      },
+    );
+    final raw = res.data;
+    final list = raw is List
+        ? raw
+        : (raw is Map && raw['data'] is List ? raw['data'] as List : const []);
+    return list
+        .whereType<Map>()
+        .map((m) => CustomOfferItem.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  Future<void> acceptCustomOffer(String offerId) async {
+    await _apiClient.dio.post<dynamic>('/custom-offers/$offerId/accept', data: {});
+  }
+
+  Future<void> declineCustomOffer(String offerId) async {
+    await _apiClient.dio.post<dynamic>('/custom-offers/$offerId/decline');
   }
 }
 
