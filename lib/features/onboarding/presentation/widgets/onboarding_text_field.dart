@@ -40,7 +40,9 @@ class OnboardingTextField extends StatelessWidget {
         TextFormField(
           controller: controller,
           validator: validator,
-          keyboardType: keyboardType,
+          keyboardType: maxLines > 1 && keyboardType == TextInputType.text
+              ? TextInputType.multiline
+              : keyboardType,
           textInputAction: textInputAction,
           maxLines: maxLines,
           enabled: enabled,

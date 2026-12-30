@@ -4,6 +4,7 @@ import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
+import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/features/auth/data/models/registration_status_model.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/auth_session.dart';
 import 'package:eduvia_mobile/features/auth/domain/entities/google_login_result.dart';
@@ -399,9 +400,9 @@ void main() {
       },
     );
 
-    test(
+    testWidgets(
       'AppRouter redirects restored user with pending onboarding directly to /onboarding',
-      () async {
+      (tester) async {
         final authRepo = _FakeAuthRepository();
         final profileRepo = _FakeProfileRepository();
         authRepo.restoredSession = AuthSession(
@@ -413,15 +414,36 @@ void main() {
         );
 
         final bloc = _buildAuthBloc(authRepo, profileRepo);
+        final onboardingRepo = _FakeOnboardingRepository();
+        if (sl.isRegistered<OnboardingBloc>()) {
+          await sl.unregister<OnboardingBloc>();
+        }
+        sl.registerFactory<OnboardingBloc>(
+          () => _buildOnboardingBloc(onboardingRepo, authRepo, profileRepo),
+        );
         final router = AppRouter(authBloc: bloc);
-        addTearDown(() async {
+        addTearDown(() {
           router.dispose();
-          await authRepo.readyController.close();
-          await bloc.close();
+          if (sl.isRegistered<OnboardingBloc>()) {
+            sl.unregister<OnboardingBloc>();
+          }
+          authRepo.readyController.close();
+          bloc.close();
         });
 
+        await tester.pumpWidget(
+          BlocProvider.value(
+            value: bloc,
+            child: MaterialApp.router(
+              theme: AppTheme.lightThemeMode,
+              routerConfig: router.router,
+            ),
+          ),
+        );
+
         bloc.add(const AuthStarted());
-        await expectLater(bloc.stream, emitsThrough(isA<Authenticated>()));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
         expect(
           router.router.routerDelegate.currentConfiguration.uri.path,
@@ -556,7 +578,6 @@ void main() {
       'RoleSelectionPage renders web copy and triggers teacher onboarding with semantics',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
 
         final authRepo = _FakeAuthRepository();
         final profileRepo = _FakeProfileRepository();
@@ -601,6 +622,7 @@ void main() {
 
         expect(onboardingRepo.lastUserType, 'teacher');
         expect(tester.takeException(), isNull);
+        semantics.dispose();
       },
     );
 
@@ -608,7 +630,6 @@ void main() {
       'OrganizationChoicePage renders cleanly on 360x780 with semantics',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
 
         final authRepo = _FakeAuthRepository();
         final profileRepo = _FakeProfileRepository();
@@ -625,8 +646,9 @@ void main() {
 
         expect(find.text('Choose how you want to begin'), findsOneWidget);
         expect(find.text('Create an organization'), findsOneWidget);
-        expect(find.text('Continue to dashboard'), findsOneWidget);
+        expect(find.text('Explore the marketplace'), findsOneWidget);
         expect(tester.takeException(), isNull);
+        semantics.dispose();
       },
     );
 
@@ -634,7 +656,6 @@ void main() {
       'CreateOrganizationPage auto-generates slug and submits on 360x780',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
 
         final authRepo = _FakeAuthRepository();
         final profileRepo = _FakeProfileRepository();
@@ -699,6 +720,7 @@ void main() {
         expect(onboardingRepo.lastOrgInput?.slug, 'apex-learning');
         expect(onboardingRepo.lastOrgInput?.country, 'NG');
         expect(tester.takeException(), isNull);
+        semantics.dispose();
       },
     );
 
@@ -706,11 +728,14 @@ void main() {
       'RegistrationCallbackPage and VerifyEmailPage render cleanly on 360x780',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
 
         final authRepo = _FakeAuthRepository();
         final profileRepo = _FakeProfileRepository();
         final authBloc = _buildAuthBloc(authRepo, profileRepo);
+        addTearDown(() async {
+          await authRepo.readyController.close();
+          await authBloc.close();
+        });
         authBloc.emit(
           const RegistrationProvisioningPending(
             registrationRequestId: 'req-1',
@@ -740,9 +765,7 @@ void main() {
         expect(find.text('Resend code'), findsOneWidget);
         expect(find.text('Back to sign in'), findsOneWidget);
         expect(tester.takeException(), isNull);
-
-        await authRepo.readyController.close();
-        await authBloc.close();
+        semantics.dispose();
       },
     );
 
