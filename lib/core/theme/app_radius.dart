@@ -13,4 +13,7 @@ abstract final class AppRadius {
 
   /// `--radius-xl` (1.4 × base).
   static const double xl = _base * 1.4;
+
+  /// Fully rounded pill/capsule radius (`rounded-full`).
+  static const double full = 999;
 }
