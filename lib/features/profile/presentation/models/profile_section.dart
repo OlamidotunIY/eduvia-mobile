@@ -186,7 +186,6 @@ ProfileSectionDescriptor describeProfileSection(
         title: 'Student progress',
         subtitle: 'Curriculum mastery graphs & learner reports',
         icon: Icons.auto_graph_rounded,
-        feature: AppFeature.learnersProgress,
       ),
     ProfileSectionId.educatorPortfolio => const ProfileSectionDescriptor(
         id: ProfileSectionId.educatorPortfolio,
