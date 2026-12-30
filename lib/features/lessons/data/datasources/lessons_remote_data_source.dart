@@ -379,7 +379,9 @@ class LessonsRemoteDataSource {
   Future<List<QuestionBankItemModel>> searchQuestionBank({
     required String organizationId,
     String? search,
-    int take = 30,
+    List<String>? curriculumNodeIds,
+    int take = 100,
+    int skip = 0,
   }) async {
     try {
       final response = await _client.dio.get<Map<String, dynamic>>(
@@ -387,6 +389,9 @@ class LessonsRemoteDataSource {
         queryParameters: {
           'orgId': organizationId,
           'take': take,
+          if (skip > 0) 'skip': skip,
+          if (curriculumNodeIds != null && curriculumNodeIds.isNotEmpty)
+            'curriculumNodeIds': curriculumNodeIds.join(','),
           if (search != null && search.trim().isNotEmpty)
             'search': search.trim(),
         },

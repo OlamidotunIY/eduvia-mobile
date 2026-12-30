@@ -122,18 +122,71 @@ class BoardCanvasController extends ChangeNotifier {
     return _writtenQuestionByStrokeId[sid];
   }
 
-  void writeQuestionToBoard(QuestionBankItem item, {double anchorY = 120}) {
+  double _findNextOpenAnchorY({double fallbackY = 120}) {
+    if (_strokes.isEmpty) return fallbackY;
+    var maxY = 0.0;
+    for (final stroke in _strokes) {
+      for (final pt in stroke.points) {
+        if (pt.y > maxY) maxY = pt.y;
+      }
+      if (stroke.kind == BoardStrokeKind.text && stroke.points.isNotEmpty) {
+        final lines = (stroke.text ?? '').split('\n').length;
+        final textBottom = stroke.points.first.y + (lines * 28.0);
+        if (textBottom > maxY) maxY = textBottom;
+      }
+    }
+    return math.max(fallbackY, maxY + 64.0);
+  }
+
+  static String _cleanMathText(String raw) {
+    var out = raw
+        .replaceAll(r'$$', '')
+        .replaceAll(r'\[', '')
+        .replaceAll(r'\]', '')
+        .replaceAll(r'\(', '')
+        .replaceAll(r'\)', '')
+        .replaceAll(r'$', '')
+        .replaceAll(r'\times', '×')
+        .replaceAll(r'\div', '÷')
+        .replaceAll(r'\cdot', '·')
+        .replaceAll(r'\pm', '±')
+        .replaceAll(r'\leq', '≤')
+        .replaceAll(r'\le', '≤')
+        .replaceAll(r'\geq', '≥')
+        .replaceAll(r'\ge', '≥')
+        .replaceAll(r'\neq', '≠')
+        .replaceAll(r'\pi', 'π')
+        .replaceAll(r'\theta', 'θ')
+        .replaceAll(r'\alpha', 'α')
+        .replaceAll(r'\beta', 'β')
+        .replaceAll(r'^\circ', '°')
+        .replaceAll(r'\degree', '°')
+        .replaceAll('^2', '²')
+        .replaceAll('^3', '³');
+    out = out.replaceAllMapped(
+      RegExp(r'\\frac\{([^}]+)\}\{([^}]+)\}'),
+      (m) => '${m.group(1)}/${m.group(2)}',
+    );
+    out = out.replaceAllMapped(
+      RegExp(r'\\sqrt\{([^}]+)\}'),
+      (m) => '√(${m.group(1)})',
+    );
+    return out.trim();
+  }
+
+  void writeQuestionToBoard(QuestionBankItem item, {double? anchorY}) {
+    final resolvedY = anchorY ?? _findNextOpenAnchorY();
     final ink = isDarkSurface ? '#F8FAFC' : '#0F172A';
     final lines = <String>[
-      'Q: ${item.stem}',
+      'Q: ${_cleanMathText(item.stem)}',
       if (item.options.isNotEmpty)
-        ...item.options.map((o) => '  ${o.key}) ${o.text}'),
+        ...item.options.map((o) => '  ${o.key}) ${_cleanMathText(o.text)}'),
     ];
     final text = lines.join('\n');
     final stroke = BoardCanvasStroke(
       id: _uuid.v4(),
       kind: BoardStrokeKind.text,
-      points: [BoardCanvasPoint(x: 96, y: anchorY)],
+      points: [BoardCanvasPoint(x: 96, y: resolvedY)],
       colorIndex: 0,
       colorHex: ink,
       strokeWidth: 2,
@@ -143,14 +196,15 @@ class BoardCanvasController extends ChangeNotifier {
     commitStroke(stroke);
   }
 
-  void writeSolutionToBoard(QuestionBankItem item, {double anchorY = 260}) {
+  void writeSolutionToBoard(QuestionBankItem item, {double? anchorY}) {
+    final resolvedY = anchorY ?? _findNextOpenAnchorY(fallbackY: 220);
     final accent = isDarkSurface ? '#34D399' : '#047857';
     final solutionText =
-        'Solution (${item.subject} · ${item.maxMarks} marks):\nReview key steps for: ${item.stem}';
+        'Solution (${item.subject} · ${item.maxMarks} marks):\nReview key steps for: ${_cleanMathText(item.stem)}';
     final stroke = BoardCanvasStroke(
       id: _uuid.v4(),
       kind: BoardStrokeKind.text,
-      points: [BoardCanvasPoint(x: 96, y: anchorY)],
+      points: [BoardCanvasPoint(x: 96, y: resolvedY)],
       colorIndex: 0,
       colorHex: accent,
       strokeWidth: 2,
@@ -243,12 +297,24 @@ class BoardCanvasController extends ChangeNotifier {
     return _toolConfigs[toolKey] ?? _toolConfigs['pen']!;
   }
 
+  String _contrastSafeHex(String rawHex) {
+    final color = BoardCanvasTokens.colorFromHex(rawHex);
+    final lum = color.computeLuminance();
+    if (isDarkSurface && lum < 0.14) {
+      return '#F8FAFC';
+    }
+    if (!isDarkSurface && lum > 0.86) {
+      return '#0F172A';
+    }
+    return rawHex;
+  }
+
   Color resolveInkColor({
     required int colorIndex,
     String? customHex,
   }) {
     if (customHex != null && customHex.isNotEmpty) {
-      return BoardCanvasTokens.colorFromHex(customHex);
+      return BoardCanvasTokens.colorFromHex(_contrastSafeHex(customHex));
     }
     final palette = isDarkSurface
         ? BoardCanvasTokens.darkInks
@@ -260,7 +326,9 @@ class BoardCanvasController extends ChangeNotifier {
     required int colorIndex,
     String? customHex,
   }) {
-    if (customHex != null && customHex.isNotEmpty) return customHex;
+    if (customHex != null && customHex.isNotEmpty) {
+      return _contrastSafeHex(customHex);
+    }
     final palette = isDarkSurface
         ? BoardCanvasTokens.darkInkHexes
         : BoardCanvasTokens.lightInkHexes;
@@ -353,21 +421,29 @@ class BoardCanvasController extends ChangeNotifier {
     _scheduleSave();
   }
 
-  void addSpaceOrPage() {
+  void addSpaceOrPage({bool expandX = true, bool expandY = true}) {
     if (_surfaceStyle.isNotebook) {
       _notebookPages = (_notebookPages + 1).clamp(1, 30);
-    } else {
+      notifyListeners();
+      _scheduleSave();
+      return;
+    }
+    var changed = false;
+    if (expandY && _blankWorldH < BoardCanvasTokens.maxWorldH) {
       _blankWorldH = math.min(
         BoardCanvasTokens.maxWorldH,
         _blankWorldH + 1400,
       );
+      changed = true;
+    }
+    if (expandX && _blankWorldW < BoardCanvasTokens.maxWorldW) {
       _blankWorldW = math.min(
         BoardCanvasTokens.maxWorldW,
-        _blankWorldW + 600,
+        _blankWorldW + 1200,
       );
+      changed = true;
     }
-    notifyListeners();
-    _scheduleSave();
+    if (changed) notifyListeners();
   }
 
   void resetToolPreferences() {

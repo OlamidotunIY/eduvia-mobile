@@ -11,6 +11,7 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/profile/domain/entities/user_settings.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
+import 'package:eduvia_mobile/features/classrooms/domain/usecases/list_classroom_students.dart';
 import 'package:eduvia_mobile/features/lessons/data/datasources/board_realtime_data_source.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
@@ -22,6 +23,7 @@ import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_code_s
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_modals.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_side_panel_host.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/student_boards_grid.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_video_sidebar.dart';
 import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_chat_room_pane.dart';
@@ -63,6 +65,10 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
   bool _isPlanOpen = false;
   bool _isChatOpen = false;
   int _classworkPageIndex = 0;
+  String? _expandedStudentId;
+  bool _studentsLoading = false;
+  String? _loadedStudentsClassroomId;
+  List<StudentBoardEntry> _studentBoardEntries = const [];
   MessagesBloc? _chatBloc;
   final bool _cardsCollapsed = false;
   ({BoardQuestion question, int index})? _responsesPanelTarget;
@@ -119,6 +125,43 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
         }),
       ]);
     unawaited(rt.connectAndJoin(boardId: board.id));
+  }
+
+  void _ensureStudentsLoaded(LessonBoard board, bool isTeacher) {
+    if (!isTeacher) return;
+    final classroomId = widget.lesson?.classroomId;
+    if (classroomId == null || classroomId.isEmpty) return;
+    if (_loadedStudentsClassroomId == classroomId) return;
+    if (!sl.isRegistered<ListClassroomStudents>()) return;
+    _loadedStudentsClassroomId = classroomId;
+    _studentsLoading = true;
+    unawaited(
+      sl<ListClassroomStudents>()(
+        ListClassroomStudentsParams(
+          organizationId: board.orgId,
+          classroomId: classroomId,
+        ),
+      ).then((result) {
+        if (!mounted) return;
+        result.fold(
+          (_) => setState(() => _studentsLoading = false),
+          (list) => setState(() {
+            _studentsLoading = false;
+            _studentBoardEntries = list
+                .where((s) => s.isActive)
+                .map(
+                  (s) => StudentBoardEntry(
+                    studentId: s.studentId,
+                    displayName: s.displayName,
+                    email: s.email,
+                    imageUrl: s.imageUrl,
+                  ),
+                )
+                .toList(growable: false);
+          }),
+        );
+      }),
+    );
   }
 
   void _ensureCanvasController(LessonBoard board, BoardBloc bloc, bool isDark) {
@@ -247,7 +290,13 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                 Theme.of(context).brightness == Brightness.dark,
               );
               _ensureRealtimeConnected(board, bloc);
+              _ensureStudentsLoaded(board, isTeacher);
               final canvasCtrl = _canvasController!;
+              final isTeacherStudentGrid =
+                  isTeacher &&
+                  (board.mode == BoardMode.classwork ||
+                      board.mode == BoardMode.assignment) &&
+                  _expandedStudentId == null;
               final isStudentTeachView =
                   !isTeacher && board.mode == BoardMode.teach;
               final isReadOnly =
@@ -449,9 +498,43 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                             ),
                           ),
 
-                        // Classwork / Assignment Mode Paginated Bar (Student & Teacher view)
-                        if (board.mode == BoardMode.classwork ||
-                            board.mode == BoardMode.assignment)
+                        // Classwork / Assignment Mode:
+                        // - Teachers see StudentBoardsGrid until they tap a student card
+                        // - Students (or expanded teacher view) see the paginated mode strip
+                        if (isTeacherStudentGrid)
+                          Positioned.fill(
+                            child: StudentBoardsGrid(
+                              mode: board.mode,
+                              students: _studentBoardEntries,
+                              allStrokes: canvasCtrl.strokes,
+                              isDarkSurface: canvasCtrl.isDarkSurface,
+                              surfaceColor: canvasCtrl.effectiveBgColor,
+                              isLoading: _studentsLoading,
+                              onSelectStudent: (studentId) {
+                                setState(() => _expandedStudentId = studentId);
+                              },
+                            ),
+                          ),
+                        if (isTeacher &&
+                            !isTeacherStudentGrid &&
+                            (board.mode == BoardMode.classwork ||
+                                board.mode == BoardMode.assignment))
+                          Positioned(
+                            top: 12,
+                            left: 12,
+                            child: SafeArea(
+                              bottom: false,
+                              child: FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    setState(() => _expandedStudentId = null),
+                                icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                                label: const Text('All boards'),
+                              ),
+                            ),
+                          ),
+                        if (!isTeacherStudentGrid &&
+                            (board.mode == BoardMode.classwork ||
+                                board.mode == BoardMode.assignment))
                           Positioned(
                             top: 56,
                             left: 60,
@@ -500,7 +583,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                               controller: canvasCtrl,
                               scrollController: _scrollController,
                               board: board,
-                              isReadOnly: isReadOnly,
+                              isReadOnly: isReadOnly || isTeacherStudentGrid,
                               maxWidth: maxW,
                               isTeacher: isTeacher,
                               isPlanOpen: _isPlanOpen,
@@ -511,7 +594,10 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 _BoardSurfaceView.split => 'split',
                               },
                               onSwitchMode: (m) {
-                                setState(() => _classworkPageIndex = 0);
+                                setState(() {
+                                  _classworkPageIndex = 0;
+                                  _expandedStudentId = null;
+                                });
                                 bloc.add(
                                   BoardModeSwitched(
                                     organizationId: board.orgId,

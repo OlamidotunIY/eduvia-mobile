@@ -119,7 +119,9 @@ class BoardCompactSideDrawerOverlay extends StatelessWidget {
             elevation: 18,
             color: context.pallet.background,
             child: SizedBox(
-              width: math.min(410.0, maxWidth * 0.9),
+              width: maxWidth < 600
+                  ? maxWidth
+                  : math.min(620.0, maxWidth * 0.56),
               height: double.infinity,
               child: child,
             ),

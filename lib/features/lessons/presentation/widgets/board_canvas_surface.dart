@@ -360,32 +360,45 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
   }
 
   void _scrollBy(Offset delta) {
-    if (widget.scrollController.hasClients) {
+    final expandYNeeded =
+        widget.scrollController.hasClients &&
+        !widget.controller.surfaceStyle.isNotebook &&
+        (widget.scrollController.position.pixels + delta.dy) >
+            widget.scrollController.position.maxScrollExtent - 220;
+    final hCtrl = _horizontalScroll.controller;
+    final expandXNeeded =
+        !widget.controller.lockBoardWidth &&
+        hCtrl.hasClients &&
+        !widget.controller.surfaceStyle.isNotebook &&
+        (hCtrl.position.pixels + delta.dx) >
+            hCtrl.position.maxScrollExtent - 220;
+
+    if (expandXNeeded || expandYNeeded) {
+      widget.controller.addSpaceOrPage(
+        expandX: expandXNeeded,
+        expandY: expandYNeeded,
+      );
+    }
+
+    if (widget.scrollController.hasClients && delta.dy.abs() > 0.01) {
       final pos = widget.scrollController.position;
-      final targetY = pos.pixels + delta.dy;
-      if (targetY > pos.maxScrollExtent - 160 &&
-          !widget.controller.surfaceStyle.isNotebook) {
-        widget.controller.addSpaceOrPage();
-      }
-      final nextY = targetY.clamp(
+      final nextY = (pos.pixels + delta.dy).clamp(
         pos.minScrollExtent,
         pos.maxScrollExtent,
       );
-      widget.scrollController.jumpTo(nextY);
+      if ((nextY - pos.pixels).abs() > 0.01) {
+        widget.scrollController.jumpTo(nextY);
+      }
     }
-    if (!widget.controller.lockBoardWidth) {
-      final hCtrl = _horizontalScroll.controller;
-      if (hCtrl.hasClients) {
-        final pos = hCtrl.position;
-        final targetX = pos.pixels + delta.dx;
-        if (targetX > pos.maxScrollExtent - 160 &&
-            !widget.controller.surfaceStyle.isNotebook) {
-          widget.controller.addSpaceOrPage();
-        }
-        final nextX = targetX.clamp(
-          pos.minScrollExtent,
-          pos.maxScrollExtent,
-        );
+    if (!widget.controller.lockBoardWidth &&
+        hCtrl.hasClients &&
+        delta.dx.abs() > 0.01) {
+      final pos = hCtrl.position;
+      final nextX = (pos.pixels + delta.dx).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      if ((nextX - pos.pixels).abs() > 0.01) {
         hCtrl.jumpTo(nextX);
       }
     }
