@@ -1,5 +1,6 @@
 import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
+import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/theme/app_input_styles.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/features/billing/data/datasources/billing_remote_data_source.dart';
@@ -53,6 +54,8 @@ class _RegisterChildSheetState extends State<_RegisterChildSheet> {
   final _passwordCtrl = TextEditingController();
   final _dobCtrl = TextEditingController(text: '2014-06-15');
   String _gradeLevel = 'Grade 6';
+  String? _countryCode;
+  List<({String code, String name})> _countries = const [];
   bool _submitting = false;
   String? _errorMsg;
 
@@ -66,6 +69,29 @@ class _RegisterChildSheetState extends State<_RegisterChildSheet> {
     _lastNameCtrl = TextEditingController(
       text: parts.length > 1 ? parts.sublist(1).join(' ') : '',
     );
+    _loadCountries();
+  }
+
+  Future<void> _loadCountries() async {
+    try {
+      final response = await sl<ApiClient>().dio.get<List<dynamic>>(
+        '/marketplace/countries',
+      );
+      final list = <({String code, String name})>[];
+      for (final raw in response.data ?? const []) {
+        if (raw is Map<String, dynamic>) {
+          final code = raw['code']?.toString().trim().toUpperCase();
+          final name = raw['name']?.toString().trim();
+          if (code != null && code.isNotEmpty && name != null && name.isNotEmpty) {
+            list.add((code: code, name: name));
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() => _countries = list);
+    } on Object {
+      // Leave country picker empty; backend resolves parent's saved countryCode or validates explicitly.
+    }
   }
 
   @override
@@ -92,6 +118,7 @@ class _RegisterChildSheetState extends State<_RegisterChildSheet> {
         password: _passwordCtrl.text,
         dateOfBirth: _dobCtrl.text.trim(),
         gradeLevel: _gradeLevel,
+        countryCode: _countryCode,
       );
       if (mounted) Navigator.of(context).pop(created);
     } on Object catch (err) {
@@ -218,6 +245,24 @@ class _RegisterChildSheetState extends State<_RegisterChildSheet> {
                   ),
                 ],
               ),
+              if (_countries.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _countryCode,
+                  decoration: const InputDecoration(
+                    labelText: 'Country (optional — inherits parent country)',
+                  ).applyDefaults(inputTheme),
+                  items: _countries
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.code,
+                          child: Text(c.name),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (v) => setState(() => _countryCode = v),
+                ),
+              ],
               const SizedBox(height: 20),
               EduviaButton(
                 label: 'Create child profile',

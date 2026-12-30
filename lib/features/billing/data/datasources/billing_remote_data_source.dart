@@ -131,6 +131,7 @@ class BillingRemoteDataSource {
     required String password,
     required String dateOfBirth,
     String? gradeLevel,
+    String? countryCode,
   }) async {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
@@ -143,6 +144,8 @@ class BillingRemoteDataSource {
           'dateOfBirth': dateOfBirth,
           if (gradeLevel != null && gradeLevel.trim().isNotEmpty)
             'gradeLevel': gradeLevel.trim(),
+          if (countryCode != null && countryCode.trim().isNotEmpty)
+            'countryCode': countryCode.trim().toUpperCase(),
         },
       );
       return ParentChildProfile.fromJson(response.data ?? const {});
