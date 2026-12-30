@@ -6,6 +6,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_tabs.dart';
 import 'package:eduvia_mobile/core/common/widgets/lesson_card.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/classrooms/domain/entities/classroom.dart';
@@ -41,7 +42,11 @@ import 'package:eduvia_mobile/features/lessons/domain/usecases/update_board_sect
 import 'package:eduvia_mobile/features/lessons/presentation/bloc/board_bloc.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/pages/lesson_board_page.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
-import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_instrument_dock.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay/board_bottom_action_dock.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay/board_mode_switcher_pill.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_floating_chrome.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_vertical_toolbar.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -529,9 +534,14 @@ void main() {
       ],
     );
 
+    final rbacCubit = RbacCubit();
+    addTearDown(rbacCubit.close);
     await tester.pumpWidget(
-      BlocProvider.value(
-        value: cubit,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cubit),
+          BlocProvider.value(value: rbacCubit),
+        ],
         child: MaterialApp.router(
           theme: AppTheme.lightThemeMode.copyWith(
             platform: TargetPlatform.android,
@@ -615,11 +625,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(BoardCanvasSurface), findsOneWidget);
-      expect(find.byType(BoardInstrumentDock), findsOneWidget);
-      expect(find.byType(BoardBottomLeftHud), findsOneWidget);
-      expect(find.text('Plan'), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsWidgets);
-      expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+      expect(find.byType(BoardBottomOverlay), findsOneWidget);
+      expect(find.byType(BoardVerticalToolbar), findsOneWidget);
+      expect(find.byType(BoardModeSwitcherPill), findsOneWidget);
+      expect(find.byType(BoardBottomActionDock), findsOneWidget);
+      expect(find.byType(BoardFloatingBackButton), findsOneWidget);
+      expect(find.byTooltip('Lesson Guide'), findsOneWidget);
 
       // Draw a stroke directly on canvas.
       final canvasFinder = find.descendant(
@@ -629,17 +640,12 @@ void main() {
       await tester.drag(canvasFinder.first, const Offset(80, 40));
       await tester.pumpAndSettle();
 
-      // Switch canvas surface mode from Blank to Notebook.
-      await tester.tap(find.text('Notebook'));
-      await tester.pumpAndSettle();
-      expect(find.text('Notebook (2p)'), findsOneWidget);
-
-      // Open Plan slide-over drawer.
-      await tester.tap(find.text('Plan'));
+      // Open Lesson Guide slide-over drawer.
+      await tester.tap(find.byTooltip('Lesson Guide'));
       await tester.pumpAndSettle();
       expect(find.text('Lesson Plan'), findsOneWidget);
 
-      // Verify expanded tablet viewport docks the side panel beside the canvas.
+      // Verify expanded tablet viewport still displays canvas and Lesson Plan cleanly.
       tester.view.physicalSize = const Size(1024, 768);
       await tester.pumpAndSettle();
       expect(find.byType(BoardCanvasSurface), findsOneWidget);
@@ -710,7 +716,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Locked · View only'), findsOneWidget);
-    expect(find.byType(BoardInstrumentDock), findsNothing);
+    expect(find.byType(BoardVerticalToolbar), findsNothing);
     expect(tester.takeException(), isNull);
     semanticsHandle.dispose();
   });

@@ -142,10 +142,9 @@ abstract final class BoardInsertHandlers {
 
       final file = files.first;
       final bytes = await file.readAsBytes();
+      if (!context.mounted) return;
       if (bytes.isEmpty) {
-        if (context.mounted) {
-          showSnackBar(context, 'Could not read the selected PDF file.');
-        }
+        showSnackBar(context, 'Could not read the selected PDF file.');
         return;
       }
 

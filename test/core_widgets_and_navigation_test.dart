@@ -11,6 +11,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_key_value_row.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_tabs.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/error/failures.dart';
+import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/classrooms/domain/entities/classroom.dart';
 import 'package:eduvia_mobile/features/classrooms/domain/entities/classroom_student.dart';
@@ -294,9 +295,14 @@ void main() {
         ],
       );
 
+      final rbacCubit = RbacCubit();
+      addTearDown(rbacCubit.close);
       await tester.pumpWidget(
-        BlocProvider.value(
-          value: cubit,
+        MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: cubit),
+            BlocProvider.value(value: rbacCubit),
+          ],
           child: MaterialApp.router(
             theme: AppTheme.lightThemeMode.copyWith(
               platform: TargetPlatform.android,
@@ -315,7 +321,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Lesson Details'), findsOneWidget);
-      expect(find.text('Start Lesson'), findsOneWidget);
+      expect(find.byTooltip('Lesson actions'), findsOneWidget);
+      await tester.tap(find.byTooltip('Lesson actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start lesson'), findsOneWidget);
 
       handle.dispose();
     },
