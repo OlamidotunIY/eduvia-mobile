@@ -123,7 +123,7 @@ class BoardCanvasController extends ChangeNotifier {
     return _writtenQuestionByStrokeId[sid];
   }
 
-  double _findNextOpenAnchorY({double fallbackY = 120}) {
+  double findNextOpenAnchorY({double fallbackY = 120}) {
     final fromRust = MobileBoardEngineSwitch.findNextOpenAnchorYOrNull(
       _strokes,
       fallbackY: fallbackY,
@@ -183,7 +183,7 @@ class BoardCanvasController extends ChangeNotifier {
   }
 
   void writeQuestionToBoard(QuestionBankItem item, {double? anchorY}) {
-    final resolvedY = anchorY ?? _findNextOpenAnchorY();
+    final resolvedY = anchorY ?? findNextOpenAnchorY();
     final ink = isDarkSurface ? '#F8FAFC' : '#0F172A';
     final lines = <String>[
       'Q: ${_cleanMathText(item.stem)}',
@@ -218,7 +218,7 @@ class BoardCanvasController extends ChangeNotifier {
   }
 
   void writeSolutionToBoard(QuestionBankItem item, {double? anchorY}) {
-    final resolvedY = anchorY ?? _findNextOpenAnchorY(fallbackY: 220);
+    final resolvedY = anchorY ?? findNextOpenAnchorY(fallbackY: 220);
     final accent = isDarkSurface ? '#34D399' : '#047857';
     final solutionLines = <String>[
       'Solution (${item.subject} · ${item.maxMarks} marks):',

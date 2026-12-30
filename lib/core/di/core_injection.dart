@@ -7,6 +7,7 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/network/api_client.dart';
 import 'package:eduvia_mobile/core/network/server_wake_coordinator.dart';
+import 'package:eduvia_mobile/core/network/storage_upload_service.dart';
 import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/storage/secure_storage_service.dart';
@@ -27,6 +28,7 @@ void setupCoreDependencies() {
         serverWakeCoordinator: sl(),
       ),
     )
+    ..registerLazySingleton(() => StorageUploadService(sl()))
     ..registerLazySingleton(
       () => PushNotificationService(client: sl(), storage: sl()),
     )

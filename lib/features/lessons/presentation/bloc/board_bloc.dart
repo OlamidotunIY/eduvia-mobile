@@ -252,6 +252,7 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
         responseType: event.responseType,
         textContent: event.textContent,
         selectedOption: event.selectedOption,
+        imageUrl: event.imageUrl,
       ),
     );
 

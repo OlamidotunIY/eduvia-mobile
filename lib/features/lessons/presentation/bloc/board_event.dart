@@ -98,6 +98,7 @@ final class BoardResponseSubmitted extends BoardEvent {
     required this.responseType,
     this.textContent,
     this.selectedOption,
+    this.imageUrl,
   });
 
   final String boardId;
@@ -105,6 +106,7 @@ final class BoardResponseSubmitted extends BoardEvent {
   final String responseType;
   final String? textContent;
   final String? selectedOption;
+  final String? imageUrl;
 }
 
 final class BoardResponseMarked extends BoardEvent {
