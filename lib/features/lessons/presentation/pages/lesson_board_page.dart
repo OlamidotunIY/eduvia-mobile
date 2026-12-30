@@ -184,14 +184,15 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
       resolvedInitial = serverState;
     } else {
       final prefSurface = boardPrefs.defaultSurface.toLowerCase();
-      final isBlackboard = prefSurface == 'blackboard';
-      final isNotebook = prefSurface == 'notebook';
+      final resolvedSurface = BoardSurfaceStyle.fromString(prefSurface);
       resolvedInitial = (serverState ?? const BoardCanvasState()).copyWith(
-        surfaceStyle: isNotebook
-            ? BoardSurfaceStyle.notebook
-            : BoardSurfaceStyle.blank,
+        surfaceStyle: resolvedSurface,
         boardBgColor: serverState?.boardBgColor ??
-            (isBlackboard ? '#11181C' : (prefSurface == 'whiteboard' ? '#FFFFFF' : null)),
+            (resolvedSurface == BoardSurfaceStyle.blackboard
+                ? '#11181C'
+                : (resolvedSurface == BoardSurfaceStyle.whiteboard
+                    ? '#FFFFFF'
+                    : null)),
       );
     }
     _canvasController = BoardCanvasController(
