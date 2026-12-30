@@ -165,7 +165,12 @@ class LessonDetailBody extends StatelessWidget {
                             children: [
                               Icon(LucideIcons.rotateCcw, size: 15),
                               SizedBox(width: 8),
-                              Text('Reschedule lesson'),
+                              Flexible(
+                                child: Text(
+                                  'Reschedule lesson',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -180,9 +185,12 @@ class LessonDetailBody extends StatelessWidget {
                               color: pallet.destructive,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Student no-show',
-                              style: TextStyle(color: pallet.destructive),
+                            Flexible(
+                              child: Text(
+                                'Student no-show',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: pallet.destructive),
+                              ),
                             ),
                           ],
                         ),
@@ -197,9 +205,12 @@ class LessonDetailBody extends StatelessWidget {
                               color: pallet.destructive,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Teacher no-show',
-                              style: TextStyle(color: pallet.destructive),
+                            Flexible(
+                              child: Text(
+                                'Teacher no-show',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: pallet.destructive),
+                              ),
                             ),
                           ],
                         ),
