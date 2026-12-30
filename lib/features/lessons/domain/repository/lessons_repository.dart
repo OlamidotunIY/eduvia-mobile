@@ -130,7 +130,8 @@ abstract interface class LessonsRepository {
   Future<Either<Failure, List<QuestionBankItem>>> searchQuestionBank({
     required String organizationId,
     String? search,
-    int take = 30,
+    List<String>? curriculumNodeIds,
+    int take = 100,
   });
 
   Future<Either<Failure, Unit>> attachBoardQuestion({

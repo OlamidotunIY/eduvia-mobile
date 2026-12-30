@@ -8,11 +8,13 @@ class SearchQuestionBankParams {
   const SearchQuestionBankParams({
     required this.organizationId,
     this.search,
-    this.take = 30,
+    this.curriculumNodeIds,
+    this.take = 100,
   });
 
   final String organizationId;
   final String? search;
+  final List<String>? curriculumNodeIds;
   final int take;
 }
 
@@ -28,6 +30,7 @@ class SearchQuestionBank
   ) => _repository.searchQuestionBank(
     organizationId: params.organizationId,
     search: params.search,
+    curriculumNodeIds: params.curriculumNodeIds,
     take: params.take,
   );
 }

@@ -356,6 +356,7 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
       SearchQuestionBankParams(
         organizationId: event.organizationId,
         search: event.search,
+        curriculumNodeIds: event.curriculumNodeIds,
       ),
     );
     final latest = state;

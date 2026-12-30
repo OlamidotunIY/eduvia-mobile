@@ -131,10 +131,12 @@ final class BoardQuestionBankSearched extends BoardEvent {
   const BoardQuestionBankSearched({
     required this.organizationId,
     this.search,
+    this.curriculumNodeIds,
   });
 
   final String organizationId;
   final String? search;
+  final List<String>? curriculumNodeIds;
 }
 
 final class BoardQuestionAttached extends BoardEvent {
