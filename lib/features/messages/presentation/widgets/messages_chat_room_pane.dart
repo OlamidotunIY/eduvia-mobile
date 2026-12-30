@@ -80,11 +80,59 @@ class _MessagesChatRoomPaneState extends State<MessagesChatRoomPane> {
     super.dispose();
   }
 
+  static String _toTipTapHtml(String raw) {
+    String escapeHtml(String input) => input
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+
+    String applyInline(String line) {
+      var out = escapeHtml(line);
+      out = out.replaceAllMapped(
+        RegExp(r'\*\*(.+?)\*\*'),
+        (m) => '<strong>${m.group(1)}</strong>',
+      );
+      out = out.replaceAllMapped(
+        RegExp(r'_(.+?)_'),
+        (m) => '<em>${m.group(1)}</em>',
+      );
+      out = out.replaceAllMapped(
+        RegExp(r'`(.+?)`'),
+        (m) => '<code>${m.group(1)}</code>',
+      );
+      return out;
+    }
+
+    final lines = raw.split('\n');
+    final buffer = StringBuffer();
+    var inList = false;
+    for (final rawLine in lines) {
+      final trimmed = rawLine.trimRight();
+      if (trimmed.startsWith('- ')) {
+        if (!inList) {
+          buffer.write('<ul>');
+          inList = true;
+        }
+        buffer.write('<li><p>${applyInline(trimmed.substring(2))}</p></li>');
+      } else {
+        if (inList) {
+          buffer.write('</ul>');
+          inList = false;
+        }
+        if (trimmed.trim().isNotEmpty) {
+          buffer.write('<p>${applyInline(trimmed)}</p>');
+        }
+      }
+    }
+    if (inList) buffer.write('</ul>');
+    return buffer.toString();
+  }
+
   void _submit() {
     final text = _controller.text.trim();
     if (text.isEmpty || widget.isSending) return;
     _controller.clear();
-    widget.onSend(text);
+    widget.onSend(_toTipTapHtml(text));
     _scrollToBottom();
   }
 

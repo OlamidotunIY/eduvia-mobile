@@ -22,6 +22,19 @@ class MessagesConversationListPane extends StatelessWidget {
   final VoidCallback onRefresh;
   final ValueChanged<ChatConversation> onSelect;
 
+  static String _stripHtmlPreview(String raw) {
+    return raw
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'</p>\s*<p[^>]*>', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pallet = context.pallet;
@@ -191,8 +204,10 @@ class MessagesConversationListPane extends StatelessWidget {
                                           children: [
                                             Expanded(
                                               child: Text(
-                                                c.lastMessagePreview ??
-                                                    (isGroup
+                                                (c.lastMessagePreview != null &&
+                                                        _stripHtmlPreview(c.lastMessagePreview!).isNotEmpty)
+                                                    ? _stripHtmlPreview(c.lastMessagePreview!)
+                                                    : (isGroup
                                                         ? 'Classroom group chat'
                                                         : 'Direct conversation'),
                                                 maxLines: 1,
