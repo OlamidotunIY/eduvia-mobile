@@ -144,11 +144,8 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
       await _remote.declineOrganizationInvite(widget.token);
       await _markInviteHandled();
       if (!mounted) return;
-      setState(() {
-        _declined = true;
-        _submitting = false;
-      });
       showSnackBar(context, 'Invitation declined.');
+      context.go(HomePaths.home);
     } on Object catch (err) {
       if (!mounted) return;
       setState(() {

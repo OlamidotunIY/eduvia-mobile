@@ -193,10 +193,8 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
         await _markInviteHandled();
         await _handleRefreshUserRole();
         if (!mounted) return;
-        setState(() {
-          _completed = true;
-          _submitting = false;
-        });
+        showSnackBar(context, 'Enrollment completed successfully.');
+        context.go(HomePaths.home);
       } on Object catch (err) {
         if (!mounted) return;
         setState(() => _submitting = false);
@@ -261,7 +259,8 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
       await _markInviteHandled();
       await _handleRefreshUserRole();
       if (mounted) {
-        setState(() => _completed = true);
+        showSnackBar(context, 'Enrollment completed successfully.');
+        context.go(HomePaths.home);
       }
     }
   }
@@ -295,11 +294,8 @@ class _ParentInvitePageState extends State<ParentInvitePage> {
       await _invitesRemote.declineParentInvite(widget.token);
       await _markInviteHandled();
       if (!mounted) return;
-      setState(() {
-        _declined = true;
-        _submitting = false;
-      });
       showSnackBar(context, 'Enrollment invitation declined.');
+      context.go(HomePaths.home);
     } on Object catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
