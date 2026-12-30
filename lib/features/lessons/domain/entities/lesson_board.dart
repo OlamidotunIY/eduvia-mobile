@@ -132,7 +132,8 @@ enum BoardPenStyle {
   pencil('pencil'),
   fountain('fountain'),
   marker('marker'),
-  dashed('dashed');
+  dashed('dashed'),
+  handwriting('handwriting');
 
   const BoardPenStyle(this.apiValue);
 

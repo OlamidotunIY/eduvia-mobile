@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_engine_rust/board_engine_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -123,6 +124,11 @@ class BoardCanvasController extends ChangeNotifier {
   }
 
   double _findNextOpenAnchorY({double fallbackY = 120}) {
+    final fromRust = MobileBoardEngineSwitch.findNextOpenAnchorYOrNull(
+      _strokes,
+      fallbackY: fallbackY,
+    );
+    if (fromRust != null) return fromRust;
     if (_strokes.isEmpty) return fallbackY;
     var maxY = 0.0;
     for (final stroke in _strokes) {
@@ -139,6 +145,8 @@ class BoardCanvasController extends ChangeNotifier {
   }
 
   static String _cleanMathText(String raw) {
+    final fromRust = MobileBoardEngineSwitch.flattenMathOrNull(raw);
+    if (fromRust != null) return fromRust.trim();
     var out = raw
         .replaceAll(r'$$', '')
         .replaceAll(r'\[', '')
@@ -182,6 +190,19 @@ class BoardCanvasController extends ChangeNotifier {
       if (item.options.isNotEmpty)
         ...item.options.map((o) => '  ${o.key}) ${_cleanMathText(o.text)}'),
     ];
+    final rustStrokes = MobileBoardEngineSwitch.synthesizeHandwritingOrNull(
+      lines: lines,
+      originX: 96,
+      originY: resolvedY,
+      colorHex: ink,
+      questionId: item.id,
+      seed: item.id.hashCode.abs(),
+    );
+    if (rustStrokes != null && rustStrokes.isNotEmpty) {
+      _writtenQuestionByStrokeId[rustStrokes.first.id] = item;
+      replaceStrokesWithHistory([..._strokes, ...rustStrokes]);
+      return;
+    }
     final text = lines.join('\n');
     final stroke = BoardCanvasStroke(
       id: _uuid.v4(),
@@ -199,8 +220,23 @@ class BoardCanvasController extends ChangeNotifier {
   void writeSolutionToBoard(QuestionBankItem item, {double? anchorY}) {
     final resolvedY = anchorY ?? _findNextOpenAnchorY(fallbackY: 220);
     final accent = isDarkSurface ? '#34D399' : '#047857';
-    final solutionText =
-        'Solution (${item.subject} · ${item.maxMarks} marks):\nReview key steps for: ${_cleanMathText(item.stem)}';
+    final solutionLines = <String>[
+      'Solution (${item.subject} · ${item.maxMarks} marks):',
+      'Review key steps for: ${_cleanMathText(item.stem)}',
+    ];
+    final rustStrokes = MobileBoardEngineSwitch.synthesizeHandwritingOrNull(
+      lines: solutionLines,
+      originX: 96,
+      originY: resolvedY,
+      colorHex: accent,
+      questionId: item.id,
+      seed: (item.id.hashCode.abs() + 31),
+    );
+    if (rustStrokes != null && rustStrokes.isNotEmpty) {
+      replaceStrokesWithHistory([..._strokes, ...rustStrokes]);
+      return;
+    }
+    final solutionText = solutionLines.join('\n');
     final stroke = BoardCanvasStroke(
       id: _uuid.v4(),
       kind: BoardStrokeKind.text,
@@ -298,6 +334,13 @@ class BoardCanvasController extends ChangeNotifier {
   }
 
   String _contrastSafeHex(String rawHex) {
+    final fromRust = MobileBoardEngineSwitch.resolveColorOrNull(
+      colorHex: rawHex,
+      colorIndex: 0,
+      surfaceStyle: _surfaceStyle,
+      isDarkTheme: _isDarkTheme,
+    );
+    if (fromRust != null && fromRust.isNotEmpty) return fromRust;
     final color = BoardCanvasTokens.colorFromHex(rawHex);
     final lum = color.computeLuminance();
     if (isDarkSurface && lum < 0.14) {
