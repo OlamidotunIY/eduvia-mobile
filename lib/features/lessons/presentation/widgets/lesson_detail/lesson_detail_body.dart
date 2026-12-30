@@ -242,7 +242,6 @@ class LessonDetailBody extends StatelessWidget {
               ],
             ],
           ),
-      ),
     );
 
     final mainColumn = LessonContentSummaryCard(
