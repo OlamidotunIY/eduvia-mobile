@@ -10,7 +10,9 @@ import 'package:eduvia_mobile/features/billing/data/datasources/billing_remote_d
 import 'package:eduvia_mobile/features/billing/domain/entities/billing_entities.dart';
 import 'package:eduvia_mobile/features/billing/presentation/widgets/register_child_sheet.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_page_scaffold.dart';
+import 'package:eduvia_mobile/router/paths/progress_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Parent hub for linked learner profiles and inline child account registration.
 class ParentChildrenPage extends StatefulWidget {
@@ -119,44 +121,59 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
             )
           else
             for (final child in _children) ...[
-              EduviaCard(
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: pallet.primary.withValues(alpha: 0.14),
-                      child: Text(
-                        child.firstName.isNotEmpty
-                            ? child.firstName[0].toUpperCase()
-                            : 'C',
-                        style: textTheme.titleMedium?.copyWith(
-                          color: pallet.primary,
-                          fontWeight: FontWeight.w700,
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => context.push(
+                  ProgressPaths.studentDetail(
+                    child.id,
+                    name: child.fullName,
+                  ),
+                ),
+                child: EduviaCard(
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: pallet.primary.withValues(alpha: 0.14),
+                        child: Text(
+                          child.firstName.isNotEmpty
+                              ? child.firstName[0].toUpperCase()
+                              : 'C',
+                          style: textTheme.titleMedium?.copyWith(
+                            color: pallet.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(child.fullName, style: textTheme.titleSmall),
-                          if (child.email != null &&
-                              child.email!.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(child.email!, style: textTheme.bodySmall),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(child.fullName, style: textTheme.titleSmall),
+                            if (child.email != null &&
+                                child.email!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(child.email!, style: textTheme.bodySmall),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    if (child.gradeLevel != null &&
-                        child.gradeLevel!.isNotEmpty)
-                      EduviaBadge(
-                        label: child.gradeLevel!,
-                        variant: EduviaBadgeVariant.primarySoft,
-                        compact: true,
+                      if (child.gradeLevel != null &&
+                          child.gradeLevel!.isNotEmpty)
+                        EduviaBadge(
+                          label: child.gradeLevel!,
+                          variant: EduviaBadgeVariant.primarySoft,
+                          compact: true,
+                        ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: pallet.mutedForeground,
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

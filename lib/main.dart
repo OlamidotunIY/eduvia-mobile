@@ -27,6 +27,7 @@ import 'package:eduvia_mobile/features/messages/di/messages_injection.dart';
 import 'package:eduvia_mobile/features/notifications/di/notifications_injection.dart';
 import 'package:eduvia_mobile/features/onboarding/di/onboarding_injection.dart';
 import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
+import 'package:eduvia_mobile/features/progress/di/progress_injection.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
@@ -53,6 +54,7 @@ Future<void> main() async {
   setupHomeDependencies();
   setupBillingDependencies();
   setupInvitationsDependencies();
+  setupProgressDependencies();
   await sl<PendingDeepLinkCoordinator>().init();
   runApp(const EduviaApp());
 }

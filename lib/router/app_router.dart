@@ -56,6 +56,8 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_availa
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_booking_policy_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
+import 'package:eduvia_mobile/features/progress/presentation/pages/progress_hub_page.dart';
+import 'package:eduvia_mobile/features/progress/presentation/pages/student_mastery_page.dart';
 import 'package:eduvia_mobile/features/splash/presentation/pages/splash_page.dart';
 import 'package:eduvia_mobile/router/app_navigation_shell.dart';
 import 'package:eduvia_mobile/router/app_route_placeholder_page.dart';
@@ -72,6 +74,7 @@ import 'package:eduvia_mobile/router/paths/marketplace_paths.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
 import 'package:eduvia_mobile/router/paths/onboarding_paths.dart';
+import 'package:eduvia_mobile/router/paths/progress_paths.dart';
 import 'package:eduvia_mobile/router/paths/splash_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -218,10 +221,7 @@ class AppRouter {
                     }
                     final isParent = user?.isParent ?? false;
                     return isParent
-                        ? const AppRoutePlaceholderPage(
-                            title: 'Reports & Progress',
-                            kind: AppShellPlaceholderKind.progress,
-                          )
+                        ? const ProgressHubPage()
                         : const CalendarPage();
                   },
                 ),
@@ -295,6 +295,20 @@ class AppRouter {
           path: MorePaths.academics,
           name: 'studentAcademics',
           builder: (_, _) => const StudentAcademicsPage(),
+        ),
+        GoRoute(
+          path: ProgressPaths.progress,
+          name: 'progressHub',
+          builder: (_, _) => const ProgressHubPage(),
+        ),
+        GoRoute(
+          path: ProgressPaths.studentDetailPattern,
+          name: 'studentMastery',
+          builder: (_, state) => StudentMasteryPage(
+            studentId: state.pathParameters['studentId'] ?? '',
+            orgId: state.uri.queryParameters['orgId'],
+            studentName: state.uri.queryParameters['name'],
+          ),
         ),
         GoRoute(
           path: MorePaths.classroomMedia,
