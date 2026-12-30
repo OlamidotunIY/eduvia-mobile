@@ -15,12 +15,14 @@ class MessagesConversationListPane extends StatelessWidget {
     required this.onSearch,
     required this.onRefresh,
     required this.onSelect,
+    this.onNewChat,
   });
 
   final MessagesState state;
   final ValueChanged<String> onSearch;
   final VoidCallback onRefresh;
   final ValueChanged<ChatConversation> onSelect;
+  final VoidCallback? onNewChat;
 
   static String _stripHtmlPreview(String raw) {
     return raw
@@ -48,6 +50,13 @@ class MessagesConversationListPane extends StatelessWidget {
           title: 'Messages',
           subtitle: 'Classrooms & direct chats',
           actions: [
+            if (onNewChat != null)
+              EduviaHeaderIconAction(
+                icon: Icons.add_comment_outlined,
+                tooltip: 'New message',
+                transparentBackground: true,
+                onPressed: onNewChat,
+              ),
             EduviaHeaderIconAction(
               icon: Icons.refresh_rounded,
               tooltip: 'Refresh conversations',

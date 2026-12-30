@@ -4,10 +4,12 @@ import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/responsive/app_breakpoints.dart';
 import 'package:eduvia_mobile/core/responsive/responsive_scaffold_body.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
+import 'package:eduvia_mobile/features/messages/data/datasources/messages_remote_data_source.dart';
 import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_chat_room_pane.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_conversation_list_pane.dart';
 import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_empty_selection_pane.dart';
+import 'package:eduvia_mobile/features/messages/presentation/widgets/new_chat_sheet.dart';
 import 'package:eduvia_mobile/router/paths/messages_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -75,6 +77,42 @@ class _MessagesPageState extends State<MessagesPage> {
               onRefresh: () => bloc.add(
                 MessagesLoadRequested(orgId: user?.activeOrganizationId),
               ),
+              onNewChat: user?.activeOrganizationId == null ||
+                      user!.activeOrganizationId!.isEmpty
+                  ? null
+                  : () async {
+                      final contact = await showNewChatSheet(
+                        context,
+                        orgId: user.activeOrganizationId,
+                      );
+                      if (contact == null || !mounted) return;
+                      try {
+                        final id = await sl<MessagesRemoteDataSource>()
+                            .createConversation(
+                          orgId: user.activeOrganizationId!,
+                          currentUserId: user.id,
+                          currentUserRole: user.userType,
+                          contact: contact,
+                        );
+                        if (!mounted || id == null) return;
+                        bloc.add(
+                          MessagesLoadRequested(
+                            orgId: user.activeOrganizationId,
+                          ),
+                        );
+                        if (!isExpanded) {
+                          if (!context.mounted) return;
+                          context.push(MessagesPaths.room(id));
+                        } else {
+                          bloc.add(MessagesConversationSelected(id));
+                        }
+                      } on Object catch (err) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Could not start chat: $err')),
+                        );
+                      }
+                    },
               onSelect: (conv) {
                 if (!isExpanded) {
                   context.push(MessagesPaths.room(conv.id), extra: conv);

@@ -102,4 +102,101 @@ class MessagesRemoteDataSource {
       // Non-fatal
     }
   }
+
+  Future<List<ConversationContact>> listContacts({String? orgId}) async {
+    final res = await _apiClient.dio.get<dynamic>(
+      '/conversations/contacts',
+      queryParameters: orgId != null && orgId.isNotEmpty
+          ? {'orgId': orgId}
+          : null,
+    );
+    final raw = res.data;
+    final list = raw is List
+        ? raw
+        : (raw is Map && raw['data'] is List ? raw['data'] as List : const []);
+    return list
+        .whereType<Map>()
+        .map((m) => ConversationContact.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  Future<String?> createConversation({
+    required String orgId,
+    required String currentUserId,
+    required String currentUserRole,
+    required ConversationContact contact,
+  }) async {
+    final participants = contact.isGroup
+        ? <String>[currentUserId]
+        : <String>[currentUserId, contact.userId ?? contact.id];
+    final studentId = contact.conversationType == 'student_teacher'
+        ? (currentUserRole == 'student'
+            ? currentUserId
+            : (contact.userId ?? contact.id))
+        : null;
+    final parentId = contact.conversationType == 'parent_admin'
+        ? (currentUserRole == 'parent'
+            ? currentUserId
+            : (contact.userId ?? contact.id))
+        : null;
+
+    final res = await _apiClient.dio.post<dynamic>(
+      '/conversations',
+      data: {
+        'orgId': orgId,
+        'type': contact.conversationType,
+        'participants': participants,
+        if (studentId != null) 'studentId': studentId,
+        if (parentId != null) 'parentId': parentId,
+        if (contact.classroomId != null) 'classroomId': contact.classroomId,
+        'subject': contact.name,
+      },
+    );
+    final raw = res.data;
+    final map = (raw is Map && raw['data'] is Map)
+        ? Map<String, dynamic>.from(raw['data'] as Map)
+        : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+    final id = (map['id'] ?? map['conversationId'])?.toString().trim();
+    return id != null && id.isNotEmpty ? id : null;
+  }
+}
+
+class ConversationContact {
+  const ConversationContact({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.group,
+    required this.type,
+    required this.conversationType,
+    this.userId,
+    this.classroomId,
+    this.avatar,
+  });
+
+  final String id;
+  final String name;
+  final String role;
+  final String group;
+  final String type;
+  final String conversationType;
+  final String? userId;
+  final String? classroomId;
+  final String? avatar;
+
+  bool get isGroup => type == 'group';
+
+  factory ConversationContact.fromJson(Map<String, dynamic> json) {
+    return ConversationContact(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      role: (json['role'] ?? '').toString(),
+      group: (json['group'] ?? 'Contacts').toString(),
+      type: (json['type'] ?? 'direct').toString(),
+      conversationType: (json['conversationType'] ?? 'teacher_teacher').toString(),
+      userId: json['userId']?.toString(),
+      classroomId: json['classroomId']?.toString(),
+      avatar: json['avatar']?.toString(),
+    );
+  }
 }
