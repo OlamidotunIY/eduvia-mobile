@@ -588,7 +588,7 @@ class AppRouter {
   }
 
   static AppWorkspaceMode _watchMode(BuildContext context, User? user) {
-    if (user == null || user.isParent) return AppWorkspaceMode.marketplace;
+    if (user == null) return AppWorkspaceMode.marketplace;
     try {
       return context.watch<AppWorkspaceModeCubit>().effectiveModeFor(user);
     } on Object {

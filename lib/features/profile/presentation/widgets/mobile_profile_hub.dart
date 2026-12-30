@@ -59,7 +59,7 @@ class MobileProfileHub extends StatelessWidget {
                     roleLabel: roleLabel,
                     onEditTap: () => context.push(MorePaths.generalProfile),
                   ),
-                  if ((user.isTeacher || user.isAdmin) &&
+                  if ((user.isTeacher || user.isAdmin || user.isParent) &&
                       AppWorkspaceModeCubit.hasActiveOrganization(user) &&
                       AppWorkspaceModeCubit.canAccessMarketplace(user)) ...[
                     const SizedBox(height: 12),

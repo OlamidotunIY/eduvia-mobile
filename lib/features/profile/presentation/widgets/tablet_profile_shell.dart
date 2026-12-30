@@ -88,7 +88,7 @@ class TabletProfileShell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TabletMasterHeader(user: user, roleLabel: roleLabel),
-                if ((user.isTeacher || user.isAdmin) &&
+                if ((user.isTeacher || user.isAdmin || user.isParent) &&
                     AppWorkspaceModeCubit.hasActiveOrganization(user) &&
                     AppWorkspaceModeCubit.canAccessMarketplace(user))
                   Padding(
