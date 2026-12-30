@@ -296,17 +296,29 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
               _ensureRealtimeConnected(board, bloc);
               _ensureStudentsLoaded(board, isTeacher);
               final canvasCtrl = _canvasController!;
+              final serverPerms = board.permissions;
+              final canManageBoard = serverPerms != null
+                  ? serverPerms.canManageBoard
+                  : isTeacher;
               final isTeacherStudentGrid =
-                  isTeacher &&
+                  canManageBoard &&
                   (board.mode == BoardMode.classwork ||
                       board.mode == BoardMode.assignment) &&
                   _expandedStudentId == null;
-              final isStudentTeachView =
-                  !isTeacher && board.mode == BoardMode.teach;
+              final isTeachReadOnly =
+                  (!canManageBoard && board.mode == BoardMode.teach) ||
+                  (serverPerms != null &&
+                      !serverPerms.canWriteTeach &&
+                      board.mode == BoardMode.teach);
+              final isNonClassTeacher =
+                  serverPerms != null &&
+                  !serverPerms.canManageBoard &&
+                  !serverPerms.isStudent;
               final isReadOnly =
-                  isStudentTeachView ||
-                  (!isTeacher && board.isLocked) ||
-                  (!isTeacher && board.mode == BoardMode.locked);
+                  isTeachReadOnly ||
+                  isNonClassTeacher ||
+                  (!canManageBoard && board.isLocked) ||
+                  (!canManageBoard && board.mode == BoardMode.locked);
               final visibleSections =
                   board.visibleSections(includeTeacherOnly: isTeacher);
               final totalPinnedCount =

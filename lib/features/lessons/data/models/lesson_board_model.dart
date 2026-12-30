@@ -13,6 +13,7 @@ class LessonBoardModel extends LessonBoard {
     required super.sections,
     required super.questions,
     super.canvasState,
+    super.permissions,
   });
 
   factory LessonBoardModel.fromJson(Map<String, dynamic> json) {
@@ -183,6 +184,13 @@ class LessonBoardModel extends LessonBoard {
           )
           .toList(),
       canvasState: parseCanvasState(json['canvasState']),
+      permissions: json['permissions'] is Map
+          ? BoardPermissions(
+              canManageBoard: json['permissions']['canManageBoard'] == true,
+              canWriteTeach: json['permissions']['canWriteTeach'] == true,
+              isStudent: json['permissions']['isStudent'] == true,
+            )
+          : null,
     );
   }
 }

@@ -566,6 +566,18 @@ class BoardQuestion {
   final BoardQuestionDetail? question;
 }
 
+class BoardPermissions {
+  const BoardPermissions({
+    required this.canManageBoard,
+    required this.canWriteTeach,
+    required this.isStudent,
+  });
+
+  final bool canManageBoard;
+  final bool canWriteTeach;
+  final bool isStudent;
+}
+
 class LessonBoard {
   const LessonBoard({
     required this.id,
@@ -577,6 +589,7 @@ class LessonBoard {
     required this.sections,
     required this.questions,
     this.canvasState,
+    this.permissions,
   });
 
   final String id;
@@ -588,6 +601,7 @@ class LessonBoard {
   final List<BoardSection> sections;
   final List<BoardQuestion> questions;
   final BoardCanvasState? canvasState;
+  final BoardPermissions? permissions;
 
   List<BoardSection> visibleSections({required bool includeTeacherOnly}) {
     final items = includeTeacherOnly
@@ -607,6 +621,7 @@ class LessonBoard {
     List<BoardSection>? sections,
     List<BoardQuestion>? questions,
     BoardCanvasState? canvasState,
+    BoardPermissions? permissions,
   }) {
     return LessonBoard(
       id: id ?? this.id,
@@ -618,6 +633,7 @@ class LessonBoard {
       sections: sections ?? this.sections,
       questions: questions ?? this.questions,
       canvasState: canvasState ?? this.canvasState,
+      permissions: permissions ?? this.permissions,
     );
   }
 }
