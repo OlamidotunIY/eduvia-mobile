@@ -17,6 +17,8 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
     required String intent,
+    String? inviteToken,
+    String? inviteKind,
   }) async {
     lastIntent = intent;
     return result!;
@@ -54,6 +56,8 @@ class _FakeAuthRepository implements AuthRepository {
     required String timezone,
     required String country,
     required String role,
+    String? inviteToken,
+    String? inviteKind,
   }) => throw UnimplementedError();
 
   @override
@@ -91,7 +95,7 @@ void main() {
     );
     repo.result = right(GoogleLoginSucceeded(session));
 
-    final res = await useCase('login');
+    final res = await useCase(const SignInWithGoogleParams(intent: 'login'));
 
     expect(repo.lastIntent, 'login');
     res.fold(
@@ -108,7 +112,7 @@ void main() {
     final useCase = SignInWithGoogle(repo);
     repo.result = right(const GoogleLoginCancelled());
 
-    final res = await useCase('signup');
+    final res = await useCase(const SignInWithGoogleParams(intent: 'signup'));
 
     expect(repo.lastIntent, 'signup');
     res.fold(

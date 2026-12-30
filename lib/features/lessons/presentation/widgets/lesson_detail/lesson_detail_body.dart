@@ -240,8 +240,8 @@ class LessonDetailBody extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
-          ],
+            ],
+          ),
       ),
     );
 

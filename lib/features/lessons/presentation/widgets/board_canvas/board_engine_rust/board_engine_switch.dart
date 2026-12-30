@@ -7,6 +7,8 @@
 ///   - Mirror the Web `engine-switch.ts` pattern so Mobile and Web share identical Rust
 ///     handwriting, math flattening, contrast inversion, placement, and recognition logic.
 ///   - Convert Rust-emitted JSON strokes directly into `BoardCanvasStroke` entities.
+library;
+
 import 'package:eduvia_board_engine/eduvia_board_engine.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 

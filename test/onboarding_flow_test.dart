@@ -70,6 +70,8 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<Either<Failure, GoogleLoginResult>> signInWithGoogle({
     required String intent,
+    String? inviteToken,
+    String? inviteKind,
   }) async => right(googleResult ?? const GoogleLoginCancelled());
 
   @override
@@ -112,6 +114,8 @@ class _FakeAuthRepository implements AuthRepository {
     required String timezone,
     required String country,
     required String role,
+    String? inviteToken,
+    String? inviteKind,
   }) => throw UnimplementedError();
 
   @override
@@ -157,6 +161,9 @@ class _FakeProfileRepository implements ProfileRepository {
   Future<Either<Failure, User>> selectActiveOrganization(
     String organizationId,
   ) => throw UnimplementedError();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeOnboardingRepository implements OnboardingRepository {

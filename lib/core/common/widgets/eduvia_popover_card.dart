@@ -2,6 +2,8 @@
 /// Responsibilities: Wraps board/toolbar contextual menus so they render identically to Web rounded-xl popovers.
 /// Non-responsibilities: Does not own popover open/close state or positioning.
 /// Collaborators: BoardBottomOverlay (+ insert menu, settings popover), contextual toolbars.
+library;
+
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +24,7 @@ class EduviaPopoverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final pallet = context.pallet;
     return Material(
-      color: pallet.popover.withValues(alpha: 0.96),
+      color: pallet.card.withValues(alpha: 0.96),
       elevation: 12,
       shadowColor: pallet.foreground.withValues(alpha: 0.16),
       borderRadius: BorderRadius.circular(AppRadius.xl),
