@@ -28,6 +28,7 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_availa
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_booking_policy_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/teacher_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/tuition_billing_page.dart';
+import 'package:eduvia_mobile/features/progress/presentation/pages/progress_hub_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/master_nav_item.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_context_card.dart';
 import 'package:eduvia_mobile/features/profile/presentation/widgets/profile_sub_page_scaffold.dart';
@@ -254,6 +255,7 @@ class TabletProfileShell extends StatelessWidget {
         const OrgWalletPayoutsPage(embedded: true),
       ProfileSectionId.orgInvoicesRefunds =>
         const OrgInvoicesRefundsPage(embedded: true),
+      ProfileSectionId.studentProgress => const ProgressHubPage(embedded: true),
       ProfileSectionId.helpSupport => const HelpSupportPage(embedded: true),
     };
   }

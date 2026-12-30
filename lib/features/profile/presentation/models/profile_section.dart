@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/entities/user.dart';
 import 'package:eduvia_mobile/core/rbac/app_feature.dart';
 import 'package:eduvia_mobile/core/rbac/rbac_state.dart';
 import 'package:eduvia_mobile/router/paths/more_paths.dart';
+import 'package:eduvia_mobile/router/paths/progress_paths.dart';
 import 'package:flutter/material.dart';
 
 /// All profile, preference, role-hub, and organization setting pages
@@ -24,6 +25,7 @@ enum ProfileSectionId {
 
   // Student, Teacher & Admin
   classroomMedia,
+  studentProgress,
 
   // Teacher personal settings
   educatorPortfolio,
@@ -177,6 +179,14 @@ ProfileSectionDescriptor describeProfileSection(
         title: 'Learning board & A/V',
         subtitle: 'Canvas surface defaults & camera/mic preferences',
         icon: Icons.tune_rounded,
+      ),
+    ProfileSectionId.studentProgress => const ProfileSectionDescriptor(
+        id: ProfileSectionId.studentProgress,
+        routePath: ProgressPaths.progress,
+        title: 'Student progress',
+        subtitle: 'Curriculum mastery graphs & learner reports',
+        icon: Icons.auto_graph_rounded,
+        feature: AppFeature.learnersProgress,
       ),
     ProfileSectionId.educatorPortfolio => const ProfileSectionDescriptor(
         id: ProfileSectionId.educatorPortfolio,
@@ -420,6 +430,11 @@ List<ProfileNavGroup> buildProfileNavGroups(
 
   if ((user.isTeacher || user.isAdmin) && hasActiveOrg) {
     final orgItems = <ProfileSectionDescriptor>[
+      if (effectiveRbac.canView(AppFeature.learnersProgress))
+        describeProfileSection(
+          ProfileSectionId.studentProgress,
+          user: user,
+        ),
       if (effectiveRbac.canView(AppFeature.orgProfileMarketplace))
         describeProfileSection(
           ProfileSectionId.orgIdentityMarketplace,
