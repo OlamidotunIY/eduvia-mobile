@@ -30,6 +30,7 @@ abstract final class BoardModals {
           boardId: state.board.id,
           attachedQuestionIds:
               state.board.questions.map((q) => q.questionId).toSet(),
+          strandNodeIds: state.board.plan.topicsCovered,
           onWriteQuestion: onWriteQuestion,
           onWriteSolution: onWriteSolution,
         ),

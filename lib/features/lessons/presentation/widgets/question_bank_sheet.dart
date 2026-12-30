@@ -22,6 +22,7 @@ class QuestionBankSheet extends StatefulWidget {
     required this.lessonId,
     required this.boardId,
     required this.attachedQuestionIds,
+    this.strandNodeIds = const [],
     this.onWriteQuestion,
     this.onWriteSolution,
   });
@@ -30,6 +31,7 @@ class QuestionBankSheet extends StatefulWidget {
   final String lessonId;
   final String boardId;
   final Set<String> attachedQuestionIds;
+  final List<String> strandNodeIds;
   final ValueChanged<QuestionBankItem>? onWriteQuestion;
   final ValueChanged<QuestionBankItem>? onWriteSolution;
 
@@ -42,16 +44,21 @@ class _QuestionBankSheetState extends State<QuestionBankSheet>
   late final TextEditingController _searchController;
   late final TabController _tabController;
   String _assignMode = 'classwork';
+  late bool _scopeToStrands;
 
   @override
   void initState() {
     super.initState();
+    _scopeToStrands = widget.strandNodeIds.isNotEmpty;
     _searchController = TextEditingController();
     _tabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<BoardBloc>().add(
-        BoardQuestionBankSearched(organizationId: widget.organizationId),
+        BoardQuestionBankSearched(
+          organizationId: widget.organizationId,
+          curriculumNodeIds: _scopeToStrands ? widget.strandNodeIds : null,
+        ),
       );
     });
   }
@@ -68,6 +75,7 @@ class _QuestionBankSheetState extends State<QuestionBankSheet>
       BoardQuestionBankSearched(
         organizationId: widget.organizationId,
         search: _searchController.text.trim(),
+        curriculumNodeIds: _scopeToStrands ? widget.strandNodeIds : null,
       ),
     );
   }
@@ -205,6 +213,26 @@ class _QuestionBankSheetState extends State<QuestionBankSheet>
                             ],
                           ),
                         ),
+                        if (widget.strandNodeIds.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FilterChip(
+                                selected: _scopeToStrands,
+                                label: Text(
+                                  _scopeToStrands
+                                      ? 'Scoped to lesson strands (${widget.strandNodeIds.length})'
+                                      : 'All strands (${widget.strandNodeIds.length})',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                onSelected: (val) {
+                                  setState(() => _scopeToStrands = val);
+                                  _triggerSearch();
+                                },
+                              ),
+                            ),
+                          ),
                         Expanded(
                           child: loaded == null
                               ? const SizedBox.shrink()

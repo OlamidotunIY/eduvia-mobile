@@ -3,6 +3,7 @@ import 'package:eduvia_mobile/core/common/widgets/eduvia_button.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_plan_strand_guides.dart';
 import 'package:flutter/material.dart';
 
 /// Slide-over drawer / tablet side panel content for Lesson Plan (`eduvia-web`
@@ -180,6 +181,7 @@ class _BoardPlanPanelState extends State<BoardPlanPanel> {
                       maxLines: 4,
                     ),
                   ],
+                  StrandLessonGuidesSection(strandNodeIds: plan.topicsCovered),
                 ],
               ),
             ),
