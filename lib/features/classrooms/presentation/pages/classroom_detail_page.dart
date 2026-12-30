@@ -16,6 +16,7 @@ import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/classrooms/domain/entities/classroom.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/bloc/classroom_detail_bloc.dart';
+import 'package:eduvia_mobile/features/classrooms/presentation/widgets/classroom_detail/classroom_learner_sheets.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/widgets/classroom_detail/classroom_learners_tab.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/widgets/classroom_detail/classroom_lessons_tab.dart';
 import 'package:eduvia_mobile/features/classrooms/presentation/widgets/classroom_detail/classroom_overview_tab.dart';
@@ -294,14 +295,40 @@ class _ClassroomDetailViewState extends State<_ClassroomDetailView>
                     if (_isStaff) ...[
                       ClassroomLearnersTab(
                         state: state,
-                        onInviteParent: () => showSnackBar(
-                          context,
-                          'Invite parent from Eduvia Web or Messaging.',
-                        ),
-                        onEnrollLearners: () => showSnackBar(
-                          context,
-                          'Select a learner to enroll in this classroom.',
-                        ),
+                        onInviteParent: () async {
+                          final sent = await showInviteParentSheet(
+                            context: context,
+                            organizationId: widget.organizationId,
+                            classroomId: widget.classroomId,
+                            classroomName: state.classroom.name,
+                          );
+                          if (!sent || !mounted) return;
+                          showSnackBar(context, 'Parent invitation sent.');
+                          context.read<ClassroomDetailBloc>().add(
+                            ClassroomDetailLoadRequested(
+                              organizationId: widget.organizationId,
+                              classroomId: widget.classroomId,
+                              includeStudents: _isStaff,
+                            ),
+                          );
+                        },
+                        onEnrollLearners: () async {
+                          final enrolled = await showEnrollLearnersSheet(
+                            context: context,
+                            organizationId: widget.organizationId,
+                            classroomId: widget.classroomId,
+                            classroomName: state.classroom.name,
+                          );
+                          if (!enrolled || !mounted) return;
+                          showSnackBar(context, 'Learner enrolled in classroom.');
+                          context.read<ClassroomDetailBloc>().add(
+                            ClassroomDetailLoadRequested(
+                              organizationId: widget.organizationId,
+                              classroomId: widget.classroomId,
+                              includeStudents: _isStaff,
+                            ),
+                          );
+                        },
                       ),
                       ClassroomSettingsTab(state: state),
                     ],
