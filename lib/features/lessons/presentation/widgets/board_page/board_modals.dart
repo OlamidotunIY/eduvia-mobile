@@ -141,6 +141,7 @@ abstract final class BoardModals {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => StudentAnswerSheet(
+        orgId: state.board.orgId,
         question: question,
         index: index,
         questionDetail: state.questionDetailsById[question.questionId],
@@ -150,6 +151,7 @@ abstract final class BoardModals {
           required String responseType,
           String? textContent,
           String? selectedOption,
+          String? imageUrl,
         }) {
           bloc.add(
             BoardResponseSubmitted(
@@ -158,6 +160,7 @@ abstract final class BoardModals {
               responseType: responseType,
               textContent: textContent,
               selectedOption: selectedOption,
+              imageUrl: imageUrl,
             ),
           );
         },

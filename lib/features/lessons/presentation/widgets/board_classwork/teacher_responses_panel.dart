@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
@@ -5,6 +6,8 @@ import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Teacher Responses & Marking drawer/panel matching `eduvia-web`
 /// `TeacherResponsesSheet`.
@@ -168,9 +171,86 @@ class _TeacherResponsesPanelState extends State<TeacherResponsesPanel> {
                               Text(
                                 resp.selectedOption != null
                                     ? 'Selected: ${resp.selectedOption}'
-                                    : (resp.textContent ?? 'No text submitted'),
+                                    : (resp.textContent ??
+                                          (resp.imageUrl != null
+                                              ? 'Handwritten attachment submitted'
+                                              : 'No text submitted')),
                                 style: theme.textTheme.bodyMedium,
                               ),
+                              if (resp.imageUrl != null &&
+                                  resp.imageUrl!.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                if (resp.imageUrl!
+                                    .toLowerCase()
+                                    .contains('.pdf'))
+                                  InkWell(
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.sm),
+                                    onTap: () {
+                                      Clipboard.setData(
+                                        ClipboardData(text: resp.imageUrl!),
+                                      );
+                                      showSnackBar(
+                                        context,
+                                        'Attachment PDF link copied.',
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: pallet.card,
+                                        borderRadius:
+                                            BorderRadius.circular(AppRadius.sm),
+                                        border:
+                                            Border.all(color: pallet.border),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            LucideIcons.fileText,
+                                            size: 16,
+                                            color: pallet.primary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const Expanded(
+                                            child: Text(
+                                              'Handwritten PDF (tap to copy link)',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  GestureDetector(
+                                    onTap: () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => Dialog(
+                                        child: InteractiveViewer(
+                                          child: Image.network(resp.imageUrl!),
+                                        ),
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.sm),
+                                      child: Image.network(
+                                        resp.imageUrl!,
+                                        height: 120,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          height: 48,
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            'Attachment preview unavailable',
+                                            style: theme.textTheme.bodySmall,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                               const SizedBox(height: 10),
                               Row(
                                 children: [
