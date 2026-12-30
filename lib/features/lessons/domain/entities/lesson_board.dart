@@ -256,6 +256,9 @@ class BoardCanvasStroke {
     this.symbol,
     this.fill = false,
     this.diagramMeta,
+    this.workspaceKey,
+    this.questionId,
+    this.revealAtMs,
   });
 
   final String id;
@@ -270,6 +273,9 @@ class BoardCanvasStroke {
   final String? symbol;
   final bool fill;
   final BoardDiagramMeta? diagramMeta;
+  final String? workspaceKey;
+  final String? questionId;
+  final int? revealAtMs;
 
   BoardCanvasStroke copyWith({
     String? id,
@@ -284,6 +290,9 @@ class BoardCanvasStroke {
     String? symbol,
     bool? fill,
     BoardDiagramMeta? diagramMeta,
+    String? workspaceKey,
+    String? questionId,
+    int? revealAtMs,
   }) {
     return BoardCanvasStroke(
       id: id ?? this.id,
@@ -298,6 +307,9 @@ class BoardCanvasStroke {
       symbol: symbol ?? this.symbol,
       fill: fill ?? this.fill,
       diagramMeta: diagramMeta ?? this.diagramMeta,
+      workspaceKey: workspaceKey ?? this.workspaceKey,
+      questionId: questionId ?? this.questionId,
+      revealAtMs: revealAtMs ?? this.revealAtMs,
     );
   }
 
@@ -314,6 +326,9 @@ class BoardCanvasStroke {
     if (symbol != null) 'symbol': symbol,
     if (fill) 'fill': true,
     if (diagramMeta != null) 'diagramMeta': diagramMeta!.toJson(),
+    if (workspaceKey != null) 'workspaceKey': workspaceKey,
+    if (questionId != null) 'questionId': questionId,
+    if (revealAtMs != null) 'revealAtMs': revealAtMs,
   };
 }
 

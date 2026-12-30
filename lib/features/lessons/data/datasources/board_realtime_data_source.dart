@@ -30,6 +30,9 @@ BoardCanvasStroke _strokeFromJson(Map<String, dynamic> s) {
     penStyle: BoardPenStyle.fromString(s['penStyle']?.toString()),
     text: s['text'] as String?,
     fill: s['fill'] == true,
+    workspaceKey: s['workspaceKey'] as String?,
+    questionId: s['questionId'] as String?,
+    revealAtMs: (s['revealAtMs'] as num?)?.toInt(),
   );
 }
 
@@ -50,6 +53,9 @@ Map<String, dynamic> _strokeToJson(BoardCanvasStroke s) => {
       'penStyle': s.penStyle.name,
       if (s.text != null) 'text': s.text,
       'fill': s.fill,
+      if (s.workspaceKey != null) 'workspaceKey': s.workspaceKey,
+      if (s.questionId != null) 'questionId': s.questionId,
+      if (s.revealAtMs != null) 'revealAtMs': s.revealAtMs,
     };
 
 /// Real-time Socket.IO bridge for the `/board` namespace, mirroring

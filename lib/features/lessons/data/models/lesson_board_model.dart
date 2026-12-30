@@ -72,6 +72,9 @@ class LessonBoardModel extends LessonBoard {
               diagramMeta: rawMeta is Map
                   ? BoardDiagramMeta.fromJson(Map<String, dynamic>.from(rawMeta))
                   : null,
+              workspaceKey: s['workspaceKey'] as String?,
+              questionId: s['questionId'] as String?,
+              revealAtMs: (s['revealAtMs'] as num?)?.toInt(),
             );
           })
           .where((s) => s.points.isNotEmpty)

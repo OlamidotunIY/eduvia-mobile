@@ -185,7 +185,11 @@ class StudentBoardsGrid extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final student = students[index];
                           final name = student.displayName;
-                          final studentStrokes = allStrokes;
+                          final wsPrefix = '${mode.apiValue}:${student.studentId}';
+                          final studentStrokes = allStrokes.where((stroke) {
+                            final ws = stroke.workspaceKey ?? 'shared';
+                            return ws == wsPrefix || ws.startsWith('$wsPrefix:');
+                          }).toList(growable: false);
                           final hasActivity = studentStrokes.isNotEmpty;
 
                           return InkWell(

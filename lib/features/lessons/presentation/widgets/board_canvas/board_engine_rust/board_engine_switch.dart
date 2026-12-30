@@ -37,6 +37,9 @@ abstract final class MobileBoardEngineSwitch {
       'strokeWidth': stroke.strokeWidth,
       'isHighlighter': stroke.isHighlighter,
       if (stroke.text != null) 'text': stroke.text,
+      if (stroke.workspaceKey != null) 'workspaceKey': stroke.workspaceKey,
+      if (stroke.questionId != null) 'questionId': stroke.questionId,
+      if (stroke.revealAtMs != null) 'revealAtMs': stroke.revealAtMs,
     };
   }
 
@@ -63,6 +66,9 @@ abstract final class MobileBoardEngineSwitch {
       kind: BoardStrokeKind.fromString(json['kind']?.toString()),
       penStyle: BoardPenStyle.handwriting,
       text: json['text']?.toString(),
+      workspaceKey: json['workspaceKey']?.toString(),
+      questionId: json['questionId']?.toString(),
+      revealAtMs: (json['revealAtMs'] as num?)?.toInt(),
     );
   }
 
