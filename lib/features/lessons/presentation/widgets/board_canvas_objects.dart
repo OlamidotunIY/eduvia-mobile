@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
@@ -7,7 +8,10 @@ import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_insert_handlers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Spatial floating cards layer (`BoardQuestion` & `BoardSection`) inside the
 /// board viewport, matching `eduvia-web`'s `BoardCanvasObjectsLayer`.
@@ -353,7 +357,9 @@ class _OnBoardSectionCard extends StatelessWidget {
     final pallet = context.pallet;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isNote = section.type == 'note' || section.type == 'text';
+    final pdfMeta = parseBoardPdfSection(section.content);
+    final isPdf = pdfMeta != null;
+    final isNote = !isPdf && (section.type == 'note' || section.type == 'text');
     final isImage = section.type == 'image';
 
     final cardColor = isNote
@@ -404,6 +410,8 @@ class _OnBoardSectionCard extends StatelessWidget {
                               : 'Sticky Note')
                         : isImage
                         ? 'Board Image'
+                        : isPdf
+                        ? 'PDF Document'
                         : 'Attachment',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: textColor,
@@ -478,6 +486,50 @@ class _OnBoardSectionCard extends StatelessWidget {
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
+                    ),
+                  ),
+                )
+              else if (isPdf)
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: pdfMeta.url));
+                    showSnackBar(
+                      context,
+                      'PDF link copied: ${pdfMeta.name}',
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: pallet.muted.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: pallet.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.fileText,
+                          size: 18,
+                          color: pallet.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            pdfMeta.name,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Icon(
+                          LucideIcons.copy,
+                          size: 14,
+                          color: pallet.mutedForeground,
+                        ),
+                      ],
                     ),
                   ),
                 )

@@ -21,12 +21,15 @@ import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas_surface.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_code_studio_placeholder.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_bottom_overlay.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_chat_drawer_host.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_classwork_mode_strip.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_floating_chrome.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_insert_handlers.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_modals.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_side_panel_host.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/student_boards_grid.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_video_sidebar.dart';
 import 'package:eduvia_mobile/features/messages/presentation/bloc/messages_bloc.dart';
-import 'package:eduvia_mobile/features/messages/presentation/widgets/messages_chat_room_pane.dart';
 import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -415,42 +418,9 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                         Positioned.fill(child: mainSurface),
 
                         // Subtle floating Top-Left Back button pill
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: SafeArea(
-                            bottom: false,
-                            child: Material(
-                              color: isDarkCanvas
-                                  ? const Color(0xFF141820).withValues(alpha: 0.82)
-                                  : context.pallet.card.withValues(alpha: 0.90),
-                              borderRadius: BorderRadius.circular(999),
-                              elevation: 4,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: () => _handleBack(context),
-                                child: Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isDarkCanvas
-                                          ? Colors.white.withValues(alpha: 0.14)
-                                          : context.pallet.border,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    Icons.arrow_back_rounded,
-                                    size: 18,
-                                    color: isDarkCanvas
-                                        ? Colors.white
-                                        : context.pallet.foreground,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        BoardFloatingBackButton(
+                          isDarkCanvas: isDarkCanvas,
+                          onTap: () => _handleBack(context),
                         ),
 
                         // Floating Top-Right Participants Pill + Dropdown
@@ -463,39 +433,10 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                         ),
 
                         if (isReadOnly)
-                          Positioned(
-                            top: 14,
-                            left: 0,
-                            right: 0,
-                            child: SafeArea(
-                              bottom: false,
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: context.pallet.card.withValues(
-                                      alpha: 0.94,
-                                    ),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: context.pallet.border,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    isStudentTeachView
-                                        ? 'Teach mode · View only'
-                                        : 'Locked · View only',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          BoardReadOnlyBanner(
+                            label: isStudentTeachView
+                                ? 'Teach mode · View only'
+                                : 'Locked · View only',
                           ),
 
                         // Classwork / Assignment Mode:
@@ -541,7 +482,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                             right: 60,
                             child: SafeArea(
                               bottom: false,
-                              child: _BoardClassworkModeStrip(
+                              child: BoardClassworkModeStrip(
                                 mode: board.mode,
                                 questions: board.questions
                                     .where(
@@ -634,22 +575,28 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 onWriteSolution:
                                     canvasCtrl.writeSolutionToBoard,
                               ),
-                              onInsertImage: () => showSnackBar(
+                              onInsertImage: () =>
+                                  BoardInsertHandlers.openImageInsertSheet(
                                 context,
-                                'Image upload coming soon on mobile board.',
+                                board: board,
+                                bloc: bloc,
                               ),
-                              onInsertPdf: () => showSnackBar(
+                              onInsertPdf: () =>
+                                  BoardInsertHandlers.pickAndUploadPdf(
                                 context,
-                                'PDF attachment coming soon on mobile board.',
+                                board: board,
+                                bloc: bloc,
                               ),
                               onInsertCodeBlock: () => setState(
                                 () => _surfaceView = isExpanded
                                     ? _BoardSurfaceView.split
                                     : _BoardSurfaceView.code,
                               ),
-                              onInsertGraph: () => showSnackBar(
+                              onInsertGraph: () =>
+                                  BoardInsertHandlers.openGraphInsertSheet(
                                 context,
-                                'Interactive graph insertion coming soon on mobile board.',
+                                board: board,
+                                canvasCtrl: canvasCtrl,
                               ),
                               onSelectSurfaceView: (viewKey) => setState(() {
                                 _surfaceView = switch (viewKey) {
@@ -673,7 +620,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 _responsesPanelTarget = null;
                               }),
                               child: _isChatOpen
-                                  ? _BoardChatDrawerHost(
+                                  ? BoardChatDrawerHost(
                                       chatBloc: _chatBloc!,
                                       currentUserId: user?.id ?? '',
                                       onClose: () =>
@@ -692,217 +639,6 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
             },
           ),
         ),
-      ),
-    );
-  }
-}
-
-
-class _BoardClassworkModeStrip extends StatelessWidget {
-  const _BoardClassworkModeStrip({
-    required this.mode,
-    required this.questions,
-    required this.pageIndex,
-    required this.isTeacher,
-    required this.questionDetailsById,
-    required this.onPageChanged,
-    required this.onOpenQuestionBank,
-    required this.onOpenAnswer,
-  });
-
-  final BoardMode mode;
-  final List<BoardQuestion> questions;
-  final int pageIndex;
-  final bool isTeacher;
-  final Map<String, dynamic> questionDetailsById;
-  final ValueChanged<int> onPageChanged;
-  final VoidCallback onOpenQuestionBank;
-  final void Function(BoardQuestion question, int index) onOpenAnswer;
-
-  @override
-  Widget build(BuildContext context) {
-    final pallet = context.pallet;
-    final total = questions.isEmpty ? 1 : questions.length;
-    final clamped = pageIndex.clamp(0, total - 1);
-    final current = questions.isNotEmpty ? questions[clamped] : null;
-    final stem = current == null
-        ? null
-        : (current.question?.stem ??
-            (questionDetailsById[current.questionId]?.stem as String?) ??
-            'Question ${clamped + 1}');
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Material(
-          color: pallet.card.withValues(alpha: 0.95),
-          elevation: 6,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: pallet.border),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: pallet.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${mode.label} · ${questions.isEmpty ? 'No questions yet' : 'Q${clamped + 1} of $total'}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: pallet.primary,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (questions.isNotEmpty) ...[
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed:
-                            clamped > 0 ? () => onPageChanged(clamped - 1) : null,
-                        icon: const Icon(LucideIcons.chevronLeft, size: 15),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: clamped < total - 1
-                            ? () => onPageChanged(clamped + 1)
-                            : null,
-                        icon: const Icon(LucideIcons.chevronRight, size: 15),
-                      ),
-                      if (!isTeacher && current != null)
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                          ),
-                          onPressed: () => onOpenAnswer(current, clamped),
-                          child: const Text('Answer', style: TextStyle(fontSize: 11.5)),
-                        ),
-                    ] else if (isTeacher)
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                        ),
-                        onPressed: onOpenQuestionBank,
-                        icon: const Icon(LucideIcons.plus, size: 13),
-                        label: const Text(
-                          'Assign question',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
-                      ),
-                  ],
-                ),
-                if (stem != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    stem,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BoardChatDrawerHost extends StatefulWidget {
-  const _BoardChatDrawerHost({
-    required this.chatBloc,
-    required this.currentUserId,
-    required this.onClose,
-  });
-
-  final MessagesBloc chatBloc;
-  final String currentUserId;
-  final VoidCallback onClose;
-
-  @override
-  State<_BoardChatDrawerHost> createState() => _BoardChatDrawerHostState();
-}
-
-class _BoardChatDrawerHostState extends State<_BoardChatDrawerHost> {
-  bool _autoSelected = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: widget.chatBloc,
-      child: BlocBuilder<MessagesBloc, MessagesState>(
-        builder: (context, state) {
-          if (!_autoSelected &&
-              state.selectedConversationId == null &&
-              state.conversations.isNotEmpty) {
-            _autoSelected = true;
-            final preferred = state.conversations.firstWhere(
-              (c) => c.type == 'classroom_group' || c.type == 'group',
-              orElse: () => state.conversations.first,
-            );
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              widget.chatBloc.add(MessagesConversationSelected(preferred.id));
-            });
-          }
-
-          return MessagesChatRoomPane(
-            conversation: state.selectedConversation,
-            messages: state.activeMessages,
-            currentUserId: widget.currentUserId,
-            isLoading: state.isLoadingList || state.isLoadingRoom,
-            isSending: state.isSending,
-            showBackButton: true,
-            onBack: widget.onClose,
-            onSend: (text) {
-              final convId = state.selectedConversationId;
-              if (convId == null || widget.currentUserId.isEmpty) return;
-              widget.chatBloc.add(
-                MessagesSendRequested(
-                  conversationId: convId,
-                  senderId: widget.currentUserId,
-                  content: text,
-                ),
-              );
-            },
-            onToggleReaction: (msgId, emoji) {
-              final convId = state.selectedConversationId;
-              if (convId == null || widget.currentUserId.isEmpty) return;
-              widget.chatBloc.add(
-                MessagesReactionToggled(
-                  conversationId: convId,
-                  messageId: msgId,
-                  userId: widget.currentUserId,
-                  emoji: emoji,
-                ),
-              );
-            },
-          );
-        },
       ),
     );
   }
