@@ -1,12 +1,11 @@
-import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/common/widgets/loader.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_media_objects_layer.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Teacher Responses & Marking drawer/panel matching `eduvia-web`
@@ -186,15 +185,11 @@ class _TeacherResponsesPanelState extends State<TeacherResponsesPanel> {
                                   InkWell(
                                     borderRadius:
                                         BorderRadius.circular(AppRadius.sm),
-                                    onTap: () {
-                                      Clipboard.setData(
-                                        ClipboardData(text: resp.imageUrl!),
-                                      );
-                                      showSnackBar(
-                                        context,
-                                        'Attachment PDF link copied.',
-                                      );
-                                    },
+                                    onTap: () => BoardPdfFullscreenViewer.show(
+                                      context,
+                                      url: resp.imageUrl!,
+                                      title: 'Student Answer PDF',
+                                    ),
                                     child: Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
@@ -214,8 +209,13 @@ class _TeacherResponsesPanelState extends State<TeacherResponsesPanel> {
                                           const SizedBox(width: 8),
                                           const Expanded(
                                             child: Text(
-                                              'Handwritten PDF (tap to copy link)',
+                                              'View handwritten PDF',
                                             ),
+                                          ),
+                                          Icon(
+                                            LucideIcons.maximize2,
+                                            size: 14,
+                                            color: pallet.mutedForeground,
                                           ),
                                         ],
                                       ),

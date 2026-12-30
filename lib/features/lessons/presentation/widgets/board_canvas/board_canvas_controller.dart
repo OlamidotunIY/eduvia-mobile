@@ -58,6 +58,10 @@ class BoardCanvasController extends ChangeNotifier {
          initialState.notebookPages,
        ),
        _strokes = List<BoardCanvasStroke>.from(initialState.strokes),
+       _mediaObjects = List<BoardMediaObject>.from(initialState.objects),
+       _preservedRawObjects = List<Map<String, dynamic>>.from(
+         initialState.preservedRawObjects,
+       ),
        _isDarkTheme = initialIsDarkTheme {
     _applyLegacySurfacePresetIfNeeded(initialState.surfaceStyle);
   }
@@ -90,6 +94,8 @@ class BoardCanvasController extends ChangeNotifier {
   double _blankWorldH = BoardCanvasTokens.initialWorldH;
 
   List<BoardCanvasStroke> _strokes;
+  List<BoardMediaObject> _mediaObjects;
+  List<Map<String, dynamic>> _preservedRawObjects;
   final List<List<BoardCanvasStroke>> _undoStack = [];
   final List<List<BoardCanvasStroke>> _redoStack = [];
   String? _selectedStrokeId;
@@ -378,9 +384,37 @@ class BoardCanvasController extends ChangeNotifier {
     return palette[colorIndex.clamp(0, palette.length - 1)];
   }
 
+  List<BoardMediaObject> get mediaObjects => List.unmodifiable(_mediaObjects);
+
+  void addMediaObject(BoardMediaObject obj) {
+    _mediaObjects = [..._mediaObjects, obj];
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void updateMediaObject(BoardMediaObject updated) {
+    final idx = _mediaObjects.indexWhere((o) => o.id == updated.id);
+    if (idx < 0) return;
+    final next = List<BoardMediaObject>.from(_mediaObjects);
+    next[idx] = updated;
+    _mediaObjects = next;
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  void removeMediaObject(String id) {
+    final next = _mediaObjects.where((o) => o.id != id).toList();
+    if (next.length == _mediaObjects.length) return;
+    _mediaObjects = next;
+    notifyListeners();
+    _scheduleSave();
+  }
+
   BoardCanvasState toCanvasState() {
     return BoardCanvasState(
       strokes: List<BoardCanvasStroke>.from(_strokes),
+      objects: List<BoardMediaObject>.from(_mediaObjects),
+      preservedRawObjects: List<Map<String, dynamic>>.from(_preservedRawObjects),
       surfaceStyle: _surfaceStyle,
       boardBgColor: _boardBgHex,
       notebookWidthMode: _notebookWidthMode,
@@ -399,6 +433,10 @@ class BoardCanvasController extends ChangeNotifier {
       next.notebookPages,
     );
     _strokes = List<BoardCanvasStroke>.from(next.strokes);
+    _mediaObjects = List<BoardMediaObject>.from(next.objects);
+    _preservedRawObjects = List<Map<String, dynamic>>.from(
+      next.preservedRawObjects,
+    );
     notifyListeners();
   }
 

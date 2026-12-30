@@ -80,8 +80,23 @@ class LessonBoardModel extends LessonBoard {
           .where((s) => s.points.isNotEmpty)
           .toList(growable: false);
 
+      final rawObjects = map['objects'] as List<dynamic>? ?? const [];
+      final mediaObjects = <BoardMediaObject>[];
+      final preservedRawObjects = <Map<String, dynamic>>[];
+      for (final rawObj in rawObjects) {
+        if (rawObj is! Map) continue;
+        final objMap = Map<String, dynamic>.from(rawObj);
+        if (objMap['type']?.toString() == 'media') {
+          mediaObjects.add(BoardMediaObject.fromJson(objMap));
+        } else {
+          preservedRawObjects.add(objMap);
+        }
+      }
+
       return BoardCanvasState(
         strokes: strokes,
+        objects: mediaObjects,
+        preservedRawObjects: preservedRawObjects,
         surfaceStyle: BoardSurfaceStyle.fromString(
           map['surfaceStyle']?.toString(),
         ),

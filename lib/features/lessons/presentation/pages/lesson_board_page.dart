@@ -580,12 +580,14 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                                 context,
                                 board: board,
                                 bloc: bloc,
+                                canvasCtrl: canvasCtrl,
                               ),
                               onInsertPdf: () =>
                                   BoardInsertHandlers.pickAndUploadPdf(
                                 context,
                                 board: board,
                                 bloc: bloc,
+                                canvasCtrl: canvasCtrl,
                               ),
                               onInsertCodeBlock: () => setState(
                                 () => _surfaceView = isExpanded

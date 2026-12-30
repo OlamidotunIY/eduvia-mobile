@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
 import 'package:eduvia_mobile/core/theme/app_pallet.dart';
 import 'package:eduvia_mobile/core/theme/app_radius.dart';
@@ -8,9 +7,9 @@ import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/question_bank_item.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/student_board_response.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_media_objects_layer.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_page/board_insert_handlers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Spatial floating cards layer (`BoardQuestion` & `BoardSection`) inside the
@@ -492,13 +491,11 @@ class _OnBoardSectionCard extends StatelessWidget {
               else if (isPdf)
                 InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: pdfMeta.url));
-                    showSnackBar(
-                      context,
-                      'PDF link copied: ${pdfMeta.name}',
-                    );
-                  },
+                  onTap: () => BoardPdfFullscreenViewer.show(
+                    context,
+                    url: pdfMeta.url,
+                    title: pdfMeta.name,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
@@ -525,7 +522,7 @@ class _OnBoardSectionCard extends StatelessWidget {
                           ),
                         ),
                         Icon(
-                          LucideIcons.copy,
+                          LucideIcons.maximize2,
                           size: 14,
                           color: pallet.mutedForeground,
                         ),

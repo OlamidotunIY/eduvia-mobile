@@ -6,9 +6,11 @@ import 'package:eduvia_mobile/core/theme/app_radius.dart';
 import 'package:eduvia_mobile/core/theme/board_canvas_tokens.dart';
 import 'package:eduvia_mobile/features/lessons/domain/entities/lesson_board.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_canvas_controller.dart';
+import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_media_objects_layer.dart';
 import 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_stroke_painter.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 export 'package:eduvia_mobile/features/lessons/presentation/widgets/board_canvas/board_canvas_controller.dart';
 
@@ -582,6 +584,15 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
+                    // Pinned borderless PDFs/images sit directly on the board beneath ink so
+                    // teachers can annotate straight on top of them.
+                    BoardMediaObjectsLayer(
+                      objects: ctrl.mediaObjects.where((o) => o.pinned).toList(growable: false),
+                      scale: scale,
+                      canEdit: !widget.isReadOnly,
+                      onUpdateObject: ctrl.updateMediaObject,
+                      onRemoveObject: ctrl.removeMediaObject,
+                    ),
                     Positioned.fill(
                       child: RepaintBoundary(
                         child: CustomPaint(
@@ -596,6 +607,39 @@ class _BoardCanvasSurfaceState extends State<BoardCanvasSurface> {
                         ),
                       ),
                     ),
+                    // Unpinned borderless PDFs/images sit above ink for drag, resize, page flip & pin.
+                    BoardMediaObjectsLayer(
+                      objects: ctrl.mediaObjects.where((o) => !o.pinned).toList(growable: false),
+                      scale: scale,
+                      canEdit: !widget.isReadOnly,
+                      onUpdateObject: ctrl.updateMediaObject,
+                      onRemoveObject: ctrl.removeMediaObject,
+                    ),
+                    if (!widget.isReadOnly)
+                      for (final pinnedObj in ctrl.mediaObjects.where((o) => o.pinned))
+                        Positioned(
+                          left: (pinnedObj.x + pinnedObj.width - 36) * scale,
+                          top: (pinnedObj.y + 6) * scale,
+                          child: Material(
+                            color: pallet.card.withValues(alpha: 0.85),
+                            elevation: 2,
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => ctrl.updateMediaObject(
+                                pinnedObj.copyWith(pinned: false),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(5),
+                                child: Icon(
+                                  LucideIcons.pin,
+                                  size: 13,
+                                  color: pallet.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     if (ctrl.strokes.isEmpty &&
                         _activeStroke == null &&
                         widget.emptyHint != null)

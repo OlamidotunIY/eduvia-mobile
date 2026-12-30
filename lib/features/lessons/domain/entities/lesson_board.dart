@@ -333,9 +333,89 @@ class BoardCanvasStroke {
   };
 }
 
+class BoardMediaObject {
+  const BoardMediaObject({
+    required this.id,
+    required this.mediaKind,
+    required this.url,
+    required this.filename,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    this.pinned = false,
+    this.createdAt,
+  });
+
+  final String id;
+  final String mediaKind; // 'image' | 'pdf'
+  final String url;
+  final String filename;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final bool pinned;
+  final String? createdAt;
+
+  bool get isPdf => mediaKind == 'pdf';
+
+  BoardMediaObject copyWith({
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    bool? pinned,
+  }) {
+    return BoardMediaObject(
+      id: id,
+      mediaKind: mediaKind,
+      url: url,
+      filename: filename,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      pinned: pinned ?? this.pinned,
+      createdAt: createdAt,
+    );
+  }
+
+  factory BoardMediaObject.fromJson(Map<String, dynamic> json) {
+    final pos = json['position'] as Map?;
+    final dims = json['dimensions'] as Map?;
+    return BoardMediaObject(
+      id: json['id']?.toString() ?? '',
+      mediaKind: json['mediaKind']?.toString() == 'pdf' ? 'pdf' : 'image',
+      url: json['url']?.toString() ?? '',
+      filename: json['filename']?.toString() ?? 'Attachment',
+      pinned: json['pinned'] == true,
+      x: (pos?['x'] as num?)?.toDouble() ?? 80,
+      y: (pos?['y'] as num?)?.toDouble() ?? 80,
+      width: (dims?['width'] as num?)?.toDouble() ?? 420,
+      height: (dims?['height'] as num?)?.toDouble() ?? 560,
+      createdAt: json['createdAt']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': 'media',
+    'mediaKind': mediaKind,
+    'url': url,
+    'filename': filename,
+    'pinned': pinned,
+    'position': {'x': x, 'y': y},
+    'dimensions': {'width': width, 'height': height},
+    'createdAt': createdAt ?? DateTime.now().toIso8601String(),
+  };
+}
+
 class BoardCanvasState {
   const BoardCanvasState({
     this.strokes = const [],
+    this.objects = const [],
+    this.preservedRawObjects = const [],
     this.surfaceStyle = BoardSurfaceStyle.blank,
     this.boardBgColor,
     this.notebookWidthMode = NotebookWidthMode.centered,
@@ -343,6 +423,14 @@ class BoardCanvasState {
   });
 
   final List<BoardCanvasStroke> strokes;
+
+  /// World-space media objects (`pdf` / `image`) matching Web's `MediaObject`.
+  final List<BoardMediaObject> objects;
+
+  /// Unmodeled Web objects (`graph`, `code_runner`, `math_expression`, `text`)
+  /// preserved verbatim so Mobile saves never wipe them on the server.
+  final List<Map<String, dynamic>> preservedRawObjects;
+
   final BoardSurfaceStyle surfaceStyle;
   final String? boardBgColor;
   final NotebookWidthMode notebookWidthMode;
@@ -350,6 +438,8 @@ class BoardCanvasState {
 
   BoardCanvasState copyWith({
     List<BoardCanvasStroke>? strokes,
+    List<BoardMediaObject>? objects,
+    List<Map<String, dynamic>>? preservedRawObjects,
     BoardSurfaceStyle? surfaceStyle,
     String? boardBgColor,
     bool clearBgColor = false,
@@ -358,6 +448,8 @@ class BoardCanvasState {
   }) {
     return BoardCanvasState(
       strokes: strokes ?? this.strokes,
+      objects: objects ?? this.objects,
+      preservedRawObjects: preservedRawObjects ?? this.preservedRawObjects,
       surfaceStyle: surfaceStyle ?? this.surfaceStyle,
       boardBgColor: clearBgColor ? null : (boardBgColor ?? this.boardBgColor),
       notebookWidthMode: notebookWidthMode ?? this.notebookWidthMode,
@@ -367,6 +459,10 @@ class BoardCanvasState {
 
   Map<String, dynamic> toJson() => {
     'strokes': strokes.map((s) => s.toJson()).toList(growable: false),
+    'objects': [
+      ...preservedRawObjects,
+      ...objects.map((o) => o.toJson()),
+    ],
     'surfaceStyle': surfaceStyle.apiValue,
     if (boardBgColor != null) 'boardBgColor': boardBgColor,
     'notebookWidthMode': notebookWidthMode.apiValue,

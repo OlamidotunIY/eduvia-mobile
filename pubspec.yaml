@@ -57,6 +57,7 @@ dependencies:
   eduvia_board_engine: ^0.1.1
   image_picker: ^1.2.4
   file_picker: ^13.6.3
+  pdfx: ^2.11.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

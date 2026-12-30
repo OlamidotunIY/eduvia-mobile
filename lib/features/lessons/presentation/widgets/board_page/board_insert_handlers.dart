@@ -24,6 +24,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:uuid/uuid.dart';
 
 /// Prefix marking a `SectionType.text` board section as an uploaded PDF attachment.
 const kBoardPdfSectionPrefix = '[PDF] ';
@@ -42,11 +43,13 @@ const kBoardPdfSectionPrefix = '[PDF] ';
 
 abstract final class BoardInsertHandlers {
   static final _imagePicker = ImagePicker();
+  static const _uuid = Uuid();
 
   static Future<void> openImageInsertSheet(
     BuildContext context, {
     required LessonBoard board,
     required BoardBloc bloc,
+    required BoardCanvasController canvasCtrl,
   }) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -108,18 +111,22 @@ abstract final class BoardInsertHandlers {
         throw StateError('Server did not return an image URL.');
       }
 
-      bloc.add(
-        BoardSectionAdded(
-          organizationId: board.orgId,
-          lessonId: board.lessonId,
-          boardId: board.id,
-          type: 'image',
-          content: asset.url,
-          isTeacherOnly: false,
+      final anchorY = canvasCtrl.findNextOpenAnchorY(fallbackY: 100);
+      canvasCtrl.addMediaObject(
+        BoardMediaObject(
+          id: _uuid.v4(),
+          mediaKind: 'image',
+          url: asset.url,
+          filename: picked.name.isEmpty ? 'board-image.jpg' : picked.name,
+          x: 96,
+          y: anchorY,
+          width: 420,
+          height: 300,
+          pinned: false,
         ),
       );
       if (context.mounted) {
-        showSnackBar(context, 'Image added to board.');
+        showSnackBar(context, 'Image placed on board.');
       }
     } catch (error) {
       if (context.mounted) {
@@ -132,6 +139,7 @@ abstract final class BoardInsertHandlers {
     BuildContext context, {
     required LessonBoard board,
     required BoardBloc bloc,
+    required BoardCanvasController canvasCtrl,
   }) async {
     try {
       final files = await FilePicker.pickFiles(
@@ -163,18 +171,22 @@ abstract final class BoardInsertHandlers {
         throw StateError('Server did not return a PDF URL.');
       }
 
-      bloc.add(
-        BoardSectionAdded(
-          organizationId: board.orgId,
-          lessonId: board.lessonId,
-          boardId: board.id,
-          type: 'text',
-          content: '$kBoardPdfSectionPrefix$safeName\n${asset.url}',
-          isTeacherOnly: false,
+      final anchorY = canvasCtrl.findNextOpenAnchorY(fallbackY: 100);
+      canvasCtrl.addMediaObject(
+        BoardMediaObject(
+          id: _uuid.v4(),
+          mediaKind: 'pdf',
+          url: asset.url,
+          filename: safeName,
+          x: 96,
+          y: anchorY,
+          width: 520,
+          height: 670,
+          pinned: false,
         ),
       );
       if (context.mounted) {
-        showSnackBar(context, 'PDF attached to board.');
+        showSnackBar(context, 'PDF placed on board.');
       }
     } catch (error) {
       if (context.mounted) {
