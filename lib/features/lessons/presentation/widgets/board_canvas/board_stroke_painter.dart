@@ -308,6 +308,34 @@ class BoardCanvasPainter extends CustomPainter {
         );
       }
       canvas.drawPath(path, paint..style = PaintingStyle.stroke);
+    } else if (stroke.kind == BoardStrokeKind.axes && pts.length >= 2) {
+      final rect = Rect.fromPoints(pts.first, pts.last);
+      final midY = rect.center.dy;
+      final midX = rect.center.dx;
+      final axPaint = paint..style = PaintingStyle.stroke;
+      canvas.drawLine(Offset(rect.left, midY), Offset(rect.right, midY), axPaint);
+      canvas.drawLine(Offset(midX, rect.bottom), Offset(midX, rect.top), axPaint);
+      final head = math.max(8.0 * scale, scaledWidth * 3.2);
+      canvas.drawLine(
+        Offset(rect.right, midY),
+        Offset(rect.right - head, midY - head * 0.55),
+        axPaint,
+      );
+      canvas.drawLine(
+        Offset(rect.right, midY),
+        Offset(rect.right - head, midY + head * 0.55),
+        axPaint,
+      );
+      canvas.drawLine(
+        Offset(midX, rect.top),
+        Offset(midX - head * 0.55, rect.top + head),
+        axPaint,
+      );
+      canvas.drawLine(
+        Offset(midX, rect.top),
+        Offset(midX + head * 0.55, rect.top + head),
+        axPaint,
+      );
     } else if (stroke.kind == BoardStrokeKind.symbol &&
         (stroke.symbol ?? stroke.text ?? '').isNotEmpty) {
       final sym = stroke.symbol ?? stroke.text ?? '';

@@ -110,6 +110,7 @@ enum BoardStrokeKind {
   pentagon('pentagon'),
   hexagon('hexagon'),
   star('star'),
+  axes('axes'),
   symbol('symbol'),
   text('text');
 
