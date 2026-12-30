@@ -134,17 +134,18 @@ abstract final class BoardInsertHandlers {
     required BoardBloc bloc,
   }) async {
     try {
-      final result = await FilePicker.pickFiles(
+      final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty || !context.mounted) return;
+      if (files.isEmpty || !context.mounted) return;
 
-      final file = result.files.first;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) {
-        showSnackBar(context, 'Could not read the selected PDF file.');
+      final file = files.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        if (context.mounted) {
+          showSnackBar(context, 'Could not read the selected PDF file.');
+        }
         return;
       }
 

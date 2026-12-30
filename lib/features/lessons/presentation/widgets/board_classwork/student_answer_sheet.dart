@@ -107,16 +107,17 @@ class _StudentAnswerSheetState extends State<StudentAnswerSheet> {
 
   Future<void> _pickAndUploadPdf() async {
     try {
-      final result = await FilePicker.pickFiles(
+      final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final file = result.files.first;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) {
-        showSnackBar(context, 'Could not read the selected PDF.');
+      if (files.isEmpty || !mounted) return;
+      final file = files.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        if (mounted) {
+          showSnackBar(context, 'Could not read the selected PDF.');
+        }
         return;
       }
       setState(() => _isUploading = true);
