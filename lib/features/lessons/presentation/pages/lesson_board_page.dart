@@ -447,9 +447,11 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
 
                         if (isReadOnly)
                           BoardReadOnlyBanner(
-                            label: isStudentTeachView
+                            label: isTeachReadOnly
                                 ? 'Teach mode · View only'
-                                : 'Locked · View only',
+                                : isNonClassTeacher
+                                    ? 'Not assigned · View only'
+                                    : 'Locked · View only',
                           ),
 
                         // Classwork / Assignment Mode:
@@ -531,7 +533,7 @@ class _LessonBoardPageState extends State<LessonBoardPage> {
                           ),
 
                         // Bottom Dock: Hidden completely for students in Teach mode (zero controls)
-                        if (!isStudentTeachView)
+                        if (!isTeachReadOnly)
                           Positioned.fill(
                             child: BoardBottomOverlay(
                               controller: canvasCtrl,
