@@ -33,8 +33,13 @@ void main() {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     EduviaPageHeaderRow(
-                      title: 'Classrooms',
-                      subtitle: 'Active classes and schedules',
+                      leading: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text('Classrooms'),
+                          Text('Active classes and schedules'),
+                        ],
+                      ),
                       trailing: EduviaDataViewToggle(
                         mode: viewMode,
                         onChanged: (next) => setState(() => viewMode = next),
