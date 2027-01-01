@@ -1,3 +1,4 @@
+import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_card.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_empty_state.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_error_state.dart';
@@ -29,6 +30,10 @@ class NotificationsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final userState = context.watch<AppUserCubit>().state;
+    final orgId = userState is AppUserAuthenticated
+        ? userState.user.activeOrganizationId
+        : null;
     final content = _NotificationsView(standalone: standalone);
     final provided = bloc;
     if (provided != null) {
@@ -38,6 +43,7 @@ class NotificationsPage extends StatelessWidget {
       );
     }
     return BlocProvider(
+      key: ValueKey('notifications-org-${orgId ?? 'none'}'),
       create: (_) =>
           sl<NotificationsBloc>()..add(const NotificationsLoadRequested()),
       child: content,
