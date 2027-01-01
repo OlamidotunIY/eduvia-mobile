@@ -51,6 +51,8 @@ class User {
     this.activeOrganizationRole,
     this.activeOrganizationRoleName,
     this.activeOrganizationPermissions = const [],
+    this.activePlanTier,
+    this.activePlanName,
     this.organizations = const [],
   });
 
@@ -69,6 +71,8 @@ class User {
   final String? activeOrganizationRole;
   final String? activeOrganizationRoleName;
   final List<String> activeOrganizationPermissions;
+  final String? activePlanTier;
+  final String? activePlanName;
   final List<OrganizationMembership> organizations;
 
   String get displayName => '$firstName $lastName'.trim();
