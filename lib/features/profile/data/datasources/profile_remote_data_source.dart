@@ -77,11 +77,17 @@ class ProfileRemoteDataSource {
     }
   }
 
-  Future<UserSettingsModel> updateSettings(Map<String, dynamic> patch) async {
+  Future<UserSettingsModel> updateSettings(
+    Map<String, dynamic> patch, {
+    String? pushToken,
+  }) async {
     try {
       final response = await _client.dio.patch<Map<String, dynamic>>(
         '/users/me/settings',
         data: patch,
+        options: pushToken != null && pushToken.isNotEmpty
+            ? Options(headers: {'x-push-token': pushToken})
+            : null,
       );
       final data = response.data;
       if (data == null) {
