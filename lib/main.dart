@@ -12,6 +12,7 @@ import 'package:eduvia_mobile/core/di/core_injection.dart';
 import 'package:eduvia_mobile/core/di/service_locator.dart';
 import 'package:eduvia_mobile/core/navigation/pending_deep_link_coordinator.dart';
 import 'package:eduvia_mobile/core/network/server_wake_coordinator.dart';
+import 'package:eduvia_mobile/core/notifications/push_notification_service.dart';
 import 'package:eduvia_mobile/core/rbac/rbac_cubit.dart';
 import 'package:eduvia_mobile/core/theme/theme.dart';
 import 'package:eduvia_mobile/features/auth/di/auth_injection.dart';
@@ -30,6 +31,7 @@ import 'package:eduvia_mobile/features/profile/di/profile_injection.dart';
 import 'package:eduvia_mobile/features/progress/di/progress_injection.dart';
 import 'package:eduvia_mobile/features/profile/presentation/bloc/user_settings_cubit.dart';
 import 'package:eduvia_mobile/router/app_router.dart';
+import 'package:eduvia_mobile/router/paths/home_paths.dart';
 import 'package:eduvia_mobile/router/paths/lessons_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -82,7 +84,47 @@ class _EduviaAppState extends State<EduviaApp> {
       authBloc: _authBloc,
       deepLinkCoordinator: _deepLinkCoordinator,
     );
+    unawaited(_initPushListeners());
     unawaited(_initDeepLinks());
+  }
+
+  Future<void> _initPushListeners() async {
+    if (!sl.isRegistered<PushNotificationService>()) return;
+    final pushService = sl<PushNotificationService>();
+    pushService.onPushMessage = (message, {required openedFromTap}) {
+      if (openedFromTap) {
+        final lessonId = message.data['lessonId']?.toString();
+        if (lessonId != null && lessonId.isNotEmpty) {
+          _appRouter.router.push(LessonsPaths.detail(lessonId));
+        } else {
+          _appRouter.router.push(HomePaths.notifications);
+        }
+        return;
+      }
+      final title = message.notification?.title ?? message.data['title']?.toString();
+      final body = message.notification?.body ?? message.data['body']?.toString();
+      final ctx = _appRouter.router.routerDelegate.navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted && (title != null || body != null)) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              [
+                if (title != null && title.isNotEmpty) title,
+                if (body != null && body.isNotEmpty) body,
+              ].join(': '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            action: SnackBarAction(
+              label: 'View',
+              onPressed: () => _appRouter.router.push(HomePaths.notifications),
+            ),
+          ),
+        );
+      }
+    };
+    await pushService.initializeListeners();
   }
 
   Future<void> _initDeepLinks() async {
