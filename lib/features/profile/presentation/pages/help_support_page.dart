@@ -111,12 +111,18 @@ class HelpSupportPage extends StatelessWidget {
                 ProfileActionRow(
                   icon: Icons.notifications_active_outlined,
                   title: 'Push notification devices',
-                  subtitle: settings.activePushDeviceCount > 0
-                      ? '${settings.activePushDeviceCount} registered device token(s)'
-                      : 'No active push token registered yet',
+                  subtitle: settings.currentDeviceRegistered
+                      ? 'This device is registered (${settings.activePushDeviceCount} total)'
+                      : settings.activePushDeviceCount > 0
+                      ? 'Not enabled on this device · ${settings.activePushDeviceCount} other token(s)'
+                      : 'No active push token registered on this device',
                   trailing: EduviaBadge(
-                    label: settings.hasActivePushDevice ? 'Ready' : 'Inactive',
-                    variant: settings.hasActivePushDevice
+                    label: settings.currentDeviceRegistered
+                        ? 'Active here'
+                        : settings.hasActivePushDevice
+                        ? 'Other device'
+                        : 'Inactive',
+                    variant: settings.currentDeviceRegistered
                         ? EduviaBadgeVariant.primarySoft
                         : EduviaBadgeVariant.secondary,
                     compact: true,

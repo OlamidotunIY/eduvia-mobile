@@ -38,13 +38,14 @@ import 'package:eduvia_mobile/features/profile/presentation/pages/family_oversig
 import 'package:eduvia_mobile/features/profile/presentation/pages/general_profile_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/help_support_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/notification_preferences_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_identity_marketplace_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_invoices_refunds_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_applications_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_parents_invites_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_payment_methods_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_policies_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_roles_permissions_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_scheduling_automation_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_subscription_plan_page.dart';
-import 'package:eduvia_mobile/features/profile/presentation/pages/org_team_admissions_page.dart';
+import 'package:eduvia_mobile/features/profile/presentation/pages/org_team_members_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_tuition_plans_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/org_wallet_payouts_page.dart';
 import 'package:eduvia_mobile/features/profile/presentation/pages/parent_children_page.dart';
@@ -345,14 +346,24 @@ class AppRouter {
           builder: (_, _) => const TeacherApplicationsSectionPage(),
         ),
         GoRoute(
-          path: MorePaths.orgIdentity,
-          name: 'orgIdentityMarketplace',
-          builder: (_, _) => const OrgIdentityMarketplacePage(),
+          path: MorePaths.orgTeamMembers,
+          name: 'orgTeamMembers',
+          builder: (_, _) => const OrgTeamMembersPage(),
         ),
         GoRoute(
-          path: MorePaths.orgTeam,
-          name: 'orgTeamAdmissions',
-          builder: (_, _) => const OrgTeamAdmissionsPage(),
+          path: MorePaths.orgRoles,
+          name: 'orgRolesPermissions',
+          builder: (_, _) => const OrgRolesPermissionsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgApplications,
+          name: 'orgApplications',
+          builder: (_, _) => const OrgApplicationsPage(),
+        ),
+        GoRoute(
+          path: MorePaths.orgParents,
+          name: 'orgParentsInvites',
+          builder: (_, _) => const OrgParentsInvitesPage(),
         ),
         GoRoute(
           path: MorePaths.orgScheduling,
@@ -383,11 +394,6 @@ class AppRouter {
           path: MorePaths.orgWalletPayouts,
           name: 'orgWalletPayouts',
           builder: (_, _) => const OrgWalletPayoutsPage(),
-        ),
-        GoRoute(
-          path: MorePaths.orgInvoicesRefunds,
-          name: 'orgInvoicesRefunds',
-          builder: (_, _) => const OrgInvoicesRefundsPage(),
         ),
         GoRoute(
           path: MorePaths.orgPlan,

@@ -17,6 +17,8 @@ class UserProfileModel extends User {
     super.activeOrganizationRole,
     super.activeOrganizationRoleName,
     super.activeOrganizationPermissions,
+    super.activePlanTier,
+    super.activePlanName,
     super.organizations,
   });
 
@@ -26,6 +28,9 @@ class UserProfileModel extends User {
         : json;
     final orgMap = json['activeOrganization'] is Map<String, dynamic>
         ? json['activeOrganization'] as Map<String, dynamic>
+        : null;
+    final planMap = json['activePlan'] is Map<String, dynamic>
+        ? json['activePlan'] as Map<String, dynamic>
         : null;
     final rawPermissions = orgMap?['permissions'];
     final permissions = rawPermissions is List
@@ -65,6 +70,8 @@ class UserProfileModel extends User {
       activeOrganizationRole: orgMap?['role'] as String?,
       activeOrganizationRoleName: orgMap?['roleName'] as String?,
       activeOrganizationPermissions: permissions,
+      activePlanTier: planMap?['planTier'] as String?,
+      activePlanName: planMap?['name'] as String?,
       organizations: organizations,
     );
   }

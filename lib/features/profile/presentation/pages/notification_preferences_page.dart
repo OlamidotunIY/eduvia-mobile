@@ -42,10 +42,13 @@ class _NotificationPreferencesPageState
   Future<void> _checkDevicePushStatus() async {
     final state = context.read<UserSettingsCubit>().state;
     if (state is! UserSettingsLoaded) return;
+    var registeredHere = state.settings.currentDeviceRegistered;
+    if (registeredHere && sl.isRegistered<PushNotificationService>()) {
+      registeredHere = await sl<PushNotificationService>()
+          .hasRegisteredCurrentDevice(state.settings.userId);
+    }
     if (!mounted) return;
-    setState(
-      () => _deviceTokenRegistered = state.settings.currentDeviceRegistered,
-    );
+    setState(() => _deviceTokenRegistered = registeredHere);
   }
 
   Future<void> _togglePush(UserSettings settings, bool enable) async {
@@ -83,7 +86,9 @@ class _NotificationPreferencesPageState
     if (!outcome.registered) {
       showSnackBar(
         context,
-        'Allow notifications in your device settings to receive push alerts.',
+        outcome.firebaseUnavailable
+            ? 'Push notifications are not configured on this device build yet.'
+            : 'Allow notifications in your device settings to receive push alerts.',
       );
       return;
     }
@@ -138,8 +143,7 @@ class _NotificationPreferencesPageState
   Widget _buildContent(UserSettings settings) {
     final density = context.visualDensity;
     final n = settings.notifications;
-    final pushActiveOnThisDevice =
-        n.push && (settings.currentDeviceRegistered || _deviceTokenRegistered);
+    final pushActiveOnThisDevice = n.push && _deviceTokenRegistered;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,17 +169,23 @@ class _NotificationPreferencesPageState
               subtitle: pushActiveOnThisDevice
                   ? 'Enabled and registered on this device'
                   : settings.hasActivePushDevice
-                  ? 'Active on another device · tap to enable here'
-                  : 'Allow push alerts for this device',
+                  ? 'Active on another device · tap to allow push alerts here'
+                  : 'Allow push alerts on this device',
               badge: pushActiveOnThisDevice
                   ? const EduviaBadge(
                       label: 'Active here',
                       variant: EduviaBadgeVariant.primarySoft,
                       compact: true,
                     )
+                  : settings.hasActivePushDevice
+                  ? const EduviaBadge(
+                      label: 'Not on this device',
+                      variant: EduviaBadgeVariant.outline,
+                      compact: true,
+                    )
                   : null,
               loading: _registeringPush,
-              value: n.push && (_deviceTokenRegistered || settings.hasActivePushDevice),
+              value: pushActiveOnThisDevice,
               onChanged: (v) => _togglePush(settings, v),
             ),
             _SwitchPreferenceRow(

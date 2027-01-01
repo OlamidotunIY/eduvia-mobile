@@ -17,8 +17,9 @@ abstract interface class ProfileRepository {
   Future<Either<Failure, UserSettings>> getSettings({String? pushToken});
 
   Future<Either<Failure, UserSettings>> updateSettings(
-    Map<String, dynamic> patch,
-  );
+    Map<String, dynamic> patch, {
+    String? pushToken,
+  });
 
   Future<Either<Failure, List<AuthSessionItem>>> listSessions();
 

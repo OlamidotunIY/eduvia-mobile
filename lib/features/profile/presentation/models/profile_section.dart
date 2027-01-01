@@ -35,15 +35,16 @@ enum ProfileSectionId {
   teacherApplications,
 
   // Organization settings (strictly RBAC-gated via global RbacCubit)
-  orgIdentityMarketplace,
-  orgTeamAdmissions,
+  orgTeamMembers,
+  orgRolesPermissions,
+  orgApplications,
+  orgParentsInvites,
   orgSchedulingAutomation,
   orgPolicies,
   orgSubscriptionPlan,
   orgPaymentMethods,
   orgTuitionPlans,
   orgWalletPayouts,
-  orgInvoicesRefunds,
 
   // Support
   helpSupport,
@@ -222,65 +223,33 @@ ProfileSectionDescriptor describeProfileSection(
         subtitle: 'Review submitted academy teaching requests',
         icon: Icons.assignment_turned_in_outlined,
       ),
-    ProfileSectionId.orgIdentityMarketplace => const ProfileSectionDescriptor(
-        id: ProfileSectionId.orgIdentityMarketplace,
-        routePath: MorePaths.orgIdentity,
-        title: 'Profile & marketplace',
-        subtitle: 'Academy branding, listing status & hiring',
-        icon: Icons.storefront_outlined,
-        subTabs: [
-          ProfileSubTabItem(
-            id: 'identity',
-            label: 'Identity & branding',
-            icon: Icons.badge_outlined,
-            feature: AppFeature.orgProfileMarketplace,
-          ),
-          ProfileSubTabItem(
-            id: 'listing',
-            label: 'Listing & tuition',
-            icon: Icons.public_outlined,
-            feature: AppFeature.orgProfileMarketplace,
-          ),
-          ProfileSubTabItem(
-            id: 'subjects',
-            label: 'Subjects & hiring',
-            icon: Icons.subject_rounded,
-            feature: AppFeature.orgSubjects,
-          ),
-        ],
+    ProfileSectionId.orgTeamMembers => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgTeamMembers,
+        routePath: MorePaths.orgTeamMembers,
+        title: 'Team & members',
+        subtitle: 'Active staff, roles & team invitations',
+        icon: Icons.people_outline_rounded,
       ),
-    ProfileSectionId.orgTeamAdmissions => const ProfileSectionDescriptor(
-        id: ProfileSectionId.orgTeamAdmissions,
-        routePath: MorePaths.orgTeam,
-        title: 'Team & admissions',
-        subtitle: 'Members, RBAC roles, applications & parents',
-        icon: Icons.groups_outlined,
-        subTabs: [
-          ProfileSubTabItem(
-            id: 'members',
-            label: 'Team & members',
-            icon: Icons.people_outline_rounded,
-            feature: AppFeature.orgMembers,
-          ),
-          ProfileSubTabItem(
-            id: 'roles',
-            label: 'Roles & permissions',
-            icon: Icons.admin_panel_settings_outlined,
-            feature: AppFeature.orgRoles,
-          ),
-          ProfileSubTabItem(
-            id: 'applications',
-            label: 'Applications',
-            icon: Icons.how_to_reg_outlined,
-            feature: AppFeature.orgApplications,
-          ),
-          ProfileSubTabItem(
-            id: 'parents',
-            label: 'Parents & invites',
-            icon: Icons.mark_email_read_outlined,
-            feature: AppFeature.orgParents,
-          ),
-        ],
+    ProfileSectionId.orgRolesPermissions => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgRolesPermissions,
+        routePath: MorePaths.orgRoles,
+        title: 'Roles & permissions',
+        subtitle: 'System roles and access scopes across your academy',
+        icon: Icons.admin_panel_settings_outlined,
+      ),
+    ProfileSectionId.orgApplications => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgApplications,
+        routePath: MorePaths.orgApplications,
+        title: 'Applications',
+        subtitle: 'Review incoming educator applications',
+        icon: Icons.how_to_reg_outlined,
+      ),
+    ProfileSectionId.orgParentsInvites => const ProfileSectionDescriptor(
+        id: ProfileSectionId.orgParentsInvites,
+        routePath: MorePaths.orgParents,
+        title: 'Parents & invites',
+        subtitle: 'Enrolled families & direct parent invitations',
+        icon: Icons.mark_email_read_outlined,
       ),
     ProfileSectionId.orgSchedulingAutomation => const ProfileSectionDescriptor(
         id: ProfileSectionId.orgSchedulingAutomation,
@@ -321,15 +290,8 @@ ProfileSectionDescriptor describeProfileSection(
         id: ProfileSectionId.orgWalletPayouts,
         routePath: MorePaths.orgWalletPayouts,
         title: 'Wallet & payouts',
-        subtitle: 'Tuition settlement account, Connect status & payouts',
-        icon: Icons.account_balance_outlined,
-      ),
-    ProfileSectionId.orgInvoicesRefunds => const ProfileSectionDescriptor(
-        id: ProfileSectionId.orgInvoicesRefunds,
-        routePath: MorePaths.orgInvoicesRefunds,
-        title: 'Invoices & refunds',
-        subtitle: 'Organization billing invoices, receipts & refund records',
-        icon: Icons.receipt_outlined,
+        subtitle: 'Tuition balance, escrow holds & payout history',
+        icon: Icons.account_balance_wallet_outlined,
       ),
     ProfileSectionId.helpSupport => const ProfileSectionDescriptor(
         id: ProfileSectionId.helpSupport,
@@ -434,13 +396,17 @@ List<ProfileNavGroup> buildProfileNavGroups(
           ProfileSectionId.studentProgress,
           user: user,
         ),
-      if (effectiveRbac.canView(AppFeature.orgProfileMarketplace))
+      if (effectiveRbac.canView(AppFeature.orgMembers))
+        describeProfileSection(ProfileSectionId.orgTeamMembers, user: user),
+      if (effectiveRbac.canView(AppFeature.orgRoles))
         describeProfileSection(
-          ProfileSectionId.orgIdentityMarketplace,
+          ProfileSectionId.orgRolesPermissions,
           user: user,
         ),
-      if (effectiveRbac.canView(AppFeature.orgTeamAdmissions))
-        describeProfileSection(ProfileSectionId.orgTeamAdmissions, user: user),
+      if (effectiveRbac.canView(AppFeature.orgApplications))
+        describeProfileSection(ProfileSectionId.orgApplications, user: user),
+      if (effectiveRbac.canView(AppFeature.orgParents))
+        describeProfileSection(ProfileSectionId.orgParentsInvites, user: user),
       if (effectiveRbac.canView(AppFeature.orgSchedulingAutomation))
         describeProfileSection(
           ProfileSectionId.orgSchedulingAutomation,
@@ -466,11 +432,6 @@ List<ProfileNavGroup> buildProfileNavGroups(
       if (effectiveRbac.canView(AppFeature.orgBillingWalletPayouts))
         describeProfileSection(
           ProfileSectionId.orgWalletPayouts,
-          user: user,
-        ),
-      if (effectiveRbac.canView(AppFeature.orgBillingInvoicesRefunds))
-        describeProfileSection(
-          ProfileSectionId.orgInvoicesRefunds,
           user: user,
         ),
     ];

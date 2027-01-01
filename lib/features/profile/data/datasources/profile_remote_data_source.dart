@@ -237,6 +237,9 @@ class ProfileRemoteDataSource {
       );
       return response.data ?? const {};
     } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        return const {};
+      }
       throw mapDioException(error);
     }
   }

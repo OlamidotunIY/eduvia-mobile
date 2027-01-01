@@ -101,8 +101,9 @@ class UserSettingsCubit extends Cubit<UserSettingsState> {
 
         final push = pushService;
         if (push != null && settings.userId.isNotEmpty) {
-          // Only auto-prompt on true first launch and only flip push=true
-          // when the user explicitly grants that OS permission prompt right now.
+          // Prompt on first launch when not yet decided, and register this
+          // device whenever push delivery is enabled by default or explicitly
+          // granted on this device.
           final outcome = await push.ensureRegisteredForUser(
             userId: settings.userId,
             promptOnFirstLaunch: true,
@@ -112,18 +113,25 @@ class UserSettingsCubit extends Cubit<UserSettingsState> {
           );
           if (outcome.promptedAndGranted && !settings.notifications.push) {
             final nextNotif = settings.notifications.copyWith(push: true);
-            final patchRes = await repository.updateSettings({
-              'notifications': nextNotif.toJson(),
-            });
+            final liveToken = await push.readCurrentDeviceToken();
+            final patchRes = await repository.updateSettings(
+              {'notifications': nextNotif.toJson()},
+              pushToken: liveToken,
+            );
             patchRes.fold((_) {}, (updated) {
               resolvedSettings = updated.copyWith(
                 currentDeviceRegistered: true,
+                hasActivePushDevice: true,
               );
             });
           } else if (outcome.registered && !settings.currentDeviceRegistered) {
             resolvedSettings = settings.copyWith(
               currentDeviceRegistered: true,
               hasActivePushDevice: true,
+            );
+          } else if (!outcome.registered && currentPushToken == null) {
+            resolvedSettings = settings.copyWith(
+              currentDeviceRegistered: false,
             );
           }
         }
@@ -155,7 +163,11 @@ class UserSettingsCubit extends Cubit<UserSettingsState> {
       );
     }
 
-    final result = await repository.updateSettings(patch);
+    final currentPushToken = await pushService?.readCurrentDeviceToken();
+    final result = await repository.updateSettings(
+      patch,
+      pushToken: currentPushToken,
+    );
     var succeeded = false;
 
     await result.fold(

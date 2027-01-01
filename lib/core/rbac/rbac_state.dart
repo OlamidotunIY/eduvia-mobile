@@ -84,11 +84,17 @@ class RbacState {
     if (location == CommandCenterPaths.commandCenter) {
       return canView(AppFeature.aiCommandCenter);
     }
-    if (location == MorePaths.orgIdentity) {
-      return canView(AppFeature.orgProfileMarketplace);
+    if (location == MorePaths.orgTeamMembers) {
+      return canView(AppFeature.orgMembers);
     }
-    if (location == MorePaths.orgTeam) {
-      return canView(AppFeature.orgTeamAdmissions);
+    if (location == MorePaths.orgRoles) {
+      return canView(AppFeature.orgRoles);
+    }
+    if (location == MorePaths.orgApplications) {
+      return canView(AppFeature.orgApplications);
+    }
+    if (location == MorePaths.orgParents) {
+      return canView(AppFeature.orgParents);
     }
     if (location == MorePaths.orgScheduling) {
       return canView(AppFeature.orgSchedulingAutomation);
@@ -107,9 +113,6 @@ class RbacState {
     }
     if (location == MorePaths.orgWalletPayouts) {
       return canView(AppFeature.orgBillingWalletPayouts);
-    }
-    if (location == MorePaths.orgInvoicesRefunds) {
-      return canView(AppFeature.orgBillingInvoicesRefunds);
     }
     return true;
   }

@@ -28,14 +28,15 @@
   static const applications = '$more/applications';
 
   // Organization Settings sub-pages
-  static const orgIdentity = '$more/organization/identity';
-  static const orgTeam = '$more/organization/team';
+  static const orgTeamMembers = '$more/organization/members';
+  static const orgRoles = '$more/organization/roles';
+  static const orgApplications = '$more/organization/applications';
+  static const orgParents = '$more/organization/parents';
   static const orgScheduling = '$more/organization/scheduling';
   static const orgPolicies = '$more/organization/policies';
   static const orgSubscriptionPlan = '$more/organization/subscription-plan';
   static const orgPaymentMethods = '$more/organization/payment-methods';
   static const orgTuitionPlans = '$more/organization/tuition-plans';
   static const orgWalletPayouts = '$more/organization/wallet-payouts';
-  static const orgInvoicesRefunds = '$more/organization/invoices-refunds';
   static const orgPlan = '$more/organization/plan';
 }

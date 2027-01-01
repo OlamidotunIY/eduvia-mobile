@@ -56,10 +56,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<Either<Failure, UserSettings>> updateSettings(
-    Map<String, dynamic> patch,
-  ) async {
+    Map<String, dynamic> patch, {
+    String? pushToken,
+  }) async {
     try {
-      return right(await _remote.updateSettings(patch));
+      return right(await _remote.updateSettings(patch, pushToken: pushToken));
     } on ServerException catch (error) {
       return left(Failure(error.message));
     }
