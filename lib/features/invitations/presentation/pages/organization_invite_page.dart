@@ -1,4 +1,5 @@
 import 'package:eduvia_mobile/core/common/cubits/app_user/app_user_cubit.dart';
+import 'package:eduvia_mobile/core/common/cubits/app_workspace_mode/app_workspace_mode_cubit.dart';
 import 'package:eduvia_mobile/core/common/utils/show_snackbar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_avatar.dart';
 import 'package:eduvia_mobile/core/common/widgets/eduvia_badge.dart';
@@ -96,6 +97,7 @@ class _OrganizationInvitePageState extends State<OrganizationInvitePage> {
       refreshed.fold(
         (_) {},
         (user) {
+          context.read<AppWorkspaceModeCubit>().switchToDashboard(user);
           context.read<AppUserCubit>().setUser(user);
           context.read<AuthBloc>().add(AuthUserUpdated(user));
         },

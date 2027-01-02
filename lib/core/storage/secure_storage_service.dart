@@ -26,6 +26,7 @@ class SecureStorageService {
   static const _pushUserIdKey = 'notifications.push_user_id';
   static const _pushPromptedKey = 'notifications.push_prompted';
   static const _handledInvitesKey = 'deep_links.handled_invites';
+  static const _workspaceModePrefix = 'app.workspace_mode.';
 
   final FlutterSecureStorage _storage;
 
@@ -86,6 +87,12 @@ class SecureStorageService {
     await _storage.delete(key: _pushTokenKey);
     await _storage.delete(key: _pushUserIdKey);
   }
+
+  Future<String?> readWorkspaceMode(String userId) =>
+      _storage.read(key: '$_workspaceModePrefix$userId');
+
+  Future<void> writeWorkspaceMode(String userId, String mode) =>
+      _storage.write(key: '$_workspaceModePrefix$userId', value: mode);
 
   Future<String?> readHandledInvitesRaw() =>
       _storage.read(key: _handledInvitesKey);
