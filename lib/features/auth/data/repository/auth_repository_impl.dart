@@ -92,9 +92,15 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       await _local.saveSession(session);
       return right(session);
-    } on ServerException catch (_) {
-      await _local.clear();
-      return right(null);
+    } on ServerException catch (error) {
+      // Only wipe stored tokens on explicit auth rejection (401/403).
+      // Transient 502/503/504/530 or network errors while the server wakes up
+      // must NOT log a returning authenticated user out.
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        await _local.clear();
+        return right(null);
+      }
+      return left(Failure(error.message));
     }
   }
 

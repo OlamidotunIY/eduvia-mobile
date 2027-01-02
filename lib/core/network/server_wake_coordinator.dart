@@ -85,6 +85,8 @@ class ServerWakeCoordinator {
   Future<bool>? _inFlight;
   Completer<void>? _manualRetrySignal;
 
+  static const _wakingStatuses = {502, 503, 504, 530};
+
   /// Returns a [ServerWakePayload] if [error] indicates the server is waking.
   ServerWakePayload? extractWakingPayload(DioException error) {
     final status = error.response?.statusCode;
@@ -98,9 +100,11 @@ class ServerWakeCoordinator {
       );
     }
 
-    if ((status == 530 || status == 502) && _inFlight != null) {
-      return const ServerWakePayload(
-        ec2State: 'running',
+    // Treat plain proxy/ingress 503 ("no available server"), 502, 504, or
+    // Cloudflare 530 as server-waking even without a JSON waking payload.
+    if (status != null && _wakingStatuses.contains(status)) {
+      return ServerWakePayload(
+        ec2State: _inFlight != null ? 'running' : 'starting',
         retryAfterSeconds: 5,
       );
     }
